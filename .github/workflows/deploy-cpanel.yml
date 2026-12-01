@@ -1,0 +1,73 @@
+name: Deploy excursions site to cPanel
+
+# Builds the ticketsdirect static site and uploads it to the cPanel hosting over SSH.
+# Trigger: any push to the dev branch that touches the site, or run manually.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-e5136d9a-8k5bsh]
+    paths:
+      - "ticketsdirect/**"
+      - ".github/workflows/deploy-cpanel.yml"
+
+concurrency:
+  group: deploy-cpanel
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: s2872.fra1.stableserver.net
+      SSH_USER: fishandchipslanz
+      DEST: /home/fishandchipslanz/realistic-navy-boar.192-250-229-19.cpanel.site
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build the static site
+        working-directory: ticketsdirect
+        run: |
+          node build.mjs
+          echo "Built $(find dist -type f | wc -l) files."
+
+      - name: Write SSH key
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.CPANEL_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if ! grep -q "BEGIN" ~/.ssh/deploy_key; then
+            echo "::error::The CPANEL_SSH_KEY secret is empty or missing. Add it in GitHub → Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Choose SSH port (22, fallback 21098)
+        id: port
+        run: |
+          PORT=""
+          for p in 22 21098; do
+            if ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=12 -p "$p" "$SSH_USER@$SSH_HOST" true 2>/dev/null; then
+              PORT="$p"; break
+            fi
+            echo "Port $p did not connect, trying next..."
+          done
+          if [ -z "$PORT" ]; then
+            echo "::error::Could not connect by SSH on port 22 or 21098. Check that SSH/shell access is enabled on the cPanel account, the public key is Authorized, and the port is correct."
+            exit 1
+          fi
+          echo "Connected on port $PORT."
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy with rsync
+        run: |
+          PORT="${{ steps.port.outputs.port }}"
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -p $PORT" \
+            ticketsdirect/dist/ "$SSH_USER@$SSH_HOST:$DEST/"
+          echo "Deployed ticketsdirect/dist → $SSH_USER@$SSH_HOST:$DEST (port $PORT)"
