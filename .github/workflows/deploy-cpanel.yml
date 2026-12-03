@@ -25,14 +25,14 @@ jobs:
       SITE_URL: https://realistic-navy-boar.192-250-229-19.cpanel.site
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Build the preview site
         working-directory: ticketsdirect
@@ -77,13 +77,14 @@ jobs:
           set sftp:connect-program "ssh -a -x -i $ssh_dir/deploy_key -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=12"
           open -u "$SSH_USER," "sftp://$SSH_HOST"
           cd "$DESTINATION"
-          mirror --reverse --delete --no-perms --no-symlinks --parallel=3 --exclude '(^|/)(\.well-known|cgi-bin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
+          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --exclude '(^|/)(\.well-known|cgi-bin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
           bye
           EOF
 
       - name: Verify the deployed homepage
         working-directory: ticketsdirect
         run: |
-          curl --fail --silent --show-error --retry 3 --max-time 25 \
+          curl --fail --silent --show-error --retry 3 --max-time 25 --header 'Cache-Control: no-cache' \
             "$SITE_URL/?revision=$GITHUB_SHA" --output "$RUNNER_TEMP/ticketsdirect-index.html"
+          sha256sum dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
           cmp dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
