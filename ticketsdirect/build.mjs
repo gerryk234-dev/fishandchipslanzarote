@@ -1336,6 +1336,22 @@ function assets() {
   fs.cpSync(path.join(here, "src/assets"), path.join(OUT, "assets"), { recursive: true });
 }
 
+// Copy the PHP booking backend (api/) into the build, but never the real config.php (secrets).
+function apiFiles() {
+  const src = path.join(here, "api");
+  if (!fs.existsSync(src)) return;
+  fs.cpSync(src, path.join(OUT, "api"), {
+    recursive: true,
+    // Ship only the PHP booking backend to the (Apache/cPanel) host. The *.js files are
+    // Vercel-style serverless functions for a different runtime and must not be served as
+    // static text; config.php holds secrets and is created on the server only.
+    filter: (p) => {
+      const b = path.basename(p);
+      return b !== "config.php" && !b.endsWith(".js");
+    },
+  });
+}
+
 // ---------- checks ----------
 function checks() {
   const problems = [];
@@ -1361,8 +1377,10 @@ function checks() {
 
 // ---------- run ----------
 checks();
+// (apiFiles is called after assets, below)
 fs.rmSync(OUT, { recursive: true, force: true });
 assets();
+apiFiles();
 for (const lang of LANGS) {
   homePage(lang);
   toursIndex(lang);

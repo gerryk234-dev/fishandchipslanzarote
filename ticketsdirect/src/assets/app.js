@@ -450,17 +450,25 @@
       }
     });
 
-    body.addEventListener("submit", (e) => {
+    body.addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = e.target;
       customer = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), hotel: f.hotel.value.trim(), pickup: f.pickup.value.trim(), notes: f.notes.value.trim() };
       if (!customer.name || !customer.phone || !customer.email) return toast(C.required);
       const items = cartRead();
       if (!items.length) return renderCart();
-      const ref = makeRef();
-      lastBooking = { ref, lang: TD.lang, createdAt: new Date().toISOString(), customer, items, total: grand(items), deposit: depositSum(items), currency: "EUR" };
-      try { localStorage.setItem("td_last_booking", JSON.stringify(lastBooking)); } catch {}
-      // A server endpoint can be POSTed here later; for now staff receive the booking via WhatsApp/email/copy.
+      let ref = makeRef();
+      const booking = { ref, lang: TD.lang, createdAt: new Date().toISOString(), customer, items, total: grand(items), deposit: depositSum(items), currency: "EUR" };
+      // Save to the server (booking database + automatic emails). If the backend isn't
+      // deployed/reachable, fall back silently to the WhatsApp/email/JSON hand-off below.
+      const sendBtn = f.querySelector('button[type="submit"]');
+      if (sendBtn) sendBtn.disabled = true;
+      try {
+        const r = await fetch("/api/book.php", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(booking) });
+        if (r.ok) { const d = await r.json(); if (d && d.ok && d.reference) { ref = d.reference; booking.ref = ref; booking.saved = true; } }
+      } catch (_) { /* backend not available yet — keep client reference + manual hand-off */ }
+      lastBooking = booking;
+      try { localStorage.setItem("td_last_booking", JSON.stringify(booking)); } catch {}
       cartWrite([]);
       renderDone(ref, items);
       mount.scrollIntoView({ behavior: "smooth", block: "start" });
