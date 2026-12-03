@@ -1,0 +1,90 @@
+name: Deploy excursions preview to cPanel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-e5136d9a-8k5bsh]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ticketsdirect-cpanel-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/ccr-e5136d9a-8k5bsh'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: s2872.fra1.stableserver.net
+      SSH_USER: fishandchipslanz
+      SSH_HOST_FINGERPRINT: SHA256:laeH5TKfPKlnkv/A0BJ1q6pL4vDimnTcDXRHKC+dA1k
+      DESTINATION: /home/fishandchipslanz/realistic-navy-boar.192-250-229-19.cpanel.site
+      SITE_URL: https://realistic-navy-boar.192-250-229-19.cpanel.site
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Build the preview site
+        working-directory: ticketsdirect
+        run: |
+          node build.mjs
+          rm -f -- dist/api/README.md dist/api/schema.sql dist/api/config.sample.php
+          mkdir -p dist/api
+          test -s dist/index.html
+
+      - name: Install the SFTP client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lftp
+
+      - name: Sync the preview files over SFTP
+        working-directory: ticketsdirect
+        env:
+          CPANEL_SSH_KEY: ${{ secrets.CPANEL_SSH_KEY }}
+        run: |
+          if [[ -z "$CPANEL_SSH_KEY" ]]; then
+            echo '::error::Add the CPANEL_SSH_KEY repository secret before deploying.'
+            exit 1
+          fi
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f -- "$ssh_dir/deploy_key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$CPANEL_SSH_KEY" > "$ssh_dir/deploy_key"
+          unset CPANEL_SSH_KEY
+          ssh-keyscan -T 10 -t ed25519 "$SSH_HOST" > "$ssh_dir/known_hosts" 2>/dev/null
+          fingerprint=$(ssh-keygen -lf "$ssh_dir/known_hosts" | awk '{print $2}' | sort -u)
+          if [[ "$fingerprint" != "$SSH_HOST_FINGERPRINT" ]]; then
+            echo '::error::The SSH host key differs from the verified cPanel server key.'
+            exit 1
+          fi
+
+          lftp <<EOF
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 25s
+          set xfer:use-temp-file yes
+          set sftp:connect-program "ssh -a -x -i $ssh_dir/deploy_key -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=12"
+          open -u "$SSH_USER," "sftp://$SSH_HOST"
+          cd "$DESTINATION"
+          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --exclude '(^|/)(\.well-known|cgi-bin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
+          bye
+          EOF
+
+      - name: Verify the deployed homepage
+        working-directory: ticketsdirect
+        run: |
+          curl --fail --silent --show-error --retry 3 --max-time 25 --header 'Cache-Control: no-cache' \
+            "$SITE_URL/?revision=$GITHUB_SHA" --output "$RUNNER_TEMP/ticketsdirect-index.html"
+          sha256sum dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
+          cmp dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
