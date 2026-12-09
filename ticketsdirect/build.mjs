@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
+import { buildRedirectRows, toHtaccess } from "./src/lib/redirects.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const C = loadCatalog(path.join(here, "src/data"));
@@ -1332,6 +1333,18 @@ function availabilityFiles() {
   for (const t of tours) write(`/data/availability/${t.id}.json`, JSON.stringify(availabilityFor(t)));
 }
 
+// Apache .htaccess: 301 migration redirects (so we keep Google rankings) + SEO hygiene.
+// Generated last, once every page exists, so redirect targets are verified against the build.
+function htaccess() {
+  const oldPaths = JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/old-urls.json"), "utf8")).paths;
+  const existsIn = (p) => fs.existsSync(path.join(OUT, p, p.endsWith("/") ? "index.html" : ""));
+  const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists: existsIn, BOOK });
+  const broken = rows.filter(([, to]) => to.startsWith("/") && !existsIn(to));
+  if (broken.length) { console.error("redirect targets missing:\n" + broken.map((r) => r.join(" -> ")).join("\n")); process.exit(1); }
+  write("/.htaccess", toHtaccess({ rows, BOOK, canonicalHost: SITE.replace(/^https?:\/\//, ""), buildId: BUILD_ID }));
+  if (unmatched.length) console.warn(`warning: ${unmatched.length} old URL(s) have no redirect rule`);
+}
+
 function assets() {
   fs.cpSync(path.join(here, "src/assets"), path.join(OUT, "assets"), { recursive: true });
 }
@@ -1409,4 +1422,5 @@ robots();
 llms();
 dataFiles();
 availabilityFiles();
+htaccess();
 console.log(`built ${pages.length} pages (${tours.length} tours) into ${path.relative(process.cwd(), OUT) || "dist"} for ${SITE}`);

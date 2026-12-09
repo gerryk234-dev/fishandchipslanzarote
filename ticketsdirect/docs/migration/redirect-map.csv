@@ -16,9 +16,9 @@ from,to,rule
 /activities/travellers-recommend/,/trip/,archive
 /activities/watersports-activities/,/trip-types/water-sports-activities/,archive
 /activities/wildlife-nature/,/trip/,archive
-/affiliate-account/,https://book.excursionsticketsdirect.com/affiliate-account/,wordpress
-/affiliate-registration/,https://book.excursionsticketsdirect.com/affiliate-registration/,wordpress
-/affiliate-reset-password/,https://book.excursionsticketsdirect.com/affiliate-reset-password/,wordpress
+/affiliate-account/,/,utility → home
+/affiliate-registration/,/,utility → home
+/affiliate-reset-password/,/,utility → home
 /all-tours/,/trip/,archive
 /author/difundete/,/guides/,blog
 /blog/,/guides/,blog
@@ -34,13 +34,13 @@ from,to,rule
 /category/what-to-do-in-lanzarote/ferries-and-boats-to-explore-the-canary-islands/boat-trips-to-la-graciosa/,/trip-types/express-ferries/,archive
 /category/what-to-do-in-lanzarote/guided-tours/,/trip-types/lanzarote-bus-tours/,archive
 /category/what-to-do-in-lanzarote/papagayo-beaches/,/destinations/lanzarote/papagayo-beaches-2/,archive
-/checkout/,https://book.excursionsticketsdirect.com/checkout/,wordpress
+/checkout/,/book/,checkout → booking
 /contact-us/,/contact/,page
 /destination/,/destinations/,archive
 /destinations/lanzarote-es/haria-1000-palm-trees-lanzarote-es/,/destinations/lanzarote/haria-1000-palm-trees-lanzarote-es/,place
 /destinations/papagayo-beaches-2/,/destinations/lanzarote/papagayo-beaches-2/,place
-/enquiry-thank-you-page/,https://book.excursionsticketsdirect.com/enquiry-thank-you-page/,wordpress
-/es/acceso-de-afiliados/,https://book.excursionsticketsdirect.com/es/acceso-de-afiliados/,wordpress
+/enquiry-thank-you-page/,/,utility → home
+/es/acceso-de-afiliados/,/es/,utility → home
 /es/actividades/,/es/trip/,archive
 /es/activities/arte-y-cultura/,/es/trip/,archive
 /es/activities/aventura-y-safaris-en-4x4/,/es/trip-types/aventuras-y-safaris/,archive
@@ -58,7 +58,7 @@ from,to,rule
 /es/activities/tours-en-pareja/,/es/trip/,archive
 /es/activities/tours-medio-dia/,/es/trip/,archive
 /es/activities/visita-turistica-y-excursiones-en-autobus/,/es/trip-types/lanzarote-bus-tours-es/,archive
-/es/afiliarse/,https://book.excursionsticketsdirect.com/es/afiliarse/,wordpress
+/es/afiliarse/,/es/,utility → home
 /es/all-tours/,/es/trip/,archive
 /es/author/difundete/,/es/guias/,blog
 /es/blog/,/es/guias/,blog
@@ -80,7 +80,7 @@ from,to,rule
 /es/category/que-hacer-en-lanzarote/visitas-guiadas/,/es/trip-types/lanzarote-bus-tours-es/,archive
 /es/category/recorridos-en-autobus/,/es/trip-types/lanzarote-bus-tours-es/,archive
 /es/category/visitas-guiadas/,/es/trip-types/lanzarote-bus-tours-es/,archive
-/es/clientes-de-gsim-europa/,https://book.excursionsticketsdirect.com/es/clientes-de-gsim-europa/,wordpress
+/es/clientes-de-gsim-europa/,/es/,utility → home
 /es/destinations/costa-teguise/,/es/destinations/lanzarote-es/costa-teguise/,place
 /es/destinations/fuerteventura-es/dunas-corralejo/,/es/destinations/fuerteventura-es/dunas-de-corralejo/,place
 /es/destinations/lagomar-museum-es/,/es/destinations/lanzarote-es/lagomar-museum-es/,place
@@ -90,11 +90,11 @@ from,to,rule
 /es/destinations/papagayo-playa/,/es/destinations/lanzarote-es/papagayo-playa/,place
 /es/destino/,/es/destinations/,archive
 /es/excursion-de-un-dia-a-la-lanzarote-merece-la-pena/,/es/excursion-de-un-dia-a-la-graciosa-desde-lanzarote-merece-la-pena/,blog variant
-/es/excursiones-entradas-direct-cart/,https://book.excursionsticketsdirect.com/es/excursiones-entradas-direct-cart/,wordpress
+/es/excursiones-entradas-direct-cart/,/es/reservar/,checkout → booking
 /es/excursiones-tickets-direct-mapa-del-sitio/,/es/,page
 /es/excursiones-tickets-direct-mapa-del-sitio/page/2/,/es/,page
-/es/formulario-e-ticket/,https://book.excursionsticketsdirect.com/es/formulario-e-ticket/,wordpress
-/es/lista-de-deseos/,https://book.excursionsticketsdirect.com/es/lista-de-deseos/,wordpress
+/es/formulario-e-ticket/,/es/reservar/,checkout → booking
+/es/lista-de-deseos/,/es/,utility → home
 /es/lista-de-visitas/,/es/trip/,archive
 /es/location/costa-teguise-es/page/2/,/es/excursiones-desde/costa-teguise/,resort
 /es/location/lanzarote-es/,/es/trip/,archive
@@ -115,13 +115,13 @@ from,to,rule
 /es/location/lanzarote/puerto-calero/,/es/destinations/lanzarote-es/puerto-calero-es/,place
 /es/location/lanzarote/yaiza/,/es/trip/,archive
 /es/location/playa-blanca-es/page/2/,/es/excursiones-desde/playa-blanca/,resort
-/es/mi-cuenta-afiliados/,https://book.excursionsticketsdirect.com/es/mi-cuenta-afiliados/,wordpress
-/es/mi-cuenta/,https://book.excursionsticketsdirect.com/es/mi-cuenta/,wordpress
-/es/pedido/,https://book.excursionsticketsdirect.com/es/pedido/,wordpress
+/es/mi-cuenta-afiliados/,/es/,utility → home
+/es/mi-cuenta/,/es/,utility → home
+/es/pedido/,/es/reservar/,checkout → booking
 /es/pongase-en-contacto-con/,/es/contacto/,page
 /es/quienes-somos/,/es/sobre-nosotros/,page
-/es/resultado-de-la-busqueda/,https://book.excursionsticketsdirect.com/es/resultado-de-la-busqueda/,wordpress
-/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/,https://book.excursionsticketsdirect.com/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/,wordpress
+/es/resultado-de-la-busqueda/,/es/,utility → home
+/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/,/es/reservar/,checkout → booking
 /es/tipos-de-viaje/,/es/trip/,archive
 /es/tour_duration/1-4-horas/,/es/trip/,archive
 /es/tour_duration/4-horas-a-dia-completo/,/es/trip/,archive
@@ -148,10 +148,10 @@ from,to,rule
 /es/trip/tour-volcanes-medio-dia/,/es/trip/excursion-corta-volcanes-sur-lanzarote/,live redirect kept
 /es/trip/visita-de-medio-dia-a-los-volcanes/,/es/trip/excursion-de-medio-dia-a-los-volcanes/,live redirect kept
 /es/visitas-y-eventos-privados/,/es/trip-types/tours-privados-y-alquiler-de-barcos/,page
-/excursions-tickets-direct-cart/,https://book.excursionsticketsdirect.com/excursions-tickets-direct-cart/,wordpress
+/excursions-tickets-direct-cart/,/book/,checkout → booking
 /excursions-tickets-direct-sitemap/,/,page
-/formulario-e-ticket/,https://book.excursionsticketsdirect.com/formulario-e-ticket/,wordpress
-/gsim-europe-clients/,https://book.excursionsticketsdirect.com/gsim-europe-clients/,wordpress
+/formulario-e-ticket/,/book/,checkout → booking
+/gsim-europe-clients/,/,utility → home
 /jet-ski-lanzarote-best-prices-routes-everything-you-need-to-know-2026-guide/,/jet-ski-lanzarote-best-tours-prices-routes-everything-you-need-to-know-2026-guide/,blog variant
 /la-graciosa-day-trip-an-is-it-worth-it/,/la-graciosa-day-trip-from-lanzarote-is-it-worth-it/,blog variant
 /lanzarote-excursions/fuerteventura-delights-day-trip/,/trip/fuerteventura-delight/,old trip
@@ -172,10 +172,10 @@ from,to,rule
 /location/lanzarote/uga/,/trip/,archive
 /location/lanzarote/yaiza/,/trip/,archive
 /location/playa-blanca/page/2/,/excursions-from/playa-blanca/,resort
-/lost-password-affiliates/,https://book.excursionsticketsdirect.com/lost-password-affiliates/,wordpress
-/lost-password/,https://book.excursionsticketsdirect.com/lost-password/,wordpress
-/my-account-2/,https://book.excursionsticketsdirect.com/my-account-2/,wordpress
-/my-account/,https://book.excursionsticketsdirect.com/my-account/,wordpress
+/lost-password-affiliates/,/,utility → home
+/lost-password/,/,utility → home
+/my-account-2/,/,utility → home
+/my-account/,/,utility → home
 /papagayo-beaches-how-to-visit-best-tours-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /papagayo-beaches-lanzarote-how-to-Visit-best-tours-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /papagayo-beaches-lanzarote-how-to-visit-best-top-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
@@ -185,8 +185,8 @@ from,to,rule
 /papagayo-beaches-lanzarote/papagayo-beaches-lanzarote.d6067495.Attraction/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /post/,/guides/,blog
 /private-tours-and-events/,/trip-types/private-tours-boat-hires/,page
-/selection-of-the-departure-date-of-the-second-tour/,https://book.excursionsticketsdirect.com/selection-of-the-departure-date-of-the-second-tour/,wordpress
-/thank-you/,https://book.excursionsticketsdirect.com/thank-you/,wordpress
+/selection-of-the-departure-date-of-the-second-tour/,/book/,checkout → booking
+/thank-you/,/,utility → home
 /tour-listing/,/trip/,archive
 /tour_duration/1-to-4-hours-tour/,/trip/,archive
 /tour_duration/4-hours-to-full-day-tour/,/trip/,archive

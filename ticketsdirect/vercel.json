@@ -131,17 +131,17 @@
     },
     {
       "source": "/affiliate-account/",
-      "destination": "https://book.excursionsticketsdirect.com/affiliate-account/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/affiliate-registration/",
-      "destination": "https://book.excursionsticketsdirect.com/affiliate-registration/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/affiliate-reset-password/",
-      "destination": "https://book.excursionsticketsdirect.com/affiliate-reset-password/",
+      "destination": "/",
       "permanent": true
     },
     {
@@ -221,7 +221,7 @@
     },
     {
       "source": "/checkout/",
-      "destination": "https://book.excursionsticketsdirect.com/checkout/",
+      "destination": "/book/",
       "permanent": true
     },
     {
@@ -246,12 +246,12 @@
     },
     {
       "source": "/enquiry-thank-you-page/",
-      "destination": "https://book.excursionsticketsdirect.com/enquiry-thank-you-page/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/es/acceso-de-afiliados/",
-      "destination": "https://book.excursionsticketsdirect.com/es/acceso-de-afiliados/",
+      "destination": "/es/",
       "permanent": true
     },
     {
@@ -341,7 +341,7 @@
     },
     {
       "source": "/es/afiliarse/",
-      "destination": "https://book.excursionsticketsdirect.com/es/afiliarse/",
+      "destination": "/es/",
       "permanent": true
     },
     {
@@ -451,7 +451,7 @@
     },
     {
       "source": "/es/clientes-de-gsim-europa/",
-      "destination": "https://book.excursionsticketsdirect.com/es/clientes-de-gsim-europa/",
+      "destination": "/es/",
       "permanent": true
     },
     {
@@ -501,7 +501,7 @@
     },
     {
       "source": "/es/excursiones-entradas-direct-cart/",
-      "destination": "https://book.excursionsticketsdirect.com/es/excursiones-entradas-direct-cart/",
+      "destination": "/es/reservar/",
       "permanent": true
     },
     {
@@ -516,12 +516,12 @@
     },
     {
       "source": "/es/formulario-e-ticket/",
-      "destination": "https://book.excursionsticketsdirect.com/es/formulario-e-ticket/",
+      "destination": "/es/reservar/",
       "permanent": true
     },
     {
       "source": "/es/lista-de-deseos/",
-      "destination": "https://book.excursionsticketsdirect.com/es/lista-de-deseos/",
+      "destination": "/es/",
       "permanent": true
     },
     {
@@ -626,17 +626,17 @@
     },
     {
       "source": "/es/mi-cuenta-afiliados/",
-      "destination": "https://book.excursionsticketsdirect.com/es/mi-cuenta-afiliados/",
+      "destination": "/es/",
       "permanent": true
     },
     {
       "source": "/es/mi-cuenta/",
-      "destination": "https://book.excursionsticketsdirect.com/es/mi-cuenta/",
+      "destination": "/es/",
       "permanent": true
     },
     {
       "source": "/es/pedido/",
-      "destination": "https://book.excursionsticketsdirect.com/es/pedido/",
+      "destination": "/es/reservar/",
       "permanent": true
     },
     {
@@ -651,12 +651,12 @@
     },
     {
       "source": "/es/resultado-de-la-busqueda/",
-      "destination": "https://book.excursionsticketsdirect.com/es/resultado-de-la-busqueda/",
+      "destination": "/es/",
       "permanent": true
     },
     {
       "source": "/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/",
-      "destination": "https://book.excursionsticketsdirect.com/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/",
+      "destination": "/es/reservar/",
       "permanent": true
     },
     {
@@ -791,7 +791,7 @@
     },
     {
       "source": "/excursions-tickets-direct-cart/",
-      "destination": "https://book.excursionsticketsdirect.com/excursions-tickets-direct-cart/",
+      "destination": "/book/",
       "permanent": true
     },
     {
@@ -801,12 +801,12 @@
     },
     {
       "source": "/formulario-e-ticket/",
-      "destination": "https://book.excursionsticketsdirect.com/formulario-e-ticket/",
+      "destination": "/book/",
       "permanent": true
     },
     {
       "source": "/gsim-europe-clients/",
-      "destination": "https://book.excursionsticketsdirect.com/gsim-europe-clients/",
+      "destination": "/",
       "permanent": true
     },
     {
@@ -911,22 +911,22 @@
     },
     {
       "source": "/lost-password-affiliates/",
-      "destination": "https://book.excursionsticketsdirect.com/lost-password-affiliates/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/lost-password/",
-      "destination": "https://book.excursionsticketsdirect.com/lost-password/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/my-account-2/",
-      "destination": "https://book.excursionsticketsdirect.com/my-account-2/",
+      "destination": "/",
       "permanent": true
     },
     {
       "source": "/my-account/",
-      "destination": "https://book.excursionsticketsdirect.com/my-account/",
+      "destination": "/",
       "permanent": true
     },
     {
@@ -976,12 +976,12 @@
     },
     {
       "source": "/selection-of-the-departure-date-of-the-second-tour/",
-      "destination": "https://book.excursionsticketsdirect.com/selection-of-the-departure-date-of-the-second-tour/",
+      "destination": "/book/",
       "permanent": true
     },
     {
       "source": "/thank-you/",
-      "destination": "https://book.excursionsticketsdirect.com/thank-you/",
+      "destination": "/",
       "permanent": true
     },
     {
