@@ -133,11 +133,14 @@ from,to,rule
 /es/trip-difficulty/facil-adrenalina/,/es/trip/,archive
 /es/trip-difficulty/facil/,/es/trip/,archive
 /es/trip-difficulty/media/,/es/trip/,archive
+/es/trip-types/excursiones-en-buggy-por-lanzarote/,/es/trip/,archive
 /es/trip/4-seater-buggy-tour-50-off-road/,/es/trip/excursion-en-buggy-de-4-plazas-50-fuera-de-carretera/,live redirect kept
 /es/trip/descubrir-lanzarote-y-la-isla-de-lobos/,/es/trip/excursion-isla-de-lobos-y-lanzarote/,live redirect kept
-/es/trip/excursion-buggy-todoterreno-3-horas-lanzarote/,/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/,live redirect kept
-/es/trip/excursion-en-buggy-costa-teguise/,/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/,live redirect kept
-/es/trip/excursion-en-buggy-todoterreno-por-los-volcanes-con-recogida-incluida-2-horas/,/es/trip/excursion-en-buggy-costa-teguise-2-horas/,live redirect kept
+/es/trip/excursion-buggy-todoterreno-3-horas-lanzarote/,/es/trip-types/aventuras-y-safaris/,blog topic
+/es/trip/excursion-en-buggy-costa-teguise-2-horas/,/es/trip-types/aventuras-y-safaris/,blog topic
+/es/trip/excursion-en-buggy-costa-teguise/,/es/trip-types/aventuras-y-safaris/,blog topic
+/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/,/es/trip-types/aventuras-y-safaris/,blog topic
+/es/trip/excursion-en-buggy-todoterreno-por-los-volcanes-con-recogida-incluida-2-horas/,/es/trip-types/aventuras-y-safaris/,blog topic
 /es/trip/la-graciosa-all-inclusive-catamaran-cruise/,/es/trip/i-love-la-graciosa-crucero-en-catamaran/,live redirect kept
 /es/trip/lanzarote-al-completo/,/es/trip/experiencia-completa-en-lanzarote/,live redirect kept
 /es/trip/lanzarote-volcanoes-dolphins/,/es/trip/excursion-volcanes-y-delfines-al-atardecer/,live redirect kept
@@ -177,7 +180,6 @@ from,to,rule
 /my-account-2/,/,utility → home
 /my-account/,/,utility → home
 /papagayo-beaches-how-to-visit-best-tours-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
-/papagayo-beaches-lanzarote-how-to-Visit-best-tours-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /papagayo-beaches-lanzarote-how-to-visit-best-top-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /papagayo-beaches-lanzarote-how-to-visit-best-tour-boat-trips/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,blog variant
 /papagayo-beaches-lanzarote/,/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/,live redirect kept
@@ -201,13 +203,16 @@ from,to,rule
 /trip-difficulty/easy/,/trip/,archive
 /trip-difficulty/medium/,/trip/,archive
 /trip-types/,/trip/,archive
-/trip/buggy-tour-costa-teguise/,/trip/costa-teguise-buggy-tour-3-hours/,live redirect kept
+/trip/4-seater-buggy-tour-50-off-road/,/trip/4-seater-buggy-tour-in-lanzarote/,live redirect kept
+/trip/buggy-tour-costa-teguise/,/trip/costa-teguise-off-road-buggy-tour-3-hours/,live redirect kept
+/trip/costa-teguise-buggy-tour-2-hours/,/trip/costa-teguise-off-road-buggy-tour-2-hours/,live redirect kept
+/trip/costa-teguise-buggy-tour-3-hours/,/trip/costa-teguise-off-road-buggy-tour-3-hours/,live redirect kept
 /trip/discover-lanzarote-lobos-island/,/trip/lobos-island-tour-from-lanzarote-lanzarote-and-lobos-island-excursion/,live redirect kept
 /trip/jetski-safari/,/trip/40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure/,live redirect kept
 /trip/lanzarote-volcanoes-amp-dolphins/,/trip/lanzarote-volcanoes-and-dolphins/,live redirect kept
 /trip/lazarote-grand-tour/,/trip/lanzarote-grand-tour/,live redirect kept
-/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-2-hours/,/trip/costa-teguise-buggy-tour-2-hours/,live redirect kept
-/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-3-hours/,/trip/costa-teguise-buggy-tour-3-hours/,live redirect kept
+/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-2-hours/,/trip/costa-teguise-off-road-buggy-tour-2-hours/,live redirect kept
+/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-3-hours/,/trip/costa-teguise-off-road-buggy-tour-3-hours/,live redirect kept
 /trip/page/2/,/trip/,archive
 /trip/private-boat-trip-papagayo-beaches-from-puerto-del-carmen/,/trip-types/private-tours-boat-hires/,old trip
 /trip/super-buggy-tour-maverick-turbo-x3/,/trip/super-buggy-tour-lanzabuggy/,live redirect kept

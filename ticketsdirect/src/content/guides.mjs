@@ -25,7 +25,7 @@ export const guides = [
 [[tours:lobos-island-dolphins-cruise,sunset-catamaran-dolphins,submarine-safari]]
 <h2>7–9. Adrenaline</h2>
 <p>Drive a buggy over volcanic tracks or take a jet ski out on the Atlantic. Book these early in summer: groups are small and fill up.</p>
-[[tours:buggy-tour-maverick-can-am-trail,4-seater-buggy-tour-50-off-road,jet-ski-lanzarote-20-minute-express-jet-ski-rental]]
+[[tours:buggy-tour-maverick-can-am-trail,4-seater-buggy-tour-in-lanzarote,jet-ski-lanzarote-20-minute-express-jet-ski-rental]]
 <h2>10–12. Something different</h2>
 <p>A second island, a Sunday market or a cave tour for a windy day.</p>
 [[tours:fuerteventura-delight,sunday-market-la-graciosa,caves-express]]
@@ -60,7 +60,7 @@ export const guides = [
 [[tours:lobos-island-dolphins-cruise,sunset-catamaran-dolphins,submarine-safari]]
 <h2>7–9. Adrenalina</h2>
 <p>Conduce un buggy por pistas volcánicas o sal al Atlántico en moto de agua. En verano resérvalas con antelación: los grupos son pequeños y se llenan.</p>
-[[tours:buggy-tour-maverick-can-am-trail,4-seater-buggy-tour-50-off-road,jet-ski-lanzarote-20-minute-express-jet-ski-rental]]
+[[tours:buggy-tour-maverick-can-am-trail,4-seater-buggy-tour-in-lanzarote,jet-ski-lanzarote-20-minute-express-jet-ski-rental]]
 <h2>10–12. Algo diferente</h2>
 <p>Otra isla, un mercadillo de domingo o unas cuevas para un día de viento.</p>
 [[tours:fuerteventura-delight,sunday-market-la-graciosa,caves-express]]
@@ -360,7 +360,7 @@ export const guides = [
 <h2>Do excursions run in winter?</h2>
 <p>Yes. Island tours, caves, buggies and most boat trips run all year. The Atlantic can bring bigger swells in winter, so open-water crossings are more often affected by the weather. That is why we recommend booking boat days early in your holiday, so there is time to move them if needed.</p>
 <h2>Best winter excursions</h2>
-[[tours:lanzarotes-highlights-tour,caves-express,4-seater-buggy-tour-50-off-road]]
+[[tours:lanzarotes-highlights-tour,caves-express,4-seater-buggy-tour-in-lanzarote]]
 <h2>Sunset cruises in winter</h2>
 <p>Days are shorter, so sunset cruises leave earlier in the evening. It is a great plan before dinner.</p>
 [[tours:sunset-catamaran-dolphins,sunset-dolphins-cruise]]
@@ -383,7 +383,7 @@ export const guides = [
 <h2>¿Salen las excursiones en invierno?</h2>
 <p>Sí. Las excursiones por la isla, las cuevas, los buggies y la mayoría de los barcos salen todo el año. En invierno el Atlántico puede traer más oleaje, así que las travesías por mar abierto se ven afectadas con más frecuencia. Por eso recomendamos reservar los días de barco al principio de las vacaciones, para tener margen si hay que cambiarlos.</p>
 <h2>Las mejores excursiones de invierno</h2>
-[[tours:lanzarotes-highlights-tour,caves-express,4-seater-buggy-tour-50-off-road]]
+[[tours:lanzarotes-highlights-tour,caves-express,4-seater-buggy-tour-in-lanzarote]]
 <h2>Cruceros al atardecer en invierno</h2>
 <p>Los días son más cortos, así que los cruceros al atardecer salen antes. Un plan perfecto antes de cenar.</p>
 [[tours:sunset-catamaran-dolphins,sunset-dolphins-cruise]]

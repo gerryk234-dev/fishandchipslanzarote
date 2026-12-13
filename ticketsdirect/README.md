@@ -28,7 +28,9 @@ editorial: src/data/{categories,resorts,places,offices,site}.json, src/content/g
 | `npm run dev` | Builds and serves the site **with the API functions** (assistant, live availability) on http://localhost:8080, the same way Vercel runs it |
 | `npm run preview` | Static-only preview (no API) |
 
-Edit tours in WordPress as usual, then run `npm run import && npm run build`, or let the Vercel build do it.
+Edit tours in WordPress as usual. Run `npm run import -- --fresh` to refresh both language versions, and `npm run build` to generate their pages and calendars. The catalog takes package prices, fixed or percentage deposits, and dated departures from WordPress. The temporary deploy builds the committed snapshot on each push.
+
+When WordPress returns an empty calendar for a Spanish package, the importer can reuse the matching English schedule only for package links verified that day in `src/data/wordpress-schedule-links.json`. Spanish package IDs and fares remain in use. `packagesOnRequest` contains the Papagayo mini-cruise variants whose calendar conflicts with the published itinerary. Their source dates are still imported for review. Verify the WordPress global deposit settings before updating `wordpressDeposit` in the catalog or overriding them with `WP_GLOBAL_DEPOSIT`. A tour without a verified date can still receive enquiries on WhatsApp.
 
 ## What's generated
 

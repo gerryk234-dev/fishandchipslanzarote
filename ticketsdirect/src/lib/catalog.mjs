@@ -75,6 +75,10 @@ export function loadCatalog(dataDir) {
         child: t.price.child,
         packages: t.price.packages,
         deposit: t.depositPercent,
+        payment: t.payment ?? (t.depositPercent ? { type: "percent", value: t.depositPercent } : null),
+        bookingEs: t.bookingEs,
+        details: both(t.details || { en: {}, es: null }),
+        bookingRules: t.bookingRules || {},
         duration: t.duration,
         hours: t.hours,
         minAge: t.minAge,
@@ -120,6 +124,22 @@ export function loadCatalog(dataDir) {
   [site, categories, resorts, places, destinations].forEach((x) => fillLang(x));
 
   return { site, raw, categories, resorts, places, offices, profiles, pickupPoints: pk.points || [], tours, enquiryTours, tourBy, catBy, destinations, destTerm, locTerm, placeByWp, importedAt: raw.importedAt };
+}
+
+export function bookingForLanguage(tour, lang) {
+  const booking = lang === "es" ? tour.bookingEs : null;
+  if (!booking) return tour;
+  return {
+    ...tour,
+    id: booking.id,
+    price: booking.price.from,
+    unit: booking.price.unit,
+    child: booking.price.child,
+    packages: booking.price.packages,
+    payment: booking.payment,
+    deposit: booking.payment?.type === "percent" ? booking.payment.value : null,
+    bookingRules: booking.rules,
+  };
 }
 
 export const UNIT = {

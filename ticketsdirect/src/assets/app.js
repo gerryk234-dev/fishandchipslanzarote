@@ -153,7 +153,7 @@
           (!state.tag || has(c.dataset.tags, state.tag)) &&
           (!state.cat || has(c.dataset.cat, state.cat)) &&
           (!state.resort || has(c.dataset.resorts, state.resort)) &&
-          (!state.max || Number(c.dataset.price) <= Number(state.max));
+          (!state.max || (c.dataset.price !== "" && Number(c.dataset.price) <= Number(state.max)));
         c.hidden = !ok;
         if (ok) n++;
       }
@@ -183,7 +183,14 @@
     loadPicks().then(apply);
   }
 
-  // ---- booking panel: live dates, travellers, total and deposit ----
+  const depositFor = (payment, total, travellers) => {
+    if (!payment || !total) return 0;
+    const amount = payment.type === "percent" ? total * payment.value / 100
+      : payment.type === "per-traveller" ? payment.value * travellers : payment.value;
+    return Math.round(Math.min(total, amount) * 100) / 100;
+  };
+
+  // ---- booking panel: per-package departures, travellers, total and deposit ----
   const bk = $(".bk");
   if (bk) {
     const t = JSON.parse(bk.dataset.i18n);
@@ -191,111 +198,94 @@
     const dateSel = $('select[name="date"]', bk);
     const total = $(".bk-total", bk);
     const wa = $("[data-wa]", bk);
-    const deposit = Number(bk.dataset.deposit) || 0;
+    const payment = JSON.parse(bk.dataset.payment || "null");
     const addBtn = $("[data-book]", bk);
     const pkgIndex = () => (pkgSel ? Number(pkgSel.value) : 0);
     const paxBox = () => $(`.bk-pax[data-pkg="${pkgIndex()}"]`, bk);
     let avail = null;
-    let capacityNow = Infinity; // seats left on the selected date
+    let departures = new Map();
     bk.classList.add("ready");
 
     const fillDates = () => {
       if (!avail) return;
-      const pkgId = pkgSel ? pkgSel.selectedOptions[0].dataset.id : null;
-      const p = avail.packages.find((x) => String(x.id) === String(pkgId)) || avail.packages[0];
-      const dates = p ? p.dates : [];
-      dateSel.innerHTML = "";
-      const add = (value, text) => dateSel.add(new Option(text, value));
-      if (!dates.length) {
-        add("", t.noDates);
-        dateSel.disabled = true;
-        return;
-      }
-      dateSel.disabled = false;
-      add("", t.pickDate);
-      for (const d of dates) {
-        const label = new Date(`${d.date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
-        add(d.date, d.times.length ? `${label} · ${d.times.join(", ")}` : label);
-      }
-    };
-
-    // Prices can vary by date: when one is chosen, use that date's prices for each traveller type.
-    const applyDatePrices = () => {
-      capacityNow = Infinity;
-      if (!avail || !dateSel.value) return;
-      const pkgId = pkgSel ? pkgSel.selectedOptions[0].dataset.id : null;
-      const p = avail.packages.find((x) => String(x.id) === String(pkgId)) || avail.packages[0];
-      const d = p?.dates.find((x) => x.date === dateSel.value);
-      if (!d) return;
-      if (typeof d.capacity === "number") capacityNow = d.capacity;
-      $$(".bk-row", paxBox()).forEach((r) => {
-        const hit = d.prices.find((x) => x.label === r.dataset.label);
-        if (hit && hit.price > 0) {
-          r.dataset.price = hit.price;
-          $("b", r).textContent = money(hit.price);
+      const pkgId = paxBox()?.dataset.id;
+      const dates = avail.packages.find((pkg) => String(pkg.id) === pkgId)?.dates || [];
+      const fields = new Intl.DateTimeFormat("en-GB", { timeZone: avail.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+      const local = Object.fromEntries(fields.map(({ type, value }) => [type, value]));
+      const today = `${local.year}-${local.month}-${local.day}`;
+      const now = `${local.hour}:${local.minute}`;
+      departures = new Map();
+      dateSel.replaceChildren();
+      for (const day of dates) {
+        if (day.date < today || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
+        const label = new Date(`${day.date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        const slots = day.times.length ? day.times : [{ start: null, end: null, seatsLeft: null }];
+        for (const slot of slots) {
+          if (slot.seatsLeft === 0 || (day.date === today && slot.start && slot.start <= now)) continue;
+          const value = slot.start ? `${day.date}T${slot.start}` : day.date;
+          const text = slot.start ? `${label} · ${slot.start}${slot.end ? `–${slot.end}` : ""}` : label;
+          departures.set(value, { ...day, start: slot.start, end: slot.end, seatsLeft: slot.seatsLeft ?? day.seatsLeft });
+          dateSel.add(new Option(text, value));
         }
-      });
+      }
+      dateSel.prepend(new Option(departures.size ? t.pickDate : t.noDates, "", true, true));
+      dateSel.disabled = !departures.size;
     };
 
-    // Build a cart line from the current form state (null if nothing chosen).
-    const currentItem = () => {
-      const pax = $$(".bk-row", paxBox())
-        .map((r) => ({ label: r.dataset.label, qty: Number($("output", r).textContent) || 0, price: Number(r.dataset.price) }))
-        .filter((p) => p.qty > 0);
-      if (!pax.length) return null;
-      const dateOpt = dateSel.value ? dateSel.selectedOptions[0] : null;
-      return {
-        id: bk.dataset.trip,
-        slug: bk.dataset.slug,
-        name: bk.dataset.name,
-        url: bk.dataset.url,
-        unit: bk.dataset.unit || "",
-        deposit,
-        pkgId: pkgSel ? pkgSel.selectedOptions[0].dataset.id : null,
-        pkgName: pkgSel ? pkgSel.selectedOptions[0].textContent : "",
-        date: dateSel.value || "",
-        dateLabel: dateOpt ? dateOpt.textContent : "",
-        pax,
-      };
+    const quote = () => {
+      const departure = departures.get(dateSel.value);
+      const box = paxBox();
+      const rows = $$(".bk-row", box).map((row) => {
+        const { category, label, original, min, required, groups } = row.dataset;
+        const qty = Number($("output", row).textContent) || 0;
+        const fare = departure?.prices.find((entry) => String(entry.id) === category);
+        const bands = fare?.groups ?? JSON.parse(groups);
+        const band = bands?.find((entry) => qty >= Number(entry.from || 1) && (!entry.to || qty <= Number(entry.to)));
+        const price = Number(band?.price ?? fare?.price ?? original);
+        $("b", row).textContent = money(price);
+        return { category, label, qty, price, seatsLeft: fare?.seatsLeft, belowMin: (qty > 0 || required === "1") && qty < Number(min) };
+      });
+      const units = rows.reduce((sum, row) => sum + row.qty, 0);
+      const total = rows.reduce((sum, row) => sum + Math.round(row.qty * row.price * 100), 0) / 100;
+      const over = units > (departure?.seatsLeft ?? Infinity) || rows.some((row) => row.qty > (row.seatsLeft ?? Infinity));
+      const belowMin = units < Number(box.dataset.min) || rows.some((row) => row.belowMin);
+      const pax = rows.filter((row) => row.qty > 0).map(({ category, label, qty, price }) => ({ category, label, qty, price }));
+      return { departure, box, units, total, over, belowMin, pax };
     };
 
     const update = () => {
       $$(".bk-pax", bk).forEach((b, i) => (b.hidden = i !== pkgIndex()));
-      applyDatePrices();
-      let sum = 0;
-      const parts = [];
-      $$(".bk-row", paxBox()).forEach((r) => {
-        const n = Number($("output", r).textContent) || 0;
-        sum += n * Number(r.dataset.price);
-        if (n) parts.push(`${n} × ${r.dataset.label}`);
-      });
-      const units = $$(".bk-row", paxBox()).reduce((n, r) => n + (Number($("output", r).textContent) || 0), 0);
-      const over = units > capacityNow;
-      total.textContent = sum
-        ? `${t.total}: ${money(sum)}${deposit ? ` · ${t.depositToday}: ${money(Math.round(sum * deposit) / 100)} (${t.onDay})` : ""}`
-        : "";
+      const { departure, box, units, total: sum, over, belowMin, pax } = quote();
+      const amount = depositFor(payment, sum, units);
+      total.textContent = units ? `${t.total}: ${money(sum)}${amount ? ` · ${t.depositToday}: ${money(amount)} · ${money(sum - amount)} ${t.onDay}` : ""}` : "";
       if (addBtn) {
-        addBtn.classList.toggle("disabled", over);
-        addBtn.setAttribute("aria-disabled", over ? "true" : "false");
-        addBtn.title = over ? t.soldOut : "";
+        const disabled = !departure || !units || over || belowMin;
+        addBtn.classList.toggle("disabled", disabled);
+        addBtn.setAttribute("aria-disabled", String(disabled));
+        addBtn.title = over ? t.soldOut : belowMin ? t.min : !departure ? (dateSel.disabled ? t.noDates : t.pickFirst) : "";
       }
-      const date = dateSel.value ? dateSel.selectedOptions[0].textContent : "";
-      const opt = pkgSel ? pkgSel.selectedOptions[0].textContent : "";
+      const date = departure ? dateSel.selectedOptions[0].textContent : "";
+      const opt = box.dataset.name;
       const name = bk.dataset.name;
+      const parts = pax.map((row) => `${row.qty} × ${row.label}`).join(", ");
       const msg = ES
-        ? `¡Hola! Quiero reservar "${name}"${date ? ` el ${date}` : ""}${opt ? ` (${opt})` : ""}: ${parts.join(", ")}. Total ${money(sum)}.`
-        : `Hi! I'd like to book "${name}"${date ? ` on ${date}` : ""}${opt ? ` (${opt})` : ""}: ${parts.join(", ")}. Total ${money(sum)}.`;
+        ? `¡Hola! Quiero consultar la reserva de "${name}"${date ? ` el ${date}` : ""}${opt ? ` (${opt})` : ""}${parts ? `: ${parts}` : ""}.`
+        : `Hi! I'd like to enquire about booking "${name}"${date ? ` on ${date}` : ""}${opt ? ` (${opt})` : ""}${parts ? `: ${parts}` : ""}.`;
       wa.href = `https://wa.me/${TD.wa}?text=${encodeURIComponent(msg)}`;
     };
 
     // Add to booking → cart (localStorage) → booking page.
     addBtn?.addEventListener("click", (e) => {
       e.preventDefault();
-      const item = currentItem();
-      if (!item) return toast(t.pickFirst);
-      if (!dateSel.disabled && dateSel.closest("label") && !dateSel.closest("label").hidden && !item.date) return toast(t.pickFirst);
-      const units = item.pax.reduce((n, p) => n + p.qty, 0);
-      if (units > capacityNow) return toast(t.soldOut);
+      const { departure, box, units, over, belowMin, pax } = quote();
+      if (!departure || !units) return toast(dateSel.disabled ? t.noDates : t.pickFirst);
+      if (over) return toast(t.soldOut);
+      if (belowMin) return toast(t.min);
+      const item = {
+        id: bk.dataset.trip, slug: bk.dataset.slug, name: bk.dataset.name, url: bk.dataset.url,
+        unit: bk.dataset.unit || "", payment, pkgId: box.dataset.id, pkgName: box.dataset.name,
+        date: departure.date, time: departure.start, dateLabel: dateSel.selectedOptions[0].textContent, pax,
+      };
       const cart = cartRead();
       cart.push({ ...item, addedAt: Date.now() });
       cartWrite(cart);
@@ -307,7 +297,8 @@
       const b = e.target.closest(".bk-step button");
       if (!b) return;
       const out = $("output", b.parentElement);
-      out.textContent = Math.max(0, Math.min(30, (Number(out.textContent) || 0) + Number(b.dataset.d)));
+      const maximum = Number(b.closest(".bk-row").dataset.max);
+      out.textContent = Math.max(0, Math.min(maximum, (Number(out.textContent) || 0) + Number(b.dataset.d)));
       update();
     });
     pkgSel?.addEventListener("change", () => {
@@ -322,8 +313,10 @@
         fillDates();
         update();
       })
-      // Availability file missing (old build / offline): the calculator still works, just without dates.
-      .catch(() => (dateSel.closest("label").hidden = true));
+      .catch(() => {
+        dateSel.replaceChildren(new Option(t.noDates, ""));
+        update();
+      });
     update();
   }
 
@@ -370,7 +363,7 @@
     let customer = {};
     let lastBooking = null;
 
-    const depositOf = (it) => Math.round(itemTotal(it) * (Number(it.deposit) || 0)) / 100;
+    const depositOf = (it) => depositFor(it.payment ?? { type: "percent", value: Number(it.deposit) || 0 }, itemTotal(it), it.pax.reduce((sum, row) => sum + row.qty, 0));
     const grand = (items) => items.reduce((s, it) => s + itemTotal(it), 0);
     const depositSum = (items) => items.reduce((s, it) => s + depositOf(it), 0);
     const setStep = (n) => { if (stepsEl) { stepsEl.hidden = false; $$("li", stepsEl).forEach((li) => li.classList.toggle("on", Number(li.dataset.step) <= n)); } };

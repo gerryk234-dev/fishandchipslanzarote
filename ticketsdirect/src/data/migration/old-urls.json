@@ -1301,7 +1301,8 @@
       "path": "/trip/"
     },
     {
-      "path": "/trip/4-seater-buggy-tour-50-off-road/"
+      "path": "/trip/4-seater-buggy-tour-50-off-road/",
+      "liveTo": "/trip/4-seater-buggy-tour-in-lanzarote/"
     },
     {
       "path": "/trip/4-x-4-vip-tour/"
@@ -1335,7 +1336,7 @@
     },
     {
       "path": "/trip/buggy-tour-costa-teguise/",
-      "liveTo": "/trip/costa-teguise-buggy-tour-3-hours/"
+      "liveTo": "/trip/costa-teguise-off-road-buggy-tour-3-hours/"
     },
     {
       "path": "/trip/buggy-tour-jetski/"
@@ -1359,10 +1360,12 @@
       "path": "/trip/coast-2-coast/"
     },
     {
-      "path": "/trip/costa-teguise-buggy-tour-2-hours/"
+      "path": "/trip/costa-teguise-buggy-tour-2-hours/",
+      "liveTo": "/trip/costa-teguise-off-road-buggy-tour-2-hours/"
     },
     {
-      "path": "/trip/costa-teguise-buggy-tour-3-hours/"
+      "path": "/trip/costa-teguise-buggy-tour-3-hours/",
+      "liveTo": "/trip/costa-teguise-off-road-buggy-tour-3-hours/"
     },
     {
       "path": "/trip/country-western-night/"
@@ -1490,11 +1493,11 @@
     },
     {
       "path": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-2-hours/",
-      "liveTo": "/trip/costa-teguise-buggy-tour-2-hours/"
+      "liveTo": "/trip/costa-teguise-off-road-buggy-tour-2-hours/"
     },
     {
       "path": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-3-hours/",
-      "liveTo": "/trip/costa-teguise-buggy-tour-3-hours/"
+      "liveTo": "/trip/costa-teguise-off-road-buggy-tour-3-hours/"
     },
     {
       "path": "/trip/page/2/"

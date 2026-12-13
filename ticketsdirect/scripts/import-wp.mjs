@@ -8,6 +8,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { importDepartures, depositPolicy, localiseDepartures } from "./wp-booking-data.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WP = (process.env.WP_URL || "https://excursionsticketsdirect.com").replace(/\/$/, "");
@@ -15,7 +16,7 @@ const API = `${WP}/wp-json`;
 const CACHE = path.join(root, ".cache/wp");
 const IMG_DIR = path.join(root, "src/assets/img/trips");
 const FRESH = process.argv.includes("--fresh");
-const GALLERY_MAX = 4;
+const REFRESH_IMAGES = process.argv.includes("--refresh-images");
 const UA = "Mozilla/5.0 (compatible; TicketsDirectImporter/1.0)";
 
 fs.mkdirSync(CACHE, { recursive: true });
@@ -31,8 +32,11 @@ async function fetchCached(url, { as = "json", maxBytes } = {}) {
   }
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(url, { headers: { "user-agent": UA } });
-      if (res.status === 400 && as === "json") return null; // past the last page
+      const res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(45000) });
+      if (res.status === 400 && as === "json") {
+        const error = await res.json().catch(() => null);
+        if (error?.code === "rest_post_invalid_page_number") return null;
+      }
       if (!res.ok) throw new Error(`${res.status} ${url}`);
       let buf;
       if (maxBytes) {
@@ -147,6 +151,7 @@ const tripsEn = await allPages(`${API}/wptravelengine/v2/trips`);
 const tripsEsRaw = await allPages(`${API}/wptravelengine/v2/trips?lang=es`);
 const tripsEs = tripsEsRaw.filter((t) => /\/es\//.test(t.link));
 console.log(`  ${tripsEn.length} EN, ${tripsEs.length} ES trips`);
+if (!tripsEn.length || !tripsEs.length) throw new Error("Missing WordPress trips or Spanish translations");
 
 console.log("fetching taxonomies…");
 const TAX = ["trip_types", "destination", "activities", "location", "tour_language"];
@@ -156,8 +161,13 @@ for (const t of TAX) {
   tax.es[t] = await allPages(`${API}/wp/v2/${t}?lang=es&_fields=id,name,slug,count,description,link,parent`);
 }
 
-console.log("fetching prices…");
-const packages = await pool(tripsEn, 4, (t) => fetchCached(`${API}/wptravelengine/v2/trips/${t.id}/packages`));
+console.log("fetching packages and departures in both languages…");
+const wpBookings = await pool([...tripsEn, ...tripsEs], 5, async (t) => {
+  const packages = await fetchCached(`${API}/wptravelengine/v2/trips/${t.id}/packages`);
+  if (!Array.isArray(packages)) throw new Error(`Unexpected package response for ${t.id}`);
+  const raw = packages.length ? await fetchCached(`${API}/wptravelengine/v3/trips/${t.id}/dates`) : [];
+  return { id: t.id, packages, departures: importDepartures(raw, packages) };
+});
 
 // EN ↔ ES pairs come from the hreflang links WPML prints in each page's <head>.
 console.log("matching translations…");
@@ -183,7 +193,7 @@ async function saveImage(url, base) {
   const out = { src: `/assets/img/trips/${base}.webp`, thumb: `/assets/img/trips/${base}-s.webp` };
   const full = path.join(IMG_DIR, `${base}.webp`);
   const small = path.join(IMG_DIR, `${base}-s.webp`);
-  if (FRESH || !fs.existsSync(full) || !fs.existsSync(small)) {
+  if (FRESH || REFRESH_IMAGES || !fs.existsSync(full) || !fs.existsSync(small)) {
     const buf = await fetchCached(url, { as: "bin" });
     const img = sharp(buf).rotate();
     await img.clone().resize({ width: 1200, withoutEnlargement: true }).webp({ quality: 62 }).toFile(full);
@@ -198,6 +208,11 @@ const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 const esTermByLink = {};
 for (const t of ["trip_types", "destination", "activities"]) for (const term of tax.es[t]) esTermByLink[`${t}:${term.link}`] = term;
 const esTripByLink = Object.fromEntries(tripsEs.map((t) => [t.link, t]));
+const esTripByPath = Object.fromEntries(tripsEs.map((t) => [pathOf(t.link), t]));
+const current = JSON.parse(fs.readFileSync(path.join(root, "src/data/catalog.json"), "utf8"));
+const previous = process.env.WP_PREVIOUS_CATALOG ? JSON.parse(fs.readFileSync(process.env.WP_PREVIOUS_CATALOG, "utf8")) : current;
+const previousTrips = byId(previous.trips);
+const globalDeposit = process.env.WP_GLOBAL_DEPOSIT ? JSON.parse(process.env.WP_GLOBAL_DEPOSIT) : current.wordpressDeposit;
 
 function termOut(t, term) {
   const es = esTermByLink[`${t}:${termEsLinks[`${t}:${term.id}`]}`];
@@ -216,13 +231,22 @@ function prices(pkgs) {
   const list = (Array.isArray(pkgs) ? pkgs : []).map((p) => ({
     id: p.id,
     name: decode(p.name),
+    description: text(p.description),
     primary: !!p.is_primary,
+    minTravellers: Number(p.min_pax) || 0,
     categories: (p.traveler_categories || []).map((c) => ({
+      id: c.id,
       label: decode(c.label),
       ages: decode(c.age_group || ""),
-      price: Number(c.has_sale && c.sale_price !== "" ? c.sale_price : c.price) || 0,
-      regular: Number(c.price) || 0,
+      price: !["", null, undefined].includes(c.has_sale ? c.sale_price : c.price) ? Number(c.has_sale ? c.sale_price : c.price) : null,
+      regular: c.price === "" || c.price == null ? null : Number(c.price),
+      sale: c.has_sale && c.sale_price !== "" && c.sale_price != null ? Number(c.sale_price) : null,
       unit: c.pricing_type?.value || "per-person",
+      description: text(c.description),
+      min: Number(c.min_pax) || 0,
+      max: Number(c.max_pax) || null,
+      required: !!c.is_min_required,
+      groups: c.has_group_pricing ? c.group_pricing : [],
     })),
   }));
   const primary = list.find((p) => p.primary) || list[0];
@@ -230,6 +254,37 @@ function prices(pkgs) {
   const child = primary?.categories.find((c) => /child|niñ|kid/i.test(c.label));
   const all = list.flatMap((p) => p.categories.map((c) => c.price)).filter((n) => n > 0);
   return { from: adult?.price || (all.length ? Math.min(...all) : null), unit: adult?.unit || "per-person", child: child ? { price: child.price, ages: child.ages } : null, packages: list };
+}
+
+const wpBookingById = byId(wpBookings);
+const scheduleLinks = JSON.parse(fs.readFileSync(path.join(root, "src/data/wordpress-schedule-links.json"), "utf8"));
+const importedAt = new Date().toISOString().slice(0, 10);
+const datesByTrip = Object.fromEntries(wpBookings.map((t) => [t.id, t.departures]));
+
+function linkSpanishCalendar(original, translation) {
+  if (scheduleLinks.verifiedOn !== importedAt || !translation) return;
+  const master = wpBookingById[original.id];
+  const local = wpBookingById[translation.id];
+  datesByTrip[translation.id] = local.departures.map((item) => {
+    if (item.dates.length) return item;
+    const masterId = scheduleLinks.packages[item.id];
+    const sourceDates = master.departures.find((entry) => entry.id === masterId);
+    if (!sourceDates?.dates.length) return item;
+    return localiseDepartures(sourceDates, master.packages.find((p) => p.id === masterId), local.packages.find((p) => p.id === item.id), scheduleLinks.categories);
+  });
+}
+
+function bookingOf(t) {
+  return {
+    id: t.id,
+    payment: depositPolicy(t, globalDeposit),
+    price: prices(wpBookingById[t.id].packages),
+    rules: {
+      code: t.trip_code, type: t.trip_type, cutoff: t.cut_off_time, expiry: t.trip_expiry_date,
+      excludedDates: t.exclude_dates, participants: t.participants, dailyLimit: t.max_travellers_per_day,
+      capacityPerCategory: t.capacity_per_category, fixedDates: t.fsd,
+    },
+  };
 }
 
 const durationHours = (d) => {
@@ -244,20 +299,34 @@ const durationHours = (d) => {
 const trips = [];
 for (const [i, t] of tripsEn.entries()) {
   const esLink = tripEsLinks[i];
-  const es = esLink ? esTripByLink[esLink] : null;
+  const old = previousTrips[t.id];
+  const es = esTripByLink[esLink] || esTripByPath[pathOf(esLink)] || esTripByPath[old?.path.es];
+  linkSpanishCalendar(t, es);
   const slug = t.slug;
   const imgUrls = [t.yoast_head_json?.og_image?.[0]?.url, ...(t.gallery || []).map((g) => g.url)].filter(Boolean);
-  const uniq = [...new Set(imgUrls)].slice(0, GALLERY_MAX + 1);
+  const uniq = [...new Set(imgUrls)];
   const alts = Object.fromEntries((t.gallery || []).map((g) => [g.url, decode(g.alt || "")]));
-  const images = [];
-  for (const [n, u] of uniq.entries()) {
+  const images = (await pool(uniq, 4, async (u, n) => {
     try {
-      images.push({ ...(await saveImage(u, `${slug}-${n}`)), alt: alts[u] || decode(t.title.rendered) });
+      return { ...(await saveImage(u, `${slug}-${n}`)), alt: alts[u] || decode(t.title.rendered) };
     } catch (err) {
       console.warn(`  image failed for ${slug}: ${err.message}`);
+      return null;
     }
-  }
+  })).filter(Boolean);
   const pick = (en, esVal) => ({ en, es: esVal ?? null });
+  const booking = bookingOf(t);
+  const details = (trip) => ({
+    excerpt: text(trip.excerpt?.rendered),
+    highlights: lines(trip.highlights),
+    itineraryIntro: cleanHtml(trip.itinerary_description),
+    customTabs: Object.values(trip.custom_tabs || {}).map((tab) => ({ title: text(tab.title || tab.name), html: cleanHtml(tab.content || tab.description) })).filter((tab) => tab.title && tab.html),
+    map: trip.trip_map,
+    extras: trip.trip_extra_services,
+    files: trip.file_downloads,
+    gallery: (trip.gallery || []).map(({ url, alt }) => ({ url, alt: decode(alt || "") })),
+    videos: (trip.video_gallery || []).map((video) => video.url).filter(Boolean),
+  });
   trips.push({
     id: t.id,
     slug,
@@ -285,8 +354,13 @@ for (const [i, t] of tripsEn.entries()) {
     duration: t.duration ? { period: Number(t.duration.period) || 0, unit: t.duration.unit, minutes: Number(t.duration.minutes) || 0 } : null,
     hours: durationHours(t.duration),
     minAge: Number(t.age_limit?.min) || null,
-    depositPercent: t.partial_payment?.payment_type === "percent" ? Number(t.partial_payment.percentage) || null : null,
-    price: prices(packages[i]),
+    payment: booking.payment,
+    depositPercent: booking.payment?.type === "percent" ? booking.payment.value : null,
+    price: booking.price,
+    bookingEs: es ? bookingOf(es) : null,
+    details: pick(details(t), es ? details(es) : null),
+    bookingRules: booking.rules,
+    taxonomies: { difficulty: t.difficulty, duration: t.tour_duration, tags: t.trip_tag },
     types: t.trip_types || [],
     destinations: t.destination || [],
     activities: t.activities || [],
@@ -298,16 +372,24 @@ for (const [i, t] of tripsEn.entries()) {
     popularity: Object.values(t["booked-seats"] || {}).reduce((n, b) => n + (Number(b?.booked) || 0), 0),
     modified: t.modified_gmt ? t.modified_gmt.slice(0, 10) : null,
   });
+  for (const field of ["name", "seo", "overview", "includes", "excludes", "itinerary", "faqs", "info"]) {
+    for (const lang of ["de", "it", "fr"]) {
+      if (old?.[field]?.[lang] != null) trips.at(-1)[field][lang] = old[field][lang];
+    }
+  }
   if ((i + 1) % 10 === 0) console.log(`  ${i + 1}/${tripsEn.length}`);
 }
 
 const catalog = {
   source: WP,
-  importedAt: new Date().toISOString().slice(0, 10),
+  wordpressDeposit: globalDeposit,
+  importedAt,
   trips,
   terms: Object.fromEntries(["trip_types", "destination", "activities", "location", "tour_language"].map((t) => [t, tax.en[t].map((term) => termOut(t, term))])),
 };
 fs.writeFileSync(path.join(root, "src/data/catalog.json"), JSON.stringify(catalog, null, 1));
+const compactSchedules = Object.entries(datesByTrip).map(([id, value]) => `  "${id}": ${JSON.stringify(value)}`).join(",\n");
+fs.writeFileSync(path.join(root, "src/data/departures.json"), `{"source":${JSON.stringify(WP)},"importedAt":"${catalog.importedAt}","timezone":"Atlantic/Canary","trips":{\n${compactSchedules}\n}}\n`);
 const missingEs = trips.filter((t) => !t.path.es).map((t) => t.slug);
 console.log(`wrote ${trips.length} trips, ${trips.reduce((n, t) => n + t.images.length, 0)} images`);
 if (missingEs.length) console.warn(`no Spanish version found for: ${missingEs.join(", ")}`);

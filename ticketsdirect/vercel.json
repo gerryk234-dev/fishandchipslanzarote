@@ -715,6 +715,11 @@
       "permanent": true
     },
     {
+      "source": "/es/trip-types/excursiones-en-buggy-por-lanzarote/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
       "source": "/es/trip/4-seater-buggy-tour-50-off-road/",
       "destination": "/es/trip/excursion-en-buggy-de-4-plazas-50-fuera-de-carretera/",
       "permanent": true
@@ -726,17 +731,27 @@
     },
     {
       "source": "/es/trip/excursion-buggy-todoterreno-3-horas-lanzarote/",
-      "destination": "/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-costa-teguise-2-horas/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
       "permanent": true
     },
     {
       "source": "/es/trip/excursion-en-buggy-costa-teguise/",
-      "destination": "/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
       "permanent": true
     },
     {
       "source": "/es/trip/excursion-en-buggy-todoterreno-por-los-volcanes-con-recogida-incluida-2-horas/",
-      "destination": "/es/trip/excursion-en-buggy-costa-teguise-2-horas/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
       "permanent": true
     },
     {
@@ -935,11 +950,6 @@
       "permanent": true
     },
     {
-      "source": "/papagayo-beaches-lanzarote-how-to-Visit-best-tours-boat-trips/",
-      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
-      "permanent": true
-    },
-    {
       "source": "/papagayo-beaches-lanzarote-how-to-visit-best-top-boat-trips/",
       "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
       "permanent": true
@@ -1055,8 +1065,23 @@
       "permanent": true
     },
     {
+      "source": "/trip/4-seater-buggy-tour-50-off-road/",
+      "destination": "/trip/4-seater-buggy-tour-in-lanzarote/",
+      "permanent": true
+    },
+    {
       "source": "/trip/buggy-tour-costa-teguise/",
-      "destination": "/trip/costa-teguise-buggy-tour-3-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/costa-teguise-buggy-tour-2-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-2-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/costa-teguise-buggy-tour-3-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
       "permanent": true
     },
     {
@@ -1081,12 +1106,12 @@
     },
     {
       "source": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-2-hours/",
-      "destination": "/trip/costa-teguise-buggy-tour-2-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-2-hours/",
       "permanent": true
     },
     {
       "source": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-3-hours/",
-      "destination": "/trip/costa-teguise-buggy-tour-3-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
       "permanent": true
     },
     {
