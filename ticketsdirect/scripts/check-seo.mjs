@@ -9,6 +9,10 @@ const origin = process.env.CANONICAL_ORIGIN || site.url;
 const preview = process.env.DEPLOY_PREVIEW === "1";
 const oldPaths = JSON.parse(read("src/data/migration/old-urls.json")).paths;
 const yoast = JSON.parse(read("src/data/migration/yoast-paths.json"));
+const articles = new Map();
+for (const post of JSON.parse(read("src/data/posts.json")).posts) {
+  for (const lang of ["en", "es"]) if (post.path[lang]) articles.set(post.path[lang], post.blocks[lang]);
+}
 const exists = p => fs.existsSync("dist" + decodeURIComponent(p) + (p.endsWith("/") ? "index.html" : ""));
 const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists });
 const redirects = new Map(rows.map(([p, to]) => [p, to]));
@@ -21,6 +25,13 @@ const visited = new Map();
 for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".html"))) {
   const p = "/" + f.replaceAll("\\","/").replace(/index\.html$/,"");
   const h = read("dist/"+f);
+  if (articles.has(p)) {
+    const blocks = articles.get(p).filter(b => b.t === "html" && b.html);
+    const plain = html => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const rendered = plain(h.split('<article class="wrap prose-wrap">')[1]?.split('<aside class="cta-box">')[0] || "");
+    const paragraphs = blocks.flatMap(b => [...b.html.matchAll(/<p>(.*?)<\/p>/gs)].map(m => plain(m[1]))).filter(Boolean);
+    check(paragraphs.length > 0 && paragraphs.every(t => rendered.includes(t)), "Missing blog content " + p);
+  }
   const links = [...h.matchAll(/<link rel="alternate" hreflang="(.*?)" href="(.*?)"/g)].map(m=>m.slice(1));
   seen.set(origin+p,links);
   graph.set(origin+p,new Set());

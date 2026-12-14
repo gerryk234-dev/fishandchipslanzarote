@@ -97,10 +97,33 @@ function blocks(html) {
   const starts = [...html.matchAll(/<div[^>]*data-widget_type="([^"]+)"[^>]*>/g)];
   if (!starts.length) {
     // Older posts use the Gutenberg trips block instead of the Elementor widget.
-    const i = html.search(/<div class="wp-block-wptravelengine-trips/);
-    if (i < 0) return [{ t: "html", html: cleanArticle(html) }];
-    const paths = [...new Set([...html.slice(i).matchAll(/href=["']([^"']*\/trip\/[^"']+)["']/g)].map((x) => pathOf(x[1])))];
-    return [{ t: "html", html: cleanArticle(html.slice(0, i)) }, ...(paths.length ? [{ t: "tours", paths }] : [])];
+    // Trip cards may precede the article or separate two sections. Consume only
+    // the widget's own nested divs, then resume parsing the surrounding prose.
+    const out = [];
+    const prose = part => {
+      const body = cleanArticle(part);
+      if (body) out.push({ t: "html", html: body });
+    };
+    const tags = /<\/?div\b[^>]*>/gi;
+    let start = 0, depth = 0, cursor = 0, tag;
+    while ((tag = tags.exec(html))) {
+      if (!depth) {
+        if (!/\bwp-block-wptravelengine-trips\b/i.test(tag[0])) continue;
+        prose(html.slice(cursor, tag.index));
+        start = tag.index;
+        depth = 1;
+      } else if (!tag[0].startsWith("</")) {
+        depth++;
+      } else if (--depth === 0) {
+        cursor = tags.lastIndex;
+        const widget = html.slice(start, cursor);
+        const paths = [...new Set([...widget.matchAll(/href=["']([^"']*\/trip\/[^"']+)["']/g)].map(x => pathOf(x[1])))];
+        if (paths.length) out.push({ t: "tours", paths });
+      }
+    }
+    if (depth) throw Error("Incomplete Gutenberg trip widget");
+    prose(html.slice(cursor));
+    return out;
   }
   const out = [];
   starts.forEach((m, i) => {
