@@ -907,7 +907,7 @@ ${wpText && plain(wpText).length > 200 ? `<section class="wrap section"><div cla
 <section class="wrap section">${faqBlock(lang, c.faqs?.[lang])}</section>
 ${(CAT_GUIDES[c.slug] || []).some((s) => guideBy[s]) ? `<section class="wrap section"><h2>${lang === "es" ? "Guías relacionadas" : lang === "de" ? "Passende Reiseführer" : "Related guides"}</h2><p class="pills">${CAT_GUIDES[c.slug].filter((s) => guideBy[s]).map((s) => `<a href="${url(lang, "guide", s)}">${esc(guideBy[s][lang].h1.split(":")[0])}</a>`).join("")}</p></section>` : ""}
 <section class="wrap section"><h2>${T[lang].nav.activities}</h2><p class="pills">${mainCats.filter((x) => x.slug !== c.slug).map((x) => `<a href="${url(lang, "cat", x.slug)}">${esc(catName(lang, x))}</a>`).join("")}</p></section>`;
-  page({ lang, path: p, alt: alt.es ? alt : { en: alt.en }, title: clip(h1, 70), description: meta, body, ld: [itemListLd(lang, list), bc.ld, faqLd(c.faqs?.[lang])], ogImage: list.find((t) => t.images.length)?.images[0].src });
+  page({ lang, path: p, alt: alt.es ? alt : { en: alt.en }, title: h1, description: meta, body, ld: [itemListLd(lang, list), bc.ld, faqLd(c.faqs?.[lang])], ogImage: list.find((t) => t.images.length)?.images[0].src });
 }
 
 function resortPage(lang, r) {
@@ -942,7 +942,7 @@ ${C.pickupPoints.some((p) => p.resort === r.slug) ? `<section class="wrap sectio
     ["lanzarote-without-a-car", lang === "es" ? "Sin coche" : lang === "de" ? "Ohne Auto" : "Without a car"],
   ].map(([s, t]) => `<a href="${url(lang, "guide", s)}">${esc(t)}</a>`).join("")}</p></section>
 <section class="wrap section">${faqBlock(lang, r.faqs[lang])}</section>`;
-  page({ lang, path: alt[lang], alt, title: clip(h1, 70), description: metaDesc, body, ld: [itemListLd(lang, [...picks, ...fromHere]), bc.ld, faqLd(r.faqs[lang]), ...local.filter((o) => o.streetAddress).map((o) => ({ "@context": "https://schema.org", ...officeLd(o) }))], ogImage: picks.find((t) => t.images.length)?.images[0].src });
+  page({ lang, path: alt[lang], alt, title: h1, description: metaDesc, body, ld: [itemListLd(lang, [...picks, ...fromHere]), bc.ld, faqLd(r.faqs[lang]), ...local.filter((o) => o.streetAddress).map((o) => ({ "@context": "https://schema.org", ...officeLd(o) }))], ogImage: picks.find((t) => t.images.length)?.images[0].src });
 }
 
 function comboPage(lang, { r, c, list }) {
@@ -967,7 +967,7 @@ function comboPage(lang, { r, c, list }) {
 <section class="wrap">${cardGrid(lang, sorted)}</section>
 <section class="wrap section split"><div>${faqBlock(lang, faqs)}</div><aside class="side"><h2>${L.officeHere}</h2>${officeList(lang, local)}</aside></section>
 <section class="wrap section"><h2>${L.byActivity}</h2><p class="pills">${combos.filter((x) => x.r === r && x.c !== c).map((x) => `<a href="${comboUrl(lang, r, x.c)}">${esc(catName(lang, x.c))}</a>`).join("")}</p></section>`;
-  page({ lang, path: p, alt, title: clip(L.comboH1(cn, r.name, list.length), 70), description: clip(L.comboLead(cn, r.name, list.length, price(lang, cheapest.price), durs), 158), body, ld: [itemListLd(lang, sorted), bc.ld, faqLd(faqs)], ogImage: sorted.find((t) => t.images.length)?.images[0].src });
+  page({ lang, path: p, alt, title: L.comboH1(cn, r.name, list.length), description: clip(L.comboLead(cn, r.name, list.length, price(lang, cheapest.price), durs), 158), body, ld: [itemListLd(lang, sorted), bc.ld, faqLd(faqs)], ogImage: sorted.find((t) => t.images.length)?.images[0].src });
 }
 
 function reelsPage(lang) {
@@ -987,7 +987,10 @@ function destinationPage(lang, d) {
   const cur = d.curated;
   const list = toursIn((t) => t.destinations.includes(d.id));
   const bc = breadcrumbs(lang, [[L.nav.islands, url(lang, "destinations")], [d.name[lang], p]]);
-  const h1 = cur?.h1[lang] || (lang === "es" ? `${d.name.es}, Lanzarote: excursiones 2026` : lang === "de" ? `${d.name.en}, Lanzarote: Touren & Ausflüge 2026` : `${d.name.en}, Lanzarote: Tours & Excursions 2026`);
+  const island = d.parent === 290 ? "Fuerteventura" : "Lanzarote";
+  const isIsland = [290, 296, 321].includes(d.id);
+  const place = isIsland ? d.name[lang] : d.name[lang] + ", " + island;
+  const h1 = cur?.h1[lang] || (lang === "es" ? `${place} · Excursiones y visitas` : lang === "de" ? `${place} · Touren und Ausflüge` : `${place} · Tours and excursions`);
   const desc = d.description[lang] || d.description.en;
   const body = `<div class="wrap">${bc.html}</div>
 <section class="wrap section page-head"><p class="eyebrow">${icon("pin")}${esc(d.name[lang])}</p><h1>${esc(h1)}</h1></section>
@@ -996,8 +999,8 @@ ${cur ? `<section class="wrap split"><div><p class="lead">${esc(cur.intro[lang])
 ${desc && plain(desc).length > 120 ? `<section class="wrap section"><h2>${esc(L.aboutPlace(d.name[lang]))}</h2><div class="prose prose-wrap">${desc}</div></section>` : ""}`;
   const metaDesc = cur?.meta[lang] || clip(`${d.name[lang]}: ${list.length} ${L.results} ${lang === "es" ? "desde" : lang === "de" ? "ab" : "from"} ${price(lang, Math.min(...list.map((t) => t.price)))}. ${plain(desc)}`, 158);
   page({
-    lang, path: p, alt, title: clip(h1, 70), description: metaDesc, body, ogImage: list.find((t) => t.images.length)?.images[0].src,
-    ld: [{ "@context": "https://schema.org", "@type": "TouristDestination", name: d.name[lang], description: clip(cur?.intro[lang] || plain(desc), 300), url: abs(p), containedInPlace: { "@type": "Place", name: "Lanzarote, Canary Islands, Spain" } }, itemListLd(lang, list), bc.ld],
+    lang, path: p, alt, title: h1, description: metaDesc, body, ogImage: list.find((t) => t.images.length)?.images[0].src,
+    ld: [{ "@context": "https://schema.org", "@type": "TouristDestination", name: d.name[lang], description: clip(cur?.intro[lang] || plain(desc), 300), url: abs(p), containedInPlace: { "@type": "Place", name: isIsland ? "Canary Islands, Spain" : island + ", Canary Islands, Spain" } }, itemListLd(lang, list), bc.ld],
   });
 }
 
@@ -1070,7 +1073,7 @@ ${faqBlock(lang, faqs)}
 </article>
 ${others.length ? `<section class="wrap section"><h2>${L.blog}</h2><div class="grid guides">${others.map((x) => `<a class="guide" href="${postUrl(x)}"><strong>${esc(x.title[lang])}</strong></a>`).join("")}</div></section>` : ""}`;
   page({
-    lang, path: pth, alt, ogType: "article", ogImage: p.image?.src, title: clip(`${seoTitle} | Tickets Direct`, 70), description: clip(meta, 158), body,
+    lang, path: pth, alt, ogType: "article", ogImage: p.image?.src, title: seoTitle.length > 53 ? seoTitle : `${seoTitle} | Tickets Direct`, description: clip(meta, 158), body,
     ld: [{ "@context": "https://schema.org", "@type": "BlogPosting", headline: title, description: meta, inLanguage: lang, datePublished: p.date, dateModified: p.modified, author: { "@id": ORG_ID }, publisher: { "@id": ORG_ID }, mainEntityOfPage: abs(pth), image: p.image ? abs(p.image.src) : `${SITE}/assets/og-default.png` }, bc.ld, faqLd(faqs)],
   });
 }
