@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/ccr-e5136d9a-8k5bsh'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       SSH_HOST: s2872.fra1.stableserver.net
       SSH_USER: fishandchipslanz
@@ -77,7 +77,7 @@ jobs:
           set sftp:connect-program "ssh -a -x -i $ssh_dir/deploy_key -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=12"
           open -u "$SSH_USER," "sftp://$SSH_HOST"
           cd "$DESTINATION"
-          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --exclude '(^|/)(\.well-known|cgi-bin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
+          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --verbose=1 --exclude '(^|/)(\.well-known|cgi-bin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
           bye
           EOF
 
