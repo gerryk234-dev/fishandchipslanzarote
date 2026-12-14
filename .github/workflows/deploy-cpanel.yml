@@ -65,7 +65,16 @@ jobs:
           umask 077
           printf '%s\n' "$CPANEL_SSH_KEY" > "$ssh_dir/deploy_key"
           unset CPANEL_SSH_KEY
-          ssh-keyscan -T 10 -t ed25519 "$SSH_HOST" > "$ssh_dir/known_hosts" 2>/dev/null
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -t ed25519 "$SSH_HOST" > "$ssh_dir/known_hosts" 2>/dev/null && [[ -s "$ssh_dir/known_hosts" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo '::error::The preview host did not return an SSH key after three attempts.'
+              exit 1
+            fi
+            sleep 5
+          done
           fingerprint=$(ssh-keygen -lf "$ssh_dir/known_hosts" | awk '{print $2}' | sort -u)
           if [[ "$fingerprint" != "$SSH_HOST_FINGERPRINT" ]]; then
             echo '::error::The SSH host key differs from the verified cPanel server key.'
