@@ -14,7 +14,7 @@ const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists });
 const redirects = new Map(rows.map(([p, to]) => [p, to]));
 const errors = new Set(unmatched), seen = new Map(), incoming = new Set(), titles = new Map(), descriptions = new Map();
 const check = (cond, msg) => { if (!cond) errors.add(msg); };
-for (const [from,to] of redirects) check(!exists(from) && exists(to) && !redirects.has(to), from+" -> "+to);
+for (const [from,to] of redirects) check((!exists(from) || from.toLowerCase() === to) && exists(to) && !redirects.has(to), from+" -> "+to);
 for (const p of yoast) check(exists(p) || redirects.has(p), "Missing WP " + p);
 const listed = new Set([...read("dist/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]));
 const visited = new Map();
@@ -50,6 +50,8 @@ for(const u of listed) {
   for(const [,v] of seen.get(u)||[]) check(listed.has(v) && JSON.stringify(seen.get(v))===JSON.stringify(seen.get(u)), "Alternate "+u+" -> "+v);
 }
 const orphans = [...listed].filter(u=>!incoming.has(u.slice(origin.length)));
+check(!orphans.length, "Orphan pages");
+check((read("dist/index.html").match(/name="google-site-verification"/g) || []).length === (preview ? 0 : 2), "Search Console verification");
 console.log({pages:seen.size,productionIndex:listed.size,yoast:yoast.length,same:yoast.filter(exists).length,redirected:yoast.filter(p=>redirects.has(p)).length,redirects:rows.length,orphans:orphans.length,errors:errors.size});
 if(orphans.length) console.log(orphans.slice(0,12));
 if(errors.size) { console.error([...errors].slice(0,45)); process.exitCode = 1; }

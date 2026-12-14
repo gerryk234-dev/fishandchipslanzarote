@@ -40,6 +40,7 @@ const promoLive = () => promo.active && promo.code && (!promo.expires || promo.e
 const oldTripTo = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/old-urls.json"), "utf8")).paths.filter((x) => x.liveTo).map((x) => [x.path, x.liveTo]));
 
 const preview = process.env.DEPLOY_PREVIEW === "1";
+const verification = JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/google-verification.json"), "utf8"));
 const SITE = (process.env.CANONICAL_ORIGIN || site.url).replace(/\/$/, "");
 const BOOK = (process.env.BOOKING_ORIGIN || site.bookingOrigin).replace(/\/$/, "");
 const OUT = path.join(here, "dist");
@@ -637,6 +638,7 @@ function page({ lang, path: p, alt, title, description, body, ld = [], ogType = 
 <html lang="${L.htmlLang}">
 <head>
 <meta charset="utf-8">
+${!preview && SITE === site.url && p === "/" ? verification.map(value => `<meta name="google-site-verification" content="${esc(value)}">`).join("\n") : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">

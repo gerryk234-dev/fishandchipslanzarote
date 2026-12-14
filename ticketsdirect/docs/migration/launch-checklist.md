@@ -1,50 +1,24 @@
-# Launch checklist — replace WordPress without losing Google rankings
+# Cambio de WordPress a la nueva web de Tickets Direct
 
-Goal: swap the live WordPress site for the new static site **on the same domain** (`excursionsticketsdirect.com`) while keeping every ranking. Same domain is the best case — the main risk is **URL changes that aren't 301-redirected**. That risk is covered by the generated `.htaccess`.
+El dominio previsto es https://excursionsticketsdirect.com/ y se mantiene el inglés en la raíz y el español en `/es/`. GitHub Actions publica solo en cPanel temporal. Las posiciones dependen de Google y pueden variar durante el cambio.
 
-## Why rankings are protected
-- **Same domain** — no domain-change loss.
-- **301 redirects** — `dist/.htaccess` is generated on every build from `src/data/migration/old-urls.json` (682 old URLs). Pages whose URL is unchanged resolve directly; pages whose URL changed or was removed **301 to the best new page** (212 redirects). The build **fails** if any redirect points to a page that doesn't exist, so no redirect ever lands on a 404.
-- **Canonical + hreflang** — every page has an absolute `https://excursionsticketsdirect.com/...` canonical and en/es/de hreflang.
-- **Sitemap** — `/sitemap.xml` lists all 618 indexable URLs; `/robots.txt` allows crawling (blocks only `/api/`).
-- **Content parity** — the pages that earn clicks (tours, categories, resorts, destinations, blog, guides, legal) all exist on the new site; legal pages keep the **same slugs**, so their URLs don't even change.
-- **Faster site** — static + compression + caching (also in `.htaccess`) → better Core Web Vitals than WordPress.
+## Control previo
 
-## Pre-launch (before switching)
-1. **Baseline in Search Console** — export current *Performance* (last 16 months): top pages, top queries, clicks/impressions/position. This is what we compare against after launch.
-2. **Confirm the `.htaccess` is in the deploy.** `npm run build` writes `dist/.htaccess`. Make sure your upload/deploy includes hidden files (cPanel File Manager: *Settings → Show Hidden Files*; rsync/GitHub Actions include it automatically).
-3. **Spot-check 15–20 top old URLs** against the redirect map (`docs/migration/redirect-map.csv`) — especially your highest-traffic pages — and confirm each maps to a sensible new page.
-4. **Keep the booking subdomain decision clear.** `/checkout/`, `/cart/`, booking forms now 301 to the new `/book/`. Old account/affiliate/wishlist pages 301 to home. Old `/wp-content/` image URLs will 404 (images are re-hosted under `/assets`) — that's expected and low-impact.
-5. **Staging test** — deploy to the cPanel temporary domain, click the top pages, and test a few old URLs resolve/redirect.
+- Guardar copia de WordPress, base de datos, archivos, reglas del servidor y DNS. Conservar una vía de vuelta al alojamiento anterior. Validar en un entorno aislado que se pueden restaurar.
+- Actualizar los mapas de Yoast y las páginas principales de Search Console si ha cambiado el catálogo. Cruzar con `src/data/migration/yoast-paths.json`, `old-urls.json` y los registros de acceso. Los datos privados de rendimiento se guardan fuera del repositorio.
+- El inventario del 14 de diciembre de 2026 contiene 449 direcciones de Yoast. Se conservan 404 y se redirigen 45. Hay 340 imágenes conocidas, 108 en su dirección original y 232 con destino optimizado. El mapa de 301 incluye también variantes históricas y los XML de Yoast.
+- Confirmar la continuidad de las cuentas, afiliados, lista de deseos, clientes GSIM y enlaces de reservas existentes. Las páginas de ayuda marcadas con noindex no sustituyen esos servicios. Comprobar el flujo de reserva, depósitos, cobros y confirmaciones antes de retirar WordPress.
+- Verificar Google Tag Manager, CookieYes o la solución de consentimiento elegida, GA4 y los eventos de reserva. No enviar datos de pruebas a producción. La compilación de producción incluye los dos metadatos públicos de verificación de Google de la portada original. Comprobar los propietarios de Search Console.
 
-## Launch day
-1. **Deploy the new `dist/`** to the domain's web root (replacing WordPress files). Include `.htaccess` and the `/api/` folder.
-2. **Set up the booking database** (one-time) — see `api/README.md` (create MySQL DB, import `schema.sql`, create `config.php`).
-3. **Point the real domain** at this hosting / web root (if not already), with HTTPS (the `.htaccess` forces HTTPS + non-www).
-4. **Verify live:**
-   - Home, a few tour pages, a category, a resort, the blog, a guide — all load and look right.
-   - Test 5–10 **old** URLs from `redirect-map.csv` → confirm they **301** to the new page (browser devtools → Network → Status 301).
-   - `https://excursionsticketsdirect.com/sitemap.xml` loads; `robots.txt` loads.
-   - `https://www.…` and `http://…` redirect to `https://excursionsticketsdirect.com`.
+## Compilación y publicación
 
-## First 48 hours
-1. **Search Console** → *Sitemaps* → submit `https://excursionsticketsdirect.com/sitemap.xml`.
-2. **URL Inspection** on 5–10 top pages → *Request indexing*.
-3. Watch **Coverage/Pages** for a spike in 404s. Any important old URL showing 404 → add/adjust its rule in `src/data/migration/old-urls.json` / `src/lib/redirects.mjs`, rebuild, redeploy.
-4. Check **Core Web Vitals** and mobile usability (should improve vs WordPress).
+1. Desde `ticketsdirect` ejecutar `node build.mjs`, `node scripts/redirect-map.mjs` y `node scripts/check-seo.mjs`. Dejar sin definir `DEPLOY_PREVIEW` y `CANONICAL_ORIGIN` para producción. Revisar `docs/migration/redirect-map.csv`. El generador separa la URL canónica del origen temporal.
+2. En la temporal se usa `DEPLOY_PREVIEW=1`. Tanto el HTML como la cabecera indican noindex. Se permite el rastreo para que el buscador lea la directiva. El fichero de producción es `dist/.htaccess`. No copiar el bloque de reglas de la temporal ni su cabecera de noindex a producción. Conservar la configuración propia de cPanel y proteger las credenciales de la API. Excluir las muestras, el esquema SQL y la documentación de la raíz pública.
+3. Probar la versión definitiva sin cambiar el DNS, con el nombre y HTTPS reales en un entorno de prueba. Verificar las variantes www, HTTP, barra final, parámetros de campañas, redirecciones 301, archivos de imagen, cabeceras, 404 reales y canonical. Probar en móvil y escritorio. Comparar LCP, INP y CLS con los datos anteriores cuando haya muestra suficiente.
+4. Tras la autorización del cambio, contrastar las URL antiguas con los destinos publicados, el sitemap y el informe de Search Console. El sitemap previsto contiene 496 URL. Las traducciones alemanas parciales, las páginas auxiliares y la reserva se excluyen. Si fallan las reservas, hay errores masivos o aparece noindex general, volver al alojamiento anterior y revisar el despliegue.
 
-## Weeks 1–8 (monitor, don't panic)
-- A small, temporary dip in impressions right after a migration is normal while Google re-crawls and follows the 301s. With same-domain + clean 301s it usually recovers within a few weeks.
-- Weekly in Search Console: total clicks, impressions, average position, and the **top-pages** list vs the baseline. If a specific high-value page drops, check its redirect resolved to the right place and the new page covers the same intent.
-- Keep **301s permanent** (don't remove them) — Google needs to see them for months to pass authority.
+## Seguimiento
 
-## If something slips
-- **A ranking page 404s** → it's missing a redirect. Add the old path → new page mapping and redeploy. The build verifies the target exists.
-- **Wrong page after redirect** → fix the rule in `src/lib/redirects.mjs` (shared by `.htaccess` and `vercel.json`).
-- **Pages not indexing** → check they aren't `noindex` (only `/book/`, `/es/reservar/`, `/de/buchen/` should be), are in the sitemap, and aren't blocked in robots.
+Enviar `https://excursionsticketsdirect.com/sitemap.xml` a Search Console al publicar y revisar las URL de mayor tráfico con Inspección de URL. Comprobar errores y conversiones durante las primeras 48 horas. Comparar semanalmente clics, impresiones, consultas, páginas y posiciones con periodos equivalentes. Mantener las redirecciones al menos un año y de forma indefinida cuando sigan llegando visitas.
 
-## Where the redirect logic lives
-- Source of truth: `src/lib/redirects.mjs` (rules) + `src/data/migration/old-urls.json` (the 682 old URLs).
-- Apache output (cPanel, the live host): `dist/.htaccess` — generated by `build.mjs` on every build.
-- Vercel output (if ever used): `vercel.json` — generated by `npm run redirects`.
-- Human-readable map for review: `docs/migration/redirect-map.csv`.
+Referencias de Google sobre [migraciones](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes?hl=es) y [noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing?hl=es).

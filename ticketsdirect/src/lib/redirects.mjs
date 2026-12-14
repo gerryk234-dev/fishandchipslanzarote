@@ -72,6 +72,11 @@ export function buildRedirectRows({ oldPaths, catBy, exists, BOOK }) {
   const rows = [];
   const unmatched = [];
   for (const { path: p, liveTo } of oldPaths) {
+    // Windows resolves this historical spelling as a file, Linux needs a redirect.
+    if (p.endsWith("/") && p !== p.toLowerCase() && exists(p.toLowerCase())) {
+      rows.push([p, p.toLowerCase(), "case variant"]);
+      continue;
+    }
     if (exists(p)) continue;
     if (liveTo && exists(liveTo)) { rows.push([p, liveTo, p.startsWith("/wp-content/") ? "image" : "direct mapping"]); continue; }
     const es = p.startsWith("/es/");
