@@ -3,6 +3,7 @@
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
 import path from "node:path";
+import { localiseSpanish } from "./catalog-es.mjs";
 
 // WordPress "activities" term ids → our filter tags.
 const ACT = { family: [280], couples: [277], "half-day": [282], "full-day": [281], adventure: [275], wildlife: [289], culture: [276], "island-hop": [278, 279], nightlife: [284], private: [285], offers: [541], recommended: [287] };
@@ -13,6 +14,7 @@ export function loadCatalog(dataDir) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8"));
   const site = read("site.json");
   const raw = read("catalog.json");
+  for (const t of raw.trips) if (t.path.es) localiseSpanish(t);
   const categories = read("categories.json");
   const resorts = read("resorts.json");
   const places = read("places.json");

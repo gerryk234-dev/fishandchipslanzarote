@@ -9,7 +9,11 @@ export function archives(raw) {
     t.id === 282 ? "Excursiones de medio día" : t.name.es, t.description));
   for (const t of raw.terms.location) {
     const es = "/es/location/lanzarote-es/" + (t.id === 324 ? "" : t.slug + "-es/");
-    result.push(group("pickups", t.id, t.path.en, es, "Excursions from " + t.name.en, "Excursiones desde " + t.name.es));
+    const area = group("pickups", t.id, t.path.en, es, "Excursions from " + t.name.en, "Excursiones desde " + t.name.es);
+    // The island archive also includes tours assigned only to a child pickup area.
+    const children = raw.terms.location.filter(loc => loc.parent === t.id).map(loc => loc.id);
+    for (const trip of raw.trips) if (trip.pickups.some(id => children.includes(id))) area.ids.add(trip.id);
+    result.push(area);
   }
   for (const [field, base, id, en, es, title, titulo] of [
     ["duration", "tour_duration", 325, "1-to-4-hours-tour", "1-4-horas", "Tours lasting 1 to 4 hours", "Excursiones de 1 a 4 horas"],
