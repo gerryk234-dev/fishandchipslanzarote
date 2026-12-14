@@ -1,0 +1,55 @@
+// Run from ticketsdirect after build.mjs. No network or private analytics required.
+import fs from "node:fs";
+import { loadCatalog } from "../src/lib/catalog.mjs";
+import { buildRedirectRows } from "../src/lib/redirects.mjs";
+
+const read = f => fs.readFileSync(f, "utf8");
+const { site, catBy } = loadCatalog("src/data");
+const origin = process.env.CANONICAL_ORIGIN || site.url;
+const preview = process.env.DEPLOY_PREVIEW === "1";
+const oldPaths = JSON.parse(read("src/data/migration/old-urls.json")).paths;
+const yoast = JSON.parse(read("src/data/migration/yoast-paths.json"));
+const exists = p => fs.existsSync("dist" + decodeURIComponent(p) + (p.endsWith("/") ? "index.html" : ""));
+const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists });
+const redirects = new Map(rows.map(([p, to]) => [p, to]));
+const errors = new Set(unmatched), seen = new Map(), incoming = new Set(), titles = new Map(), descriptions = new Map();
+const check = (cond, msg) => { if (!cond) errors.add(msg); };
+for (const [from,to] of redirects) check(!exists(from) && exists(to) && !redirects.has(to), from+" -> "+to);
+for (const p of yoast) check(exists(p) || redirects.has(p), "Missing WP " + p);
+const listed = new Set([...read("dist/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]));
+const visited = new Map();
+for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".html"))) {
+  const p = "/" + f.replaceAll("\\","/").replace(/index\.html$/,"");
+  const h = read("dist/"+f);
+  const links = [...h.matchAll(/<link rel="alternate" hreflang="(.*?)" href="(.*?)"/g)].map(m=>m.slice(1));
+  seen.set(origin+p,links);
+  const publicPage = !/^\/(es\/)?(my-account|mi-cuenta|affiliate-|acceso-de-afiliados|afiliarse|lost-password|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)/.test(p) && !/^\/(de\/|404\.html|book\/|es\/reservar\/)/.test(p);
+  check(listed.has(origin+p) === publicPage, "Sitemap " + p);
+  check(h.includes('<meta name="robots" content="noindex') === (preview || !publicPage), "Indexing " + p);
+  check(h.includes('<link rel="canonical" href="'+origin+p+'">') && h.includes('property="og:url" content="'+origin+p+'"'), "Canonical " + p);
+  check((h.match(/<h1\b/g)||[]).length === 1, "H1 "+p);
+  for(const m of h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]);
+  if (publicPage) {
+    for(const [db,value] of [[titles,h.match(/<title>(.*?)<\/title>/s)?.[1]],[descriptions,h.match(/<meta name="description" content="([^"]*)"/)?.[1]]]){
+      check(!!value && !/undefined|Infinity|NaN/.test(value), "Missing metadata " + p);
+      if(db.has(value)) check(false, (db===titles?"Title ":"Description ")+db.get(value)+" = "+p);
+      db.set(value,p);
+    }
+    check(links.some(([lang,href])=>href===origin+p && lang===(p.startsWith("/es/")?"es":"en")), "Self hreflang "+p);
+  }
+  for(const m of h.matchAll(/<(?:a|img|script|source|video)\b[^>]*?\b(?:href|src)="([^"]+)"/g)){
+    const u = new URL(m[1].replace(/&amp;/g,"&"), origin + p);
+    if(u.origin !== origin || u.pathname.startsWith("/api/")) continue;
+    if(publicPage) incoming.add(u.pathname);
+    if(!visited.has(u.pathname))visited.set(u.pathname,exists(u.pathname));
+    check(visited.get(u.pathname),"Internal link "+u.pathname);
+  }
+}
+for(const u of listed) {
+  check(seen.has(u),"Absent "+u);
+  for(const [,v] of seen.get(u)||[]) check(listed.has(v) && JSON.stringify(seen.get(v))===JSON.stringify(seen.get(u)), "Alternate "+u+" -> "+v);
+}
+const orphans = [...listed].filter(u=>!incoming.has(u.slice(origin.length)));
+console.log({pages:seen.size,productionIndex:listed.size,yoast:yoast.length,same:yoast.filter(exists).length,redirected:yoast.filter(p=>redirects.has(p)).length,redirects:rows.length,orphans:orphans.length,errors:errors.size});
+if(orphans.length) console.log(orphans.slice(0,12));
+if(errors.size) { console.error([...errors].slice(0,45)); process.exitCode = 1; }

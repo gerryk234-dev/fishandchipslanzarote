@@ -16,14 +16,11 @@ export function buildRedirectRows({ oldPaths, catBy, exists, BOOK }) {
   const RULES = [
     // Old checkout / cart / booking-form pages → the new on-site booking cart.
     [/^\/(checkout|pedido|excursions-tickets-direct-cart|excursiones-entradas-direct-cart|formulario-e-ticket|selection-of-the-departure-date-of-the-second-tour|seleccion-de-la-fecha-de-salida-del-segundo-viaje)\//, "checkout → booking", (p, es) => L(es, "/book/", "/es/reservar/")],
-    // Other old WordPress utility pages (accounts, affiliates, wishlist, search, thank-you) → home.
-    [/^\/(my-account(-2)?|mi-cuenta(-afiliados)?|affiliate-[a-z-]+|acceso-de-afiliados|afiliarse|lost-password(-affiliates)?|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|resultado-de-la-busqueda|gsim-europe-clients|clientes-de-gsim-europa)\//, "utility → home", (p, es) => L(es, "/", "/es/")],
     // Legal pages now live on the new site at the SAME slugs, so they resolve directly (no redirect
     // needed — exists() skips them). No legal rule here: a missing variant should 404, never loop.
     [/^\/(contact-us|pongase-en-contacto-con)\//, "page", (p, es) => L(es, "/contact/", "/es/contacto/")],
     [/^\/(about|quienes-somos)\//, "page", (p, es) => L(es, "/about/", "/es/sobre-nosotros/")],
     [/^\/travellers-information\//, "page", (p, es) => L(es, "/faq/", "/es/preguntas-frecuentes/")],
-    [/^\/(excursions-tickets-direct-sitemap|excursiones-tickets-direct-mapa-del-sitio)\//, "page", (p, es) => L(es, "/", "/es/")],
     [/^\/(private-tours-and-events|visitas-y-eventos-privados)\//, "page", (p, es) => cat("private", es)],
     [/^\/lanzarote-excursions\/fuerteventura-delights?-day-trip\//, "old trip", () => "/trip/fuerteventura-delight/"],
     [/^\/trip\/private-boat-trip-papagayo-beaches-from-puerto-del-carmen\//, "old trip", (p, es) => cat("private", es)],
@@ -75,10 +72,17 @@ export function buildRedirectRows({ oldPaths, catBy, exists, BOOK }) {
   const rows = [];
   const unmatched = [];
   for (const { path: p, liveTo } of oldPaths) {
-    if (/^\/(es\/)?wp-content\//.test(p) || exists(p)) continue;
-    if (liveTo && exists(liveTo)) { rows.push([p, liveTo, "live redirect kept"]); continue; }
+    if (exists(p)) continue;
+    if (liveTo && exists(liveTo)) { rows.push([p, liveTo, p.startsWith("/wp-content/") ? "image" : "direct mapping"]); continue; }
     const es = p.startsWith("/es/");
     const bare = es ? p.slice(3) : p;
+    const parent = p.replace(/page\/\d+\/$/, "");
+    if (parent !== p && exists(parent)) { rows.push([p, parent, "pagination"]); continue; }
+    if (bare.startsWith("/location/")) {
+      const place = bare.replace(/page\/\d+\/$/, "").split("/").at(-2).replace(/-es$/, "");
+      const target = es ? `/es/location/lanzarote-es/${place}-es/` : `/location/lanzarote/${place}/`;
+      if (exists(target)) { rows.push([p, target, "location"]); continue; }
+    }
     const rule = RULES.find(([re]) => re.test(bare));
     if (!rule) { unmatched.push(p); continue; }
     rows.push([p, rule[2](p, es), rule[1]]);
@@ -116,7 +120,7 @@ export function toHtaccess({ rows, BOOK, canonicalHost = "excursionsticketsdirec
   }
   lines.push(`  # --- ${rows.length} migration 301s (old URL -> new page) ---`);
   for (const [from, to] of rows) {
-    const src = "^" + esc(from.replace(/^\//, "")) + "$"; // per-dir rewrite drops the leading slash
+    const src = "^" + esc(decodeURIComponent(from.slice(1))) + (from.endsWith("/") ? "?" : "") + "$";
     lines.push(`  RewriteRule "${src}" "${to}" [R=301,L,NE]`);
   }
   lines.push("</IfModule>");

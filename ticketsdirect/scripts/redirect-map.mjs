@@ -11,10 +11,10 @@ import { buildRedirectRows } from "../src/lib/redirects.mjs";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(root, "dist");
 if (!fs.existsSync(path.join(dist, "index.html"))) throw new Error("Run npm run build first.");
-const BOOK = (process.env.BOOKING_ORIGIN || "https://book.excursionsticketsdirect.com").replace(/\/$/, "");
-const { catBy } = loadCatalog(path.join(root, "src/data"));
+const { site, catBy } = loadCatalog(path.join(root, "src/data"));
+const BOOK = (process.env.BOOKING_ORIGIN || site.bookingOrigin).replace(/\/$/, "");
 const oldPaths = JSON.parse(fs.readFileSync(path.join(root, "src/data/migration/old-urls.json"), "utf8")).paths;
-const exists = (p) => fs.existsSync(path.join(dist, p, p.endsWith("/") ? "index.html" : ""));
+const exists = (p) => fs.existsSync(path.join(dist, decodeURIComponent(p), p.endsWith("/") ? "index.html" : ""));
 
 const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists, BOOK });
 
@@ -24,8 +24,6 @@ if (broken.length) throw new Error(`Redirect targets missing from dist:\n${broke
 const vercelPath = path.join(root, "vercel.json");
 const vercel = JSON.parse(fs.readFileSync(vercelPath, "utf8"));
 vercel.redirects = [
-  { source: "/wp-content/:path*", destination: `${BOOK}/wp-content/:path*`, permanent: true },
-  { source: "/es/wp-content/:path*", destination: `${BOOK}/wp-content/:path*`, permanent: true },
   ...rows.map(([from, to]) => ({ source: from, destination: to, permanent: true })),
 ];
 fs.writeFileSync(vercelPath, JSON.stringify(vercel, null, 2) + "\n");
