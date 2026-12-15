@@ -262,7 +262,8 @@ const importedAt = new Date().toISOString().slice(0, 10);
 const datesByTrip = Object.fromEntries(wpBookings.map((t) => [t.id, t.departures]));
 
 function linkSpanishCalendar(original, translation) {
-  if (scheduleLinks.verifiedOn !== importedAt || !translation) return;
+  if (!translation) return;
+  if (scheduleLinks.verifiedOn !== importedAt) throw Error("Revalidate WordPress master packages before replacing bilingual calendars");
   const master = wpBookingById[original.id];
   const local = wpBookingById[translation.id];
   datesByTrip[translation.id] = local.departures.map((item) => {

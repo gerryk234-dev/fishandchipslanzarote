@@ -328,9 +328,24 @@ const bookingUrl = (lang) => url(lang, "book");
 
 // Published departures are the dated slots provided by WordPress for each package.
 function availabilityFor(t) {
-  const packages = (departures.trips?.[t.id] || []).map((p) => scheduleLinks.packagesOnRequest.includes(p.id)
-    ? { id: p.id, dates: [] } : p);
+  const packages = (departures.trips?.[t.id] || []).map((p) => {
+    const pkg = t.packages.find(x => x.id === p.id);
+    if (!pkg) throw Error("Unknown package " + p.id);
+    let dates = p.dates;
+    if (scheduleLinks.packagesOnRequest.includes(p.id)) dates = [];
+    else if (p.schedulePackage) {
+      const master = masterSlots.get(p.schedulePackage);
+      if (!master || scheduleLinks.packages[p.id] !== p.schedulePackage) throw Error("Unverified calendar " + p.id);
+      dates = master.map(day => ({ ...day, prices: day.prices.map(fare => {
+        const id = scheduleLinks.categories[fare.id] || fare.id;
+        if (!pkg.categories.some(c => c.id === id)) throw Error("Unknown category " + id);
+        return { ...fare, id };
+      }) }));
+    }
+    return { ...pkg, dates };
+  });
   return {
+    name: t.name, payment: t.payment, cutoff: t.bookingRules?.cutoff,
     id: t.id, slug: t.slug, currency: "EUR", timezone: departures.timezone || "Atlantic/Canary",
     importedAt: departures.importedAt || null, packages,
   };
@@ -639,6 +654,7 @@ function page({ lang, path: p, alt, title, description, body, ld = [], ogType = 
 <html lang="${L.htmlLang}">
 <head>
 <meta charset="utf-8">
+${!preview && SITE === site.url ? `<script src="/assets/consent.js?v=${BUILD_ID}" defer></script>` : ""}
 ${!preview && SITE === site.url && p === "/" ? verification.map(value => `<meta name="google-site-verification" content="${esc(value)}">`).join("\n") : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -1302,7 +1318,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("td-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -1315,10 +1331,11 @@ self.addEventListener("fetch", (e) => {
     );
     return;
   }
-  if (req.mode === "navigate") {
+  // Never cache private WordPress pages, confirmation links or authenticated responses.
+  if (req.mode === "navigate" && !u.search && PRECACHE.includes(u.pathname)) {
     e.respondWith(
       fetch(req)
-        .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })
+        .then((res) => { if (res.ok && !res.redirected && !/private|no-store/i.test(res.headers.get("cache-control") || "")) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })
         .catch(() => caches.match(req).then((hit) => hit || caches.match(u.pathname.startsWith("/es/") ? "/es/" : "/"))),
     );
     return;
@@ -1443,6 +1460,7 @@ function availabilityFiles() {
     write(`/data/availability/${t.id}.json`, JSON.stringify(availabilityFor(t)));
   }
 }
+const masterSlots = new Map(tours.flatMap(t => (departures.trips[t.id] || []).map(p => [p.id, p.dates])));
 
 // Apache .htaccess: 301 migration redirects (so we keep Google rankings) + SEO hygiene.
 // Generated last, once every page exists, so redirect targets are verified against the build.
@@ -1472,7 +1490,7 @@ function apiFiles() {
     // static text; config.php holds secrets and is created on the server only.
     filter: (p) => {
       const b = path.basename(p);
-      return b !== "config.php" && !b.endsWith(".js");
+      return fs.statSync(p).isDirectory() || ["book.php", "lib.php", "quote.php"].includes(b);
     },
   });
 }

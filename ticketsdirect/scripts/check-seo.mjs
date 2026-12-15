@@ -25,6 +25,7 @@ const visited = new Map();
 for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".html"))) {
   const p = "/" + f.replaceAll("\\","/").replace(/index\.html$/,"");
   const h = read("dist/"+f);
+  check(h.includes('src="/assets/consent.js?') === (!preview && origin === site.url), "Consent " + p);
   if (articles.has(p)) {
     const blocks = articles.get(p).filter(b => b.t === "html" && b.html);
     const plain = html => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();

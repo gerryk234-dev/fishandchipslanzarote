@@ -199,6 +199,9 @@
     const total = $(".bk-total", bk);
     const wa = $("[data-wa]", bk);
     const payment = JSON.parse(bk.dataset.payment || "null");
+    const first = $(".bk-row", bk);
+    if (first) window.tdMeasure?.("view_item", [{ id: bk.dataset.trip, name: bk.dataset.name,
+      pkgName: $(".bk-pax", bk).dataset.name, pax: [{ label: first.dataset.label, price: first.dataset.original, qty: 1 }] }]);
     const addBtn = $("[data-book]", bk);
     const pkgIndex = () => (pkgSel ? Number(pkgSel.value) : 0);
     const paxBox = () => $(`.bk-pax[data-pkg="${pkgIndex()}"]`, bk);
@@ -212,12 +215,16 @@
       const dates = avail.packages.find((pkg) => String(pkg.id) === pkgId)?.dates || [];
       const fields = new Intl.DateTimeFormat("en-GB", { timeZone: avail.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
       const local = Object.fromEntries(fields.map(({ type, value }) => [type, value]));
-      const today = `${local.year}-${local.month}-${local.day}`;
+      const start = new Date(Date.UTC(+local.year, +local.month - 1, +local.day));
+      const days = avail.cutoff?.unit === "days" ? Number(avail.cutoff.period) : 0;
+      const today = start.toISOString().slice(0, 10);
+      start.setUTCDate(start.getUTCDate() + days);
+      const earliest = start.toISOString().slice(0, 10);
       const now = `${local.hour}:${local.minute}`;
       departures = new Map();
       dateSel.replaceChildren();
       for (const day of dates) {
-        if (day.date < today || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
+        if (day.date < earliest || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
         const label = new Date(`${day.date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
         const slots = day.times.length ? day.times : [{ start: null, end: null, seatsLeft: null }];
         for (const slot of slots) {
@@ -289,6 +296,7 @@
       const cart = cartRead();
       cart.push({ ...item, addedAt: Date.now() });
       cartWrite(cart);
+      window.tdMeasure?.("add_to_cart", [item]);
       toast(t.added);
       location.href = TD.book;
     });
@@ -425,14 +433,21 @@
       const mailHref = `mailto:${TD.email || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
       body.innerHTML = `<div class="co-done"><div class="co-tick" aria-hidden="true">✓</div>
         <h2>${e2(C.okTitle)}</h2><p class="co-ref">${e2(C.ref)}: <b>${e2(ref)}</b></p><p class="lead">${e2(C.okLead)}</p>
-        <p class="co-cta"><a class="btn wa" href="${waHref}" target="_blank" rel="noopener">${e2(C.waSend)}</a><a class="btn ghost" href="${mailHref}">${e2(C.emailSend)}</a><button type="button" class="btn ghost" data-download>${e2(C.download)}</button></p>
+        <p class="co-cta"><button type="button" class="btn wa" data-send-wa>${e2(C.waSend)}</button><button type="button" class="btn ghost" data-send-mail>${e2(C.emailSend)}</button><button type="button" class="btn ghost" data-download>${e2(C.download)}</button></p>
         <p><a class="link" data-new href="${TD.book}">${e2(C.newBooking)}</a></p></div>`;
+      // Avoid exposing customer details in links collected by automatic outbound click tracking.
+      $("[data-send-wa]", body).onclick = () => window.open(waHref, "_blank", "noopener,noreferrer");
+      $("[data-send-mail]", body).onclick = () => { location.href = mailHref; };
     };
 
     body.addEventListener("click", (e) => {
       const rm = e.target.closest("[data-remove]");
       if (rm) { const c = cartRead(); c.splice(Number(rm.dataset.remove), 1); cartWrite(c); renderCart(); return; }
-      if (e.target.closest("[data-go-details]")) return renderDetails();
+      if (e.target.closest("[data-go-details]")) {
+        const items = cartRead();
+        if (items.length) window.tdMeasure?.("begin_checkout", items);
+        return renderDetails();
+      }
       if (e.target.closest("[data-back]")) return renderCart();
       if (e.target.closest("[data-new]")) { renderCart(); return; }
       if (e.target.closest("[data-download]") && lastBooking) {
@@ -448,6 +463,7 @@
       const f = e.target;
       customer = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), hotel: f.hotel.value.trim(), pickup: f.pickup.value.trim(), notes: f.notes.value.trim() };
       if (!customer.name || !customer.phone || !customer.email) return toast(C.required);
+      if (!f.reportValidity()) return;
       const items = cartRead();
       if (!items.length) return renderCart();
       let ref = makeRef();
@@ -458,12 +474,24 @@
       if (sendBtn) sendBtn.disabled = true;
       try {
         const r = await fetch("/api/book.php", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(booking) });
+        if (r.status === 422) {
+          if (sendBtn) sendBtn.disabled = false;
+          toast(ES ? "Revisa los datos, la fecha y el precio de la excursión." : TD.lang === "de" ? "Bitte prüfe Angaben, Datum und Preis." : "Check your details, date and current excursion price.");
+          return renderCart();
+        }
         if (r.ok) { const d = await r.json(); if (d && d.ok && d.reference) { ref = d.reference; booking.ref = ref; booking.saved = true; } }
       } catch (_) { /* backend not available yet — keep client reference + manual hand-off */ }
       lastBooking = booking;
-      try { localStorage.setItem("td_last_booking", JSON.stringify(booking)); } catch {}
-      cartWrite([]);
+      if (booking.saved) {
+        cartWrite([]);
+        window.tdMeasure?.("generate_lead", items);
+      }
       renderDone(ref, items);
+      if (!booking.saved) {
+        $(".co-tick", body).remove();
+        $("h2", body).textContent = ES ? "Envío sin confirmar" : TD.lang === "de" ? "Versand nicht bestätigt" : "Submission not confirmed";
+        $(".lead", body).textContent = ES ? "Contacta por WhatsApp o correo con esta referencia para comprobar la solicitud. No se ha realizado ningún cobro." : TD.lang === "de" ? "Bitte prüfe deine Anfrage mit dieser Referenz per WhatsApp oder E-Mail. Es wurde nichts abgebucht." : "Check your request by WhatsApp or email using this reference. No payment has been taken.";
+      }
       mount.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 

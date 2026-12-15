@@ -14,6 +14,34 @@ export function loadCatalog(dataDir) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8"));
   const site = read("site.json");
   const raw = read("catalog.json");
+  const links = read("wordpress-schedule-links.json");
+  for (const t of raw.trips) {
+    const es = t.bookingEs;
+    if (!es) continue;
+    // Keep WPML IDs and translated copy, but sell the English master terms.
+    es.payment = t.payment;
+    es.rules = t.bookingRules;
+    for (const pkg of es.price.packages) {
+      const source = t.price.packages.find(p => p.id === links.packages[pkg.id]);
+      if (!source) continue;
+      pkg.minTravellers = source.minTravellers;
+      for (const c of pkg.categories) {
+        const master = source.categories.find(x => (links.categories[x.id] || x.id) === c.id);
+        if (!master) throw Error("Missing fare mapping for package " + pkg.id);
+        for (const k of ["price", "regular", "sale", "groups", "min", "max", "required", "ages", "unit"]) c[k] = master[k];
+      }
+    }
+    for (const offer of [t.price, es.price]) {
+      const pkg = offer.packages.find(p => p.primary) || offer.packages[0];
+      // Display the lowest selectable duration, never a child or infant fare.
+      if (pkg?.categories.length && pkg.categories.every(c => c.unit === "per-vehicle" && /^\d+ hours?$/.test(c.label) && c.price > 0 && !c.required)) {
+        pkg.categories.sort((a,b) => a.price - b.price);
+        offer.from = pkg.categories[0].price;
+      }
+    }
+    es.price.from = t.price.from;
+    es.price.child = t.price.child;
+  }
   for (const t of raw.trips) if (t.path.es) localiseSpanish(t);
   const categories = read("categories.json");
   const resorts = read("resorts.json");
