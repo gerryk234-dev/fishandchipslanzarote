@@ -2,6 +2,10 @@
 (() => {
   if (location.origin !== "https://excursionsticketsdirect.com") return;
   const id = "G-11KDLYN214";
+  // Keep the CMP's automatic advertising updates separate. Only the explicit
+  // analytics choice below may enable measurement on this site.
+  window.cookieYesLayer = [];
+  window.ckySettings = { ...window.ckySettings, dataLayerName: "cookieYesLayer" };
   const layer = window.dataLayer = window.dataLayer || [];
   const gtag = window.gtag = function () { layer.push(arguments); };
   const denied = { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };
@@ -56,6 +60,8 @@
     }
     if (view) { window.tdMeasure("view_item", view); view = null; }
   }
+  // The installed banner emits cookieyes_banner_load on returning visits.
+  document.addEventListener("cookieyes_banner_load", update);
   document.addEventListener("cookieyes_banner_loaded", update);
   document.addEventListener("cookieyes_consent_update", () => setTimeout(update, 0));
   const banner = document.createElement("script");
