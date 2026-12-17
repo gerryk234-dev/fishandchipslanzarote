@@ -29,6 +29,10 @@ const block = [
   'RewriteCond %{HTTP_HOST} !^excursionsticketsdirect\\.com$ [NC,OR]',
   'RewriteCond %{HTTPS} !=on',
   'RewriteRule ^ https://excursionsticketsdirect.com%{REQUEST_URI} [R=301,L,NE]',
+  // Only public catalogue search parameters may bypass WordPress on these three URLs.
+  'RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$',
+  'RewriteCond %{QUERY_STRING} ^(?:(?:q|resort|cat|tag|max|utm_[a-z0-9_]+|gclid|fbclid)=[^&]*&?)+$ [NC]',
+  'RewriteRule "^((?:es/|de/)?trip/)$" "_td-release/$1index.html" [END]',
   'RewriteCond %{REQUEST_URI} !^/api/book\\.php$',
   'RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [OR]',
   'RewriteCond %{QUERY_STRING} !(^$|^(?:(?:utm_[a-z0-9_]+|gclid|fbclid|msclkid|gbraid|wbraid|v|ref_src)=[^&]*&?)+$) [NC,OR]',

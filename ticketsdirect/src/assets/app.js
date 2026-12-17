@@ -127,62 +127,6 @@
     }),
   );
 
-  // ---- tour filters (/tours/) ----
-  const filters = $("#filters");
-  if (filters) {
-    const cards = $$("#results .card");
-    const grid = $("#results .cards");
-    const state = { tag: "", cat: "", resort: "", max: "" };
-    const params = new URLSearchParams(location.search);
-    for (const k of Object.keys(state)) if (params.get(k)) state[k] = params.get(k);
-    let picks = [];
-    const loadPicks = async () => {
-      if (!state.resort) return (picks = []);
-      try {
-        const data = await (await fetch(TD.data)).json();
-        picks = data.resorts.find((r) => r.slug === state.resort)?.picks || [];
-      } catch {
-        picks = [];
-      }
-    };
-    const has = (list, v) => list.split(" ").includes(v);
-    const apply = () => {
-      let n = 0;
-      for (const c of cards) {
-        const ok =
-          (!state.tag || has(c.dataset.tags, state.tag)) &&
-          (!state.cat || has(c.dataset.cat, state.cat)) &&
-          (!state.resort || has(c.dataset.resorts, state.resort)) &&
-          (!state.max || (c.dataset.price !== "" && Number(c.dataset.price) <= Number(state.max)));
-        c.hidden = !ok;
-        if (ok) n++;
-      }
-      // Our recommended picks for the chosen resort float to the top.
-      [...cards].sort((a, b) => (picks.includes(b.dataset.slug) ? 1 : 0) - (picks.includes(a.dataset.slug) ? 1 : 0)).forEach((c) => grid.appendChild(c));
-      $(".count span", filters).textContent = n;
-      $(".empty").hidden = n > 0;
-      const q = new URLSearchParams(Object.entries(state).filter(([, v]) => v));
-      history.replaceState(null, "", q.toString() ? `?${q}` : location.pathname);
-    };
-    $$(".chips button", filters).forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.value === state.tag));
-      b.addEventListener("click", () => {
-        state.tag = b.dataset.value;
-        $$(".chips button", filters).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-        apply();
-      });
-    });
-    $$("select[data-filter]", filters).forEach((s) => {
-      s.value = state[s.dataset.filter];
-      s.addEventListener("change", async () => {
-        state[s.dataset.filter] = s.value;
-        if (s.dataset.filter === "resort") await loadPicks();
-        apply();
-      });
-    });
-    loadPicks().then(apply);
-  }
-
   const depositFor = (payment, total, travellers) => {
     if (!payment || !total) return 0;
     const amount = payment.type === "percent" ? total * payment.value / 100

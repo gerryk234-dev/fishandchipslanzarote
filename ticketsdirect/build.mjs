@@ -2,6 +2,7 @@
 // Zero runtime dependencies: `node build.mjs` writes the full EN/ES site + installable app to ./dist.
 // Tour content comes from src/data/catalog.json (refresh it with `npm run import`).
 import { archives } from "./src/lib/archives.mjs";
+import { searchIndex } from "./src/lib/search-index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -357,6 +358,8 @@ const byPopularity = (a, b) => b.popularity - a.popularity || a.price - b.price;
 const toursIn = (pred) => tours.filter(pred).sort(byPopularity);
 
 const ICONS = {
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+  sliders: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
   boat: '<path d="M3 17l2 3h14l2-3H3zm2-2h14L12 4 5 15zm7-8v8"/>',
   buggy: '<circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="17" r="2.5"/><path d="M4 14l2-5h8l4 5h2v3M9 17h6M8 9V6h5"/>',
   bus: '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M8 20v-3m8 3v-3"/>',
@@ -690,6 +693,7 @@ ${footer(lang)}
 ${chatWidget(lang)}
 <script>window.TD={lang:"${lang}",wa:"${site.whatsapp}",email:"${site.email || ""}",phone:"${site.phone || ""}",api:"/api/chat",data:"/data/tours-${lang}.json",book:"${url(lang, "book")}",avail:"/data/availability/",cart:${JSON.stringify(T[lang].cart)}};</script>
 <script src="/assets/app.js?v=${BUILD_ID}" defer></script>
+${p === url(lang, "home") || p === url(lang, "tours") ? `<script type="module" src="/assets/finder.js?v=${BUILD_ID}"></script>` : ""}
 </body>
 </html>`;
   write(p, html);
@@ -704,6 +708,30 @@ function write(p, content) {
 }
 
 // ---------- pages ----------
+function finder(lang, listing = false) {
+  const L = T[lang];
+  const [hint, short, search, filters, reset] = {
+    es: ["Prueba «delfines desde Playa Blanca por menos de 60 €»", "Buscar excursiones", "Buscar", "Filtros", "Limpiar todo"],
+    en: ["Try “dolphins from Playa Blanca under €60”", "Search excursions", "Search", "Filters", "Clear all"],
+    de: ["Z. B. „Delfine ab Playa Blanca unter 60 €“", "Ausflüge suchen", "Suchen", "Filter", "Zurücksetzen"],
+  }[lang];
+  return `<form class="finder" role="search" aria-label="${L.finderTitle}" action="${url(lang, "tours")}" method="get" data-index="/data/finder.json?v=${BUILD_ID}">
+    <div class="finder-line">
+      <div class="finder-input">${icon("search")}<input type="search" name="q" maxlength="160" placeholder="${esc(hint)}" data-short="${short}" aria-label="${short}" autocomplete="off" enterkeyhint="search"${listing ? "" : ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="finder-list"'}></div>
+      <button type="button" class="finder-toggle" aria-label="${filters}" aria-expanded="false" aria-controls="finder-options">${icon("sliders")}<span>${filters}</span><b hidden></b></button>
+      <button class="btn finder-go" type="submit" aria-label="${search}">${icon("search")}<span>${search}</span></button>
+    </div>
+    <div id="finder-options" hidden>
+      <label><span>${L.stay}</span><select name="resort" data-filter="resort"><option value="">${L.resortAny}</option>${resorts.map(r => `<option value="${r.slug}">${esc(r.name)}</option>`).join("")}</select></label>
+      <label><span>${L.nav.activities}</span><select name="cat" data-filter="cat"><option value="">${L.catAny}</option>${mainCats.map(c => `<option value="${c.slug}">${esc(catName(lang, c))}</option>`).join("")}</select></label>
+      ${listing ? `<label><span>${L.maxPrice}</span><select name="max" data-filter="max"><option value="">—</option>${[50,70,100,150,250].map(n => `<option value="${n}">${price(lang, n)}</option>`).join("")}</select></label>` : ""}
+    </div>
+    ${listing ? "" : '<div class="finder-panel" hidden><div id="finder-list" role="listbox" aria-label="' + short + '"></div><button type="submit" class="finder-all"></button></div>'}
+    <span class="finder-status sr" role="status"></span>
+  </form>${listing ? `<div class="finder-summary"><p class="count" aria-live="polite"><span>${allTrips.length}</span> ${L.results} <small></small></p><button class="finder-reset" type="button" hidden>${reset}</button></div>` : ""}`;
+}
+
+
 function homePage(lang) {
   const L = T[lang];
   const alt = altOf("home");
@@ -738,13 +766,8 @@ function homePage(lang) {
   <div class="wrap hero2-inner">
     <p class="eyebrow">${esc(L.tagline)} · ${lang !== "es" ? `since ${site.foundingYear}` : lang === "de" ? `seit ${site.foundingYear}` : `desde ${site.foundingYear}`}</p>
     <h1>${esc(L.heroTitle)}</h1>
-    <p class="lead">${esc(L.heroLead(tours.length))}</p>
-    <form class="finder" action="${url(lang, "tours")}" method="get">
-      <h2 class="sr">${L.finderTitle}</h2>
-      <label><span>${L.stay}</span><select name="resort"><option value="">${L.resortAny}</option>${resorts.map((r) => `<option value="${r.slug}">${esc(r.name)}</option>`).join("")}</select></label>
-      <label><span>${L.nav.activities}</span><select name="cat"><option value="">${L.catAny}</option>${mainCats.map((c) => `<option value="${c.slug}">${esc(catName(lang, c))}</option>`).join("")}</select></label>
-      <button class="btn">${L.find}</button>
-    </form>
+    <p class="lead">${esc(L.heroLead(allTrips.length))}</p>
+    ${finder(lang)}
     <p class="hero-chips">${["family", "couples", "adventure", "island-hop", "rainy-day"].map((k) => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p>
   </div>
   <img class="hero-badge" src="/assets/brand/logo-round-256.webp" alt="" width="132" height="132" aria-hidden="true">
@@ -1169,12 +1192,7 @@ function toursIndex(lang) {
 <section class="wrap section page-head"><h1>${lang === "es" ? `Las ${sorted.length} excursiones en Lanzarote 2026` : lang === "de" ? `Alle ${sorted.length} Lanzarote-Ausflüge 2026` : `All ${sorted.length} Lanzarote Excursions 2026`}</h1><p class="lead">${lang !== "es" ? `From ${price(lang, minPrice)}. Filter by activity, where you're staying, who you're travelling with or budget.` : `Desde ${price(lang, minPrice)}. Filtra por actividad, dónde te alojas, con quién viajas o presupuesto.`}</p></section>
 <section class="wrap filters" id="filters" aria-label="Filters">
   <div class="chips" data-filter="tag">${Object.entries(L.filters).map(([k, v]) => `<button type="button" data-value="${k === "all" ? "" : k}"${k === "all" ? ' aria-pressed="true"' : ""}>${esc(v)}</button>`).join("")}</div>
-  <div class="filter-row">
-    <label><span>${L.nav.activities}</span><select data-filter="cat"><option value="">${L.catAny}</option>${mainCats.map((c) => `<option value="${c.slug}">${esc(catName(lang, c))}</option>`).join("")}</select></label>
-    <label><span>${L.stay}</span><select data-filter="resort"><option value="">${L.resortAny}</option>${resorts.map((r) => `<option value="${r.slug}">${esc(r.name)}</option>`).join("")}</select></label>
-    <label><span>${L.maxPrice}</span><select data-filter="max"><option value="">—</option>${[50, 70, 100, 150, 250].map((n) => `<option value="${n}">${price(lang, n)}</option>`).join("")}</select></label>
-  </div>
-  <p class="count" aria-live="polite"><span>${sorted.length}</span> ${L.results}</p>
+  ${finder(lang, true)}
 </section>
 <section class="wrap" id="results">${cardGrid(lang, sorted)}<p class="empty" hidden>${L.noResults}</p></section>
 ${archiveLinks(lang)}
@@ -1443,6 +1461,7 @@ ${destinations.map((d) => `- [${d.name.en}](${abs(destUrl("en", d))})`).join("\n
 }
 
 function dataFiles() {
+  write("/data/finder.json", JSON.stringify(searchIndex({ trips: [...tours].sort(byPopularity).concat(enquiryTours), catalogue: C, url, summary, availabilityFor })));
   for (const lang of LANGS) {
     const data = {
       lang,

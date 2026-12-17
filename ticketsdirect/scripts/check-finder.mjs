@@ -1,0 +1,59 @@
+// Run after node build.mjs. Tests use the actual published catalogue, never the booking API.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createFinder } from "../src/assets/finder.js";
+
+const read = path => fs.readFileSync("dist" + path, "utf8");
+const index = JSON.parse(read("/data/finder.json"));
+const search = createFinder(index);
+const { trips } = index;
+assert.equal(new Set(trips.map(t=>t.slug)).size, trips.length);
+assert.equal(search().hits.length, trips.length);
+for (const t of trips) {
+  for (const name of t.name) assert(search(name).hits.some(x=>x.slug===t.slug), name);
+  for (const link of t.link) assert(fs.existsSync("dist" + link + "index.html"), link);
+}
+for (const lang of ["/", "/es/", "/de/"]) {
+  const html = read(lang+"index.html");
+  assert(html.includes('name="q"') && html.includes('id="finder-options" hidden'));
+  assert(html.indexOf('name="q"') < html.indexOf('name="resort"'));
+  const listing = read(lang+"trip/index.html");
+  assert.equal((listing.match(/class="card rv"/g)||[]).length, trips.length);
+  assert(listing.includes('/assets/finder.js?'));
+}
+
+function hits(text, filters) {
+  const result = search(text, filters).hits;
+  assert(result.length, text);
+  return result;
+}
+const slugs = q => hits(q).map(t=>t.slug).sort();
+assert.deepEqual(slugs("delfines"), slugs("DOLPHINS"));
+assert.deepEqual(slugs("Timanfya"), slugs("Timanfaya"));
+assert.deepEqual(slugs("jet ski"), slugs("motos de agua"));
+assert.deepEqual(slugs("qué hacer en Lanzarote con niños si llueve"), slugs("what can I do with my kids on a rainy day"));
+assert.deepEqual(slugs("Delfine ab Playa Blanca unter 60 €"), slugs("ver delfines desde Playa Blanca por menos de 60 euros"));
+assert(hits("boat from Playa Blanca under €60").every(t=>t.price!=null && t.price<60));
+assert(hits("entre 30 y 70 euros").every(t=>t.price>=30 && t.price<=70));
+assert(hits("Delfines al atardecer")[0].name.join(" ").toLowerCase().includes("sunset"));
+assert(hits("buggy de cuatro plazas dos horas").every(t=>t.hours===2 && t.seats===4));
+assert(hits("Timanfaya en español").every(t=>t.languages.includes("Spanish")));
+assert(hits("jet ski 20 minutos").every(t=>Math.round(t.hours*60)===20));
+assert(hits("barco privado").some(t=>t.cats.includes("private")));
+assert(hits("buggy", {resort:"costa-teguise",cat:"buggy-tours"}).every(t=>t.resorts.includes("costa-teguise")&&t.cats.includes("buggy-tours")));
+assert(hits("familia", {tag:"family",max:"70"}).every(t=>t.price!=null && t.price<=70 && t.tags.includes("family")));
+assert(hits("delfines o volcanes").length>hits("delfines").length);
+assert.equal(search("xyzabc123notavailable").hits.length,0);
+assert.equal(search("catamarán por menos de 1 euro").hits.length,0);
+
+// Relative dates, weekday + time, cutoff and sold-out handling in Canary time.
+const now = new Date("2026-12-17T12:00:00Z");
+const day = Math.floor(now.getTime()/86400000);
+const fixture = createFinder({trips:[{...trips[0],cutoff:0,days:[[day,day+2,"09:00,15:30"]]}]});
+for(const q of ["mañana a las 9","18 de diciembre de 2026 a las 09:00","viernes por la mañana","tomorrow at 9am","18/12/2026 09:00"]){
+  assert.deepEqual(fixture(q,{},now).hits[0]?.slot,{date:"2026-12-18",time:"09:00"},q);
+}
+for(const q of ["hoy a las 9","lunes","mañana a las 11","31/02/2027"])assert.equal(fixture(q,{},now).hits.length,0,q);
+assert.equal(fixture("hoy por la tarde",{},now).hits[0].slot.time,"15:30");
+assert.equal(createFinder({trips:[{...trips[0],cutoff:2,days:[[day,day+2,""]]}]})("mañana",{},now).hits.length,0);
+console.log("Search passed for",trips.length,"trips, all names and URLs, languages, prices, filters, spelling and dates.");
