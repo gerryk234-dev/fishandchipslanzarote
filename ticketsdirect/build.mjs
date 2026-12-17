@@ -858,12 +858,24 @@ function tourGallery(lang, tour, category) {
     es: ["Abrir foto", "Cerrar galería", "Foto anterior", "Foto siguiente", "Foto no disponible"],
     de: ["Foto öffnen", "Galerie schließen", "Vorheriges Foto", "Nächstes Foto", "Foto nicht verfügbar"],
   }[lang];
+  const [previousThumb, nextThumb] = {
+    en: ["Previous thumbnail", "Next thumbnail"],
+    es: ["Miniatura anterior", "Miniatura siguiente"],
+    de: ["Vorheriges Vorschaubild", "Nächstes Vorschaubild"],
+  }[lang];
+  const arrow = (direction, label) => `<button type="button" class="rail-btn ${direction}" aria-label="${label}">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+  </button>`;
   const photo = (im, i) => `<button type="button" class="g-photo" data-photo="${esc(im.src)}" data-thumb="${esc(im.thumb)}" aria-haspopup="dialog" aria-label="${open} ${i+1} / ${tour.images.length}">
     <img ${i ? 'loading="lazy"' : 'class="g-main" fetchpriority="high"'} src="${esc(i ? im.thumb : im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${i ? 560 : im.w}" height="${i ? 350 : im.h}">
   </button>`;
   return `<div class="gallery">
     ${photo(hero, 0)}
-    ${photos.length ? `<div class="g-strip">${photos.map((im, i) => photo(im, i+1)).join("")}</div>` : ""}
+    ${photos.length ? `<div class="g-rail" data-rail>
+      ${arrow("prev", previousThumb)}
+      <div class="g-strip">${photos.map((im, i) => photo(im, i+1)).join("")}</div>
+      ${arrow("next", nextThumb)}
+    </div>` : ""}
     <dialog class="g-viewer" aria-label="${esc(tour.name[lang])}">
       <div class="g-bar"><strong>${esc(tour.name[lang])}</strong><span class="g-count" aria-live="polite" aria-atomic="true"></span>
         <button type="button" class="g-close" aria-label="${close}" autofocus>×</button>

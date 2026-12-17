@@ -69,17 +69,27 @@
 
   // ---- swipe rails ----
   $$("[data-rail]").forEach((r) => {
-    const track = $(".rail-track", r);
+    const strip = $(".g-strip", r);
+    const track = strip || $(".rail-track", r);
     const prev = $(".rail-btn.prev", r);
     const next = $(".rail-btn.next", r);
     const sync = () => {
-      prev.disabled = track.scrollLeft < 8;
-      next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8;
+      // Measure against the whole row so the arrows never create their own overflow.
+      if (strip) r.classList.toggle("has-overflow", strip.scrollWidth > r.clientWidth);
+      const tolerance = strip ? 1 : 8;
+      prev.disabled = track.scrollLeft < tolerance;
+      next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - tolerance;
     };
-    const by = (d) => track.scrollBy({ left: d * track.clientWidth * 0.85, behavior: calm ? "auto" : "smooth" });
+    const by = (d) => {
+      const step = strip && strip.children.length > 1
+        ? strip.children[1].offsetLeft - strip.children[0].offsetLeft
+        : track.clientWidth * 0.85;
+      track.scrollBy({ left: d * step, behavior: calm ? "auto" : "smooth" });
+    };
     prev.addEventListener("click", () => by(-1));
     next.addEventListener("click", () => by(1));
     track.addEventListener("scroll", sync, { passive: true });
+    if (strip) new ResizeObserver(sync).observe(r);
     sync();
   });
 
