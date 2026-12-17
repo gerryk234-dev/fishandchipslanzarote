@@ -4,7 +4,14 @@ import { loadCatalog } from "../src/lib/catalog.mjs";
 import { buildRedirectRows } from "../src/lib/redirects.mjs";
 
 const read = f => fs.readFileSync(f, "utf8");
-const { site, catBy } = loadCatalog("src/data");
+const { site, catBy, tours, enquiryTours } = loadCatalog("src/data");
+const galleries = new Map();
+for (const tour of [...tours, ...enquiryTours]) {
+  if (!tour.images.length) continue;
+  for (const p of [tour.path.en, tour.path.es, "/de" + tour.path.en]) {
+    if (p) galleries.set(p, tour.images);
+  }
+}
 const origin = process.env.CANONICAL_ORIGIN || site.url;
 const preview = process.env.DEPLOY_PREVIEW === "1";
 const oldPaths = JSON.parse(read("src/data/migration/old-urls.json")).paths;
@@ -25,6 +32,14 @@ const visited = new Map();
 for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".html"))) {
   const p = "/" + f.replaceAll("\\","/").replace(/index\.html$/,"");
   const h = read("dist/"+f);
+  if (galleries.has(p)) {
+    const gallery = h.split('<div class="gallery">')[1]?.split("</dialog>")[0] || "";
+    const buttons = [...gallery.matchAll(/<button [^>]*data-photo="([^"]+)" data-thumb="([^"]+)"/g)];
+    const images = galleries.get(p);
+    check(gallery.includes('<dialog class="g-viewer"') && !gallery.includes('target="_blank"'), "Gallery viewer " + p);
+    check(buttons.length === images.length && buttons.every(([,full,thumb],i) =>
+      full === images[i].src && thumb === images[i].thumb && exists(full) && exists(thumb)), "Gallery images " + p);
+  }
   check(h.includes('src="/assets/consent.js?') === (!preview && origin === site.url), "Consent " + p);
   if (articles.has(p)) {
     const blocks = articles.get(p).filter(b => b.t === "html" && b.html);

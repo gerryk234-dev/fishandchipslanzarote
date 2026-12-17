@@ -83,6 +83,96 @@
     sync();
   });
 
+  // ---- excursion photos ----
+  $$(".gallery").forEach(gallery => {
+    const viewer = $(".g-viewer", gallery);
+    if (!viewer) return;
+    const photos = $$("[data-photo]", gallery);
+    const stage = $(".g-stage", viewer);
+    const tray = $(".g-tray", viewer);
+    let index = 0, opener, start;
+    const show = position => {
+      index = (position + photos.length) % photos.length;
+      const source = photos[index];
+      $(".g-count", viewer).textContent = `${index + 1} / ${photos.length}`;
+      // Replace the previous slide immediately. A slow response cannot replace a newer photo.
+      const img = new Image();
+      img.alt = $("img", source).alt;
+      img.draggable = false;
+      stage.replaceChildren(img);
+      stage.setAttribute("aria-busy", "true");
+      const done = () => {
+        if (stage.firstChild === img) stage.removeAttribute("aria-busy");
+      };
+      img.onload = done;
+      img.onerror = () => {
+        if (stage.firstChild !== img) return;
+        if (img.getAttribute("src") !== source.dataset.thumb) {
+          img.src = source.dataset.thumb;
+        } else {
+          done();
+          stage.textContent = stage.dataset.error;
+        }
+      };
+      img.src = source.dataset.photo;
+      if (!tray) return;
+      const active = tray.children[index];
+      for (const thumb of tray.children) thumb.setAttribute("aria-current", String(thumb === active));
+      tray.scrollLeft += active.getBoundingClientRect().left - tray.getBoundingClientRect().left
+        - (tray.clientWidth - active.offsetWidth) / 2;
+    };
+    photos.forEach((source, i) => {
+      source.addEventListener("click", () => {
+        opener = source;
+        if (tray && !tray.childElementCount) {
+          photos.forEach((photo, n) => {
+            const thumb = document.createElement("button");
+            thumb.type = "button";
+            thumb.setAttribute("aria-label", photo.getAttribute("aria-label"));
+            const img = new Image();
+            img.alt = "";
+            img.src = photo.dataset.thumb;
+            img.onerror = () => { thumb.textContent = String(n + 1); };
+            thumb.append(img);
+            thumb.addEventListener("click", () => show(n));
+            tray.append(thumb);
+          });
+        }
+        viewer.showModal();
+        show(i);
+      });
+    });
+    $(".g-close", viewer).addEventListener("click", () => viewer.close());
+    $(".g-prev", viewer)?.addEventListener("click", () => show(index - 1));
+    $(".g-next", viewer)?.addEventListener("click", () => show(index + 1));
+    viewer.addEventListener("keydown", e => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      show(index + (e.key === "ArrowLeft" ? -1 : 1));
+    });
+    stage.addEventListener("touchstart", e => {
+      start = e.touches.length === 1 ? e.touches[0] : null;
+    }, { passive: true });
+    stage.addEventListener("touchcancel", () => { start = null; });
+    stage.addEventListener("touchend", e => {
+      if (!start) return;
+      const dx = e.changedTouches[0].clientX - start.clientX;
+      const dy = e.changedTouches[0].clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) show(index + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    viewer.addEventListener("click", e => {
+      if (e.target === viewer || e.target === stage) viewer.close();
+    });
+    viewer.addEventListener("close", () => {
+      if (viewer.open) return;
+      stage.replaceChildren();
+      start = null;
+      opener?.focus({ preventScroll: true });
+    });
+  });
+
   // ---- reels: play YouTube in a lightbox; other platforms open in a new tab ----
   const dlg = $("#reel-dialog");
   if (dlg && dlg.showModal) {

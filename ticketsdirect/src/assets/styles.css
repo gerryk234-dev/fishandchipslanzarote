@@ -332,8 +332,53 @@ select { appearance: none; width: 100%; padding: 11px 36px 11px 12px; border: 1p
 .gallery { margin-bottom: 20px; }
 .g-main { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 20px; background: var(--sand-2); }
 .g-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(140px, 1fr); gap: 8px; margin-top: 8px; overflow-x: auto; scroll-snap-type: x mandatory; }
-.g-strip a { scroll-snap-align: start; }
+.g-photo { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 20px; cursor: zoom-in; }
+.g-photo:focus-visible { outline: 3px solid var(--yellow); outline-offset: -5px; }
+.g-strip .g-photo { scroll-snap-align: start; border-radius: 12px; }
 .g-strip img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 12px; }
+html:has(.g-viewer[open]) { overflow: hidden; }
+.g-viewer {
+  position: fixed; inset: 0; margin: auto; border: 0; width: 100%; height: 100vh; height: 100dvh;
+  max-width: none; max-height: none; overflow: hidden; color: white; background: transparent;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.g-viewer[open] {
+  display: grid; align-items: center; gap: 12px; grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar bar bar" "prev photo next" "strip strip strip";
+}
+.g-viewer::backdrop { background: rgb(9 9 32 / 96%); backdrop-filter: blur(6px); }
+.g-viewer button {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; padding: 0; cursor: pointer;
+  background: #ffffff19; border: 1px solid #ffffff3d; color: white; font: 400 36px/1 Arial, sans-serif;
+}
+.g-viewer button:hover { background: #ffffff35; }
+.g-viewer button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.g-bar { grid-area: bar; display: flex; align-items: center; gap: 16px; }
+.g-bar strong { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 1rem var(--ff-body); }
+.g-count { font: 500 .95rem var(--ff-body); font-variant-numeric: tabular-nums; }
+.g-bar .g-close { font-size: 28px; }
+.g-stage { grid-area: photo; display: grid; place-items: center; align-self: stretch; position: relative; touch-action: pan-y pinch-zoom; user-select: none; }
+.g-stage img { position: absolute; max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain; border-radius: 10px; }
+.g-stage[aria-busy] img { visibility: hidden; }
+.g-stage[aria-busy]::after { content: ""; width: 30px; height: 30px; border: 3px solid #ffffff42; border-top-color: var(--yellow); border-radius: 50%; animation: photo-load .8s linear infinite; }
+@keyframes photo-load { to { transform: rotate(360deg); } }
+.g-prev { grid-area: prev; }
+.g-next { grid-area: next; }
+.g-tray { grid-area: strip; display: flex; gap: 6px; justify-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.g-tray button { flex: none; width: 80px; height: 58px; border: 2px solid transparent; border-radius: 10px; padding: 2px; opacity: .68; font-size: 1rem; }
+.g-tray img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+.g-tray button:is(:hover, :focus-visible, [aria-current=true]) { opacity: 1; }
+.g-tray button[aria-current=true] { border-color: var(--yellow); }
+@media (max-width: 700px) {
+  .g-viewer[open] { grid-template-areas: "bar bar bar" "photo photo photo" "prev strip next"; gap: 8px; padding-inline: 8px; }
+  .g-bar { gap: 10px; padding-left: 6px; }
+  .g-bar strong { font-size: .9rem; }
+  .g-tray button { width: 60px; height: 46px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .g-viewer[open] { grid-template-areas: "bar bar bar" "prev photo next"; grid-template-rows: auto minmax(0, 1fr); gap: 4px; padding-block: 4px; }
+  .g-tray { display: none; }
+}
 .steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 24px; display: grid; gap: 4px; }
 .steps li { counter-increment: step; position: relative; padding: 0 0 14px 44px; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--sea); color: #fff; font: 700 .9rem var(--ff-body); }

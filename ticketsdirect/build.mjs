@@ -850,6 +850,32 @@ function tourDescription(lang, t) {
   return details + ". Explore the itinerary and see what is included.";
 }
 
+function tourGallery(lang, tour, category) {
+  const [hero, ...photos] = tour.images;
+  if (!hero) return `<div class="tour-hero art-${category.color}">${icon(category.icon, "art-icon big")}</div>`;
+  const [open, close, back, next, failed] = {
+    en: ["Open photo", "Close gallery", "Previous photo", "Next photo", "Photo unavailable"],
+    es: ["Abrir foto", "Cerrar galería", "Foto anterior", "Foto siguiente", "Foto no disponible"],
+    de: ["Foto öffnen", "Galerie schließen", "Vorheriges Foto", "Nächstes Foto", "Foto nicht verfügbar"],
+  }[lang];
+  const photo = (im, i) => `<button type="button" class="g-photo" data-photo="${esc(im.src)}" data-thumb="${esc(im.thumb)}" aria-haspopup="dialog" aria-label="${open} ${i+1} / ${tour.images.length}">
+    <img ${i ? 'loading="lazy"' : 'class="g-main" fetchpriority="high"'} src="${esc(i ? im.thumb : im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${i ? 560 : im.w}" height="${i ? 350 : im.h}">
+  </button>`;
+  return `<div class="gallery">
+    ${photo(hero, 0)}
+    ${photos.length ? `<div class="g-strip">${photos.map((im, i) => photo(im, i+1)).join("")}</div>` : ""}
+    <dialog class="g-viewer" aria-label="${esc(tour.name[lang])}">
+      <div class="g-bar"><strong>${esc(tour.name[lang])}</strong><span class="g-count" aria-live="polite" aria-atomic="true"></span>
+        <button type="button" class="g-close" aria-label="${close}" autofocus>×</button>
+      </div>
+      <div class="g-stage" data-error="${failed}"></div>
+      ${photos.length ? `<button type="button" class="g-prev" aria-label="${back}">‹</button>
+        <button type="button" class="g-next" aria-label="${next}">›</button>
+        <div class="g-tray"></div>` : ""}
+    </dialog>
+  </div>`;
+}
+
 function tourPage(lang, t) {
   t = bookingForLanguage(t, lang);
   const L = T[lang];
@@ -881,14 +907,12 @@ function tourPage(lang, t) {
   const dests = t.destinations.map((id) => destinations.find((x) => x.id === id)).filter(Boolean);
   const pickupNames = t.pickups.map((id) => C.locTerm[id]).filter((x) => x && x.slug !== "lanzarote");
   const yt = t.video && t.video.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1];
-  const [hero, ...gallery] = t.images;
   const pkgTable = t.packages.filter((p) => p.categories.some((x) => x.price > 0));
   const body = `
 <div class="wrap">${bc.html}</div>
 <article class="wrap tour">
   <div class="tour-main">
-    <div class="gallery">${hero ? `<img class="g-main" src="${hero.src}" alt="${esc(hero.alt || t.name[lang])}" width="${hero.w}" height="${hero.h}" fetchpriority="high">` : `<div class="tour-hero art-${c.color}">${icon(c.icon, "art-icon big")}</div>`}
-    ${gallery.length ? `<div class="g-strip">${gallery.map((g) => `<a href="${g.src}" target="_blank" rel="noopener"><img src="${g.thumb}" alt="${esc(g.alt || t.name[lang])}" loading="lazy" width="560" height="350"></a>`).join("")}</div>` : ""}</div>
+    ${tourGallery(lang, t)}
     <p class="eyebrow"><a href="${url(lang, "cat", c.slug)}">${esc(catName(lang, c))}</a></p>
     <h1>${esc(t.name[lang])}</h1>
     <ul class="facts"><li>${icon("clock")}${esc(d)}</li>${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${t.languages.length ? `<li>${icon("globe")}${esc(t.languages.join(", "))}</li>` : ""}${t.minAge ? `<li>${icon("shield")}${esc(L.minAge(t.minAge))}</li>` : ""}</ul>
@@ -934,7 +958,7 @@ function tourPage(lang, t) {
 ${t.price == null ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></span><a class="btn" href="#book">${L.ask}</a></div>` : `<div class="mobile-book"><span><small>${L.from}</small> <strong>${price(lang, t.price)}</strong></span><a class="btn" href="#book">${L.book}</a></div>`}
 <section class="wrap section"><h2>${L.related}</h2>${cardGrid(lang, [...related, ...fill])}</section>`;
   page({
-    lang, path: url(lang, "tour", t.slug), alt, ogType: "product", ogImage: hero?.src,
+    lang, path: url(lang, "tour", t.slug), alt, ogType: "product", ogImage: t.images[0]?.src,
     title: lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`,
     description: tourDescription(lang, t),
     body,
