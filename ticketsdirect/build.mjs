@@ -870,7 +870,10 @@ function tourGallery(lang, tour, category) {
     <img ${i ? 'loading="lazy"' : 'class="g-main" fetchpriority="high"'} src="${esc(i ? im.thumb : im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${i ? 560 : im.w}" height="${i ? 350 : im.h}">
   </button>`;
   return `<div class="gallery">
-    ${photo(hero, 0)}
+    <div class="g-cover">
+      ${photo(hero, 0)}
+      ${photos.length ? arrow("prev", back) + arrow("next", next) : ""}
+    </div>
     ${photos.length ? `<div class="g-rail" data-rail>
       ${arrow("prev", previousThumb)}
       <div class="g-strip">${photos.map((im, i) => photo(im, i+1)).join("")}</div>

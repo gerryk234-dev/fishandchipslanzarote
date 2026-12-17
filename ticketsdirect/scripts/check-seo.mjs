@@ -38,8 +38,10 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
     const images = galleries.get(p);
     check(gallery.includes('<dialog class="g-viewer"') && !gallery.includes('target="_blank"'), "Gallery viewer " + p);
     if (images.length > 1) {
-      check(gallery.includes('class="g-rail" data-rail') && gallery.includes('class="g-strip"') &&
-        ["prev", "next"].every(dir => gallery.includes(`class="rail-btn ${dir}"`)), "Gallery controls " + p);
+      const [cover, rail] = gallery.split('<div class="g-rail" data-rail>');
+      const arrows = html => ["prev", "next"].every(dir => html?.includes(`class="rail-btn ${dir}"`));
+      check(cover.includes('class="g-cover"') && arrows(cover), "Main photo controls " + p);
+      check(rail?.includes('class="g-strip"') && arrows(rail), "Thumbnail controls " + p);
     }
     check(buttons.length === images.length && buttons.every(([,full,thumb],i) =>
       full === images[i].src && thumb === images[i].thumb && exists(full) && exists(thumb)), "Gallery images " + p);

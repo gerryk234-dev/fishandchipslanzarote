@@ -97,51 +97,67 @@
   $$(".gallery").forEach(gallery => {
     const viewer = $(".g-viewer", gallery);
     if (!viewer) return;
-    const photos = $$("[data-photo]", gallery);
+    const cover = $(".g-cover", gallery);
+    const sources = $$("[data-photo]", gallery);
+    const main = sources[0];
+    // Keep the original cover metadata even after its button displays a different photo.
+    const photos = sources.map(button => ({
+      src: button.dataset.photo, thumb: button.dataset.thumb,
+      alt: $("img", button).alt, label: button.getAttribute("aria-label")
+    }));
     const stage = $(".g-stage", viewer);
     const tray = $(".g-tray", viewer);
-    let index = 0, opener, start;
-    const show = position => {
-      index = (position + photos.length) % photos.length;
-      const source = photos[index];
-      $(".g-count", viewer).textContent = `${index + 1} / ${photos.length}`;
+    let index = 0, mainIndex = 0, opener;
+    const wrap = position => (position + photos.length) % photos.length;
+    const renderPhoto = (target, photo) => {
       // Replace the previous slide immediately. A slow response cannot replace a newer photo.
       const img = new Image();
-      img.alt = $("img", source).alt;
+      if (target === main) img.className = "g-main";
+      img.alt = photo.alt;
       img.draggable = false;
-      stage.replaceChildren(img);
-      stage.setAttribute("aria-busy", "true");
+      target.replaceChildren(img);
+      target.setAttribute("aria-busy", "true");
       const done = () => {
-        if (stage.firstChild === img) stage.removeAttribute("aria-busy");
+        if (target.firstChild === img) target.removeAttribute("aria-busy");
       };
       img.onload = done;
       img.onerror = () => {
-        if (stage.firstChild !== img) return;
-        if (img.getAttribute("src") !== source.dataset.thumb) {
-          img.src = source.dataset.thumb;
+        if (target.firstChild !== img) return;
+        if (img.getAttribute("src") !== photo.thumb) {
+          img.src = photo.thumb;
         } else {
           done();
-          stage.textContent = stage.dataset.error;
+          target.textContent = stage.dataset.error;
         }
       };
-      img.src = source.dataset.photo;
+      img.src = photo.src;
+    };
+    const moveMain = delta => {
+      mainIndex = wrap(mainIndex + delta);
+      main.setAttribute("aria-label", photos[mainIndex].label);
+      renderPhoto(main, photos[mainIndex]);
+    };
+    const show = position => {
+      index = wrap(position);
+      $(".g-count", viewer).textContent = `${index + 1} / ${photos.length}`;
+      renderPhoto(stage, photos[index]);
       if (!tray) return;
       const active = tray.children[index];
       for (const thumb of tray.children) thumb.setAttribute("aria-current", String(thumb === active));
       tray.scrollLeft += active.getBoundingClientRect().left - tray.getBoundingClientRect().left
         - (tray.clientWidth - active.offsetWidth) / 2;
     };
-    photos.forEach((source, i) => {
+    sources.forEach((source, i) => {
       source.addEventListener("click", () => {
         opener = source;
         if (tray && !tray.childElementCount) {
           photos.forEach((photo, n) => {
             const thumb = document.createElement("button");
             thumb.type = "button";
-            thumb.setAttribute("aria-label", photo.getAttribute("aria-label"));
+            thumb.setAttribute("aria-label", photo.label);
             const img = new Image();
             img.alt = "";
-            img.src = photo.dataset.thumb;
+            img.src = photo.thumb;
             img.onerror = () => { thumb.textContent = String(n + 1); };
             thumb.append(img);
             thumb.addEventListener("click", () => show(n));
@@ -149,36 +165,56 @@
           });
         }
         viewer.showModal();
-        show(i);
+        show(source === main ? mainIndex : i);
       });
     });
     $(".g-close", viewer).addEventListener("click", () => viewer.close());
     $(".g-prev", viewer)?.addEventListener("click", () => show(index - 1));
     $(".g-next", viewer)?.addEventListener("click", () => show(index + 1));
-    viewer.addEventListener("keydown", e => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      e.preventDefault();
-      show(index + (e.key === "ArrowLeft" ? -1 : 1));
-    });
-    stage.addEventListener("touchstart", e => {
-      start = e.touches.length === 1 ? e.touches[0] : null;
-    }, { passive: true });
-    stage.addEventListener("touchcancel", () => { start = null; });
-    stage.addEventListener("touchend", e => {
-      if (!start) return;
-      const dx = e.changedTouches[0].clientX - start.clientX;
-      const dy = e.changedTouches[0].clientY - start.clientY;
-      start = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) show(index + (dx < 0 ? 1 : -1));
-    }, { passive: true });
+    const navigation = (container, surface, move) => {
+      let start;
+      container.addEventListener("keydown", e => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        move(e.key === "ArrowLeft" ? -1 : 1);
+      });
+      surface.addEventListener("touchstart", e => {
+        start = e.touches.length === 1 ? e.touches[0] : null;
+      }, { passive: true });
+      // Keep horizontal flicks from consuming the next tap as a stop-scroll gesture.
+      surface.addEventListener("touchmove", e => {
+        if (!start || !e.cancelable) return;
+        const dx = Math.abs(e.touches[0].clientX - start.clientX);
+        const dy = Math.abs(e.touches[0].clientY - start.clientY);
+        if (dx > 8 && dx > dy * 1.4) e.preventDefault();
+      }, { passive: false });
+      surface.addEventListener("touchcancel", () => { start = null; });
+      surface.addEventListener("touchend", e => {
+        if (!start) return;
+        const dx = e.changedTouches[0].clientX - start.clientX;
+        const dy = e.changedTouches[0].clientY - start.clientY;
+        start = null;
+        if (Math.abs(dx) <= 40 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+        // Suppress the tap after a swipe without blocking vertical page scroll or zoom.
+        if (e.cancelable) e.preventDefault();
+        move(dx < 0 ? 1 : -1);
+      }, { passive: false });
+    };
+    if (photos.length > 1) {
+      if (cover) {
+        $(".prev", cover).addEventListener("click", () => moveMain(-1));
+        $(".next", cover).addEventListener("click", () => moveMain(1));
+        navigation(cover, cover, moveMain);
+      }
+      navigation(viewer, stage, delta => show(index + delta));
+    }
     viewer.addEventListener("click", e => {
       if (e.target === viewer || e.target === stage) viewer.close();
     });
     viewer.addEventListener("close", () => {
       if (viewer.open) return;
       stage.replaceChildren();
-      start = null;
       opener?.focus({ preventScroll: true });
     });
   });
