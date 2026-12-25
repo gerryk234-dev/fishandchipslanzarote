@@ -251,17 +251,64 @@
   // ---- navigation ----
   const menuBtn = $(".menu-btn");
   const nav = $("#nav");
-  menuBtn?.addEventListener("click", () => {
-    const open = nav.classList.toggle("open");
-    menuBtn.setAttribute("aria-expanded", open);
-  });
-  $$(".dd > button").forEach((b) =>
-    b.addEventListener("click", () => {
-      const dd = b.parentElement;
-      const open = dd.classList.toggle("open");
-      b.setAttribute("aria-expanded", open);
-    }),
-  );
+  if (head && nav && menuBtn) {
+    const compact = matchMedia("(max-width: 1100px)");
+    const buttons = $$(".dd > button", nav);
+    let hoverTimer;
+    const showPanel = (current) => {
+      clearTimeout(hoverTimer);
+      for (const button of buttons) {
+        button.parentElement.classList.toggle("open", button === current);
+        button.setAttribute("aria-expanded", button === current);
+      }
+    };
+    const showMenu = (open) => {
+      showPanel(null);
+      nav.classList.toggle("open", open);
+      menuBtn.setAttribute("aria-expanded", open);
+      nav.scrollTop = 0;
+    };
+    menuBtn.addEventListener("click", () => showMenu(!nav.classList.contains("open")));
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        showPanel(button.getAttribute("aria-expanded") === "true" ? null : button);
+        if (compact.matches && button.getBoundingClientRect().top < nav.getBoundingClientRect().top) {
+          nav.scrollTop += button.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+        }
+      });
+      const dd = button.parentElement;
+      dd.addEventListener("pointerenter", e => {
+        if (compact.matches || e.pointerType !== "mouse") return;
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => showPanel(button), 140);
+      });
+      dd.addEventListener("pointerleave", e => {
+        if (compact.matches || e.pointerType !== "mouse") return;
+        clearTimeout(hoverTimer);
+        if (!$(".dd-menu :focus", dd)) hoverTimer = setTimeout(() => showPanel(null), 200);
+      });
+    }
+    const dismissOutside = e => {
+      if (!nav.querySelector(".dd.open") && !nav.classList.contains("open")) return;
+      if (!nav.contains(e.target) && !menuBtn.contains(e.target)) showMenu(false);
+      // Collapsing an accordion on pointerdown would move the next link before its click.
+      else if (!compact.matches && !e.target.closest(".dd.open")) showPanel(null);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      const active = $(".dd.open > button", nav);
+      if (active) {
+        showPanel(null);
+        active.focus();
+      } else if (nav.classList.contains("open")) {
+        showMenu(false);
+        menuBtn.focus();
+      }
+    });
+    compact.addEventListener("change", () => showMenu(false));
+  }
 
   const depositFor = (payment, total, travellers) => {
     if (!payment || !total) return 0;
