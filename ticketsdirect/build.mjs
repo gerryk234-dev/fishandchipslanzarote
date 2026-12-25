@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { popularCopy } from "./src/content/popular.mjs";
+import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
@@ -120,7 +121,7 @@ const T = {
     gtk: ["Pickup point and time are confirmed when you book (e-ticket sent straight away).", "Free cancellation up to 24 hours before the activity.", "Questions? Real local people answer 24h on WhatsApp."],
     wildlife: "Dolphins and other wildlife live in the wild: sightings are likely but never guaranteed.",
     updated: "Updated", by: "By the Tickets Direct team, Lanzarote", blog: "From our blog", published: "Published",
-    stay: "Where are you staying?", stayLead: "We have offices in the three main resorts. Pick yours for the excursions that collect from your area, travel times and your nearest office.",
+    stay: "Where are you staying?",
     distances: "Approximate travel times", officeHere: "Our offices here", ourOffices: "Our offices in Lanzarote",
     finderTitle: "Find your excursion", resortAny: "Any resort", catAny: "Any activity", find: "Show excursions",
     filters: { all: "All", family: "Family", couples: "Couples", adventure: "Adventure", "half-day": "Half day", "full-day": "Full day", "island-hop": "Other islands", wildlife: "Wildlife", "rainy-day": "Windy / rainy day", nightlife: "Nightlife", pack: "Packs" },
@@ -181,7 +182,7 @@ const T = {
     gtk: ["El punto y la hora de recogida se confirman al reservar (recibes el e-ticket al momento).", "Cancelación gratuita hasta 24 horas antes de la actividad.", "¿Dudas? Personas reales te responden 24 h por WhatsApp."],
     wildlife: "Los delfines y demás fauna viven en libertad: es probable verlos, pero nunca está garantizado.",
     updated: "Actualizado", by: "Por el equipo de Tickets Direct, Lanzarote", blog: "Del blog", published: "Publicado",
-    stay: "¿Dónde te alojas?", stayLead: "Tenemos oficinas en los tres grandes centros turísticos. Elige el tuyo para ver las excursiones con recogida en tu zona, los tiempos de viaje y tu oficina más cercana.",
+    stay: "¿Dónde te alojas?",
     distances: "Tiempos de viaje aproximados", officeHere: "Nuestras oficinas aquí", ourOffices: "Nuestras oficinas en Lanzarote",
     finderTitle: "Encuentra tu excursión", resortAny: "Cualquier zona", catAny: "Cualquier actividad", find: "Ver excursiones",
     filters: { all: "Todas", family: "Familias", couples: "Parejas", adventure: "Aventura", "half-day": "Medio día", "full-day": "Día completo", "island-hop": "Otras islas", wildlife: "Fauna", "rainy-day": "Día de viento / lluvia", nightlife: "Noche", pack: "Packs" },
@@ -248,7 +249,7 @@ Object.assign(T.de, {
   gtk: ["Abholort und -zeit werden bei der Buchung bestätigt (E-Ticket sofort per E-Mail).", "Kostenlose Stornierung bis 24 Stunden vor der Aktivität.", "Fragen? Echte Einheimische antworten rund um die Uhr auf WhatsApp."],
   wildlife: "Delfine und andere Wildtiere leben in freier Natur: Sichtungen sind wahrscheinlich, aber nie garantiert.",
   updated: "Aktualisiert", by: "Vom Tickets-Direct-Team, Lanzarote", blog: "Aus unserem Blog", published: "Veröffentlicht",
-  stay: "Wo wohnst du?", stayLead: "Wir haben Büros in den drei wichtigsten Urlaubsorten. Wähle deinen für die Ausflüge mit Abholung in deiner Nähe, Fahrzeiten und dein nächstes Büro.",
+  stay: "Wo wohnst du?",
   distances: "Ungefähre Fahrzeiten", officeHere: "Unsere Büros hier", ourOffices: "Unsere Büros auf Lanzarote",
   finderTitle: "Finde deinen Ausflug", resortAny: "Beliebiger Ort", catAny: "Beliebige Aktivität", find: "Ausflüge anzeigen",
   filters: { all: "Alle", family: "Familie", couples: "Paare", adventure: "Abenteuer", "half-day": "Halbtags", "full-day": "Ganztags", "island-hop": "Andere Inseln", wildlife: "Tierwelt", "rainy-day": "Windiger / Regentag", nightlife: "Nachtleben", pack: "Pakete" },
@@ -361,6 +362,7 @@ const byPopularity = (a, b) => b.popularity - a.popularity || a.price - b.price;
 const toursIn = (pred) => tours.filter(pred).sort(byPopularity);
 
 const ICONS = {
+  locate: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',
   film: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M8 3l3 6m3-6 3 6"/><path d="M10 12v6l5-3z" fill="currentColor" stroke="none"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-8Z"/>',
@@ -916,6 +918,7 @@ ${footer(lang)}
 ${chatWidget(lang, p === url(lang, "home"))}
 <script>window.TD={lang:"${lang}",wa:"${site.whatsapp}",email:"${site.email || ""}",phone:"${site.phone || ""}",api:"/api/chat",data:"/data/tours-${lang}.json",book:"${url(lang, "book")}",avail:"/data/availability/",cart:${JSON.stringify(T[lang].cart)}};</script>
 <script src="/assets/app.js?v=${BUILD_ID}" defer></script>
+${p === url(lang, "home") ? `<script src="/assets/pickup-areas.js?v=${BUILD_ID}" defer></script>` : ""}
 ${p === url(lang, "home") || p === url(lang, "tours") ? `<script type="module" src="/assets/finder.js?v=${BUILD_ID}"></script>` : ""}
 </body>
 </html>`;
@@ -1009,6 +1012,116 @@ function homeHero(lang) {
 </div>`;
 }
 
+function areaTripCard(lang, item, trip, first) {
+  const L = T[lang];
+  const labels = reelLabels[lang];
+  const t = bookingForLanguage(trip, lang);
+  const title = esc(item.title[lang]);
+  const image = t.images[item.image];
+  const href = url(lang, "tour", t.slug);
+  const payment = startingPayment(lang, t);
+  return `<article class="area-trip" data-pick="${item.id}"${first ? "" : " hidden"}>
+    <a class="area-photo" href="${href}" aria-label="${title}">
+      <img src="${esc(image.src)}" width="${image.w}" height="${image.h}" alt="" loading="lazy" decoding="async">
+      <span>${icon("clock")}${esc(dur(lang, t))}</span>
+    </a>
+    <div class="area-copy">
+      <h4><a href="${href}">${title}</a></h4>
+      <p>${L.from} <strong>${price(lang, t.price)}</strong> ${esc(unitLabel(lang, t) || labels.adult)}</p>
+      <div class="area-book">
+        ${payment ? `<span>${labels.deposit} <b>${payment.now}</b></span>` : ""}
+        <a class="btn" href="${href}#book" aria-label="${labels.dates} · ${title}">${labels.dates}${icon("right")}</a>
+      </div>
+    </div>
+  </article>`;
+}
+
+function areaOfficeDialog(lang) {
+  const c = areaCopy[lang];
+  const messages = { looking: c.looking, closest: c.distance, failed: c.failed };
+  return `<dialog class="area-dialog" aria-labelledby="office-title" data-messages="${esc(JSON.stringify(messages))}">
+    <div class="office-panel">
+      <button class="office-close" type="button" aria-label="${c.close}" autofocus>${icon("x")}</button>
+      <h3 id="office-title">${c.nearest}</h3>
+      <p>${c.note}</p>
+      <button type="button" class="btn locate-office">${icon("locate")}${c.use}</button>
+      <div class="office-result" role="status"></div>
+      <label>${c.local}<select><option value="">${T[lang].ourOffices}</option>${resorts.map(r => `<option value="${r.wp}">${r.name}</option>`).join("")}</select></label>
+      <div class="area-offices">${offices.map(o => {
+        const r = resorts.find(r => r.slug === o.resort);
+        return `<a href="${esc(o.mapsUrl)}" rel="noopener" target="_blank" data-office="${r.wp}" data-coords="${o.geo.join(",")}">
+          <span><strong>${esc(o.name)}</strong><small>${esc(o.streetAddress)}, ${esc(r.name)}</small></span>${icon("right")}
+        </a>`;
+      }).join("")}</div>
+    </div>
+  </dialog>`;
+}
+
+function homeAreas(lang) {
+  const L = T[lang];
+  const c = areaCopy[lang];
+  const areas = [
+    ...resorts.map(r => ({ id: r.wp, name: r.name, ...resortPins[r.slug], href: url(lang, "resort", r.slug),
+      shops: offices.filter(o => o.resort === r.slug).length })),
+    ...otherAreas.map(([id, name, picks]) => {
+      const archive = filters.find(a => a.field === "pickups" && a.id === id);
+      return { id, name, picks, href: archive.path[lang] || archive.path.en, english: !archive.path[lang] };
+    }),
+  ];
+  const byId = new Map(tours.map(t => [t.id, t]));
+  for (const a of areas) {
+    const list = tours.filter(t => t.pickups.includes(a.id) && (lang !== "es" || t.hasEs));
+    if (a.picks.some(id => !list.includes(byId.get(id)) || !areaTrips.some(t => t.id === id))) {
+      throw new Error(`Invalid pick-up recommendation for ${lang}/${a.name}`);
+    }
+    a.count = list.length;
+    if (list.length === 1) {
+      a.href = url(lang, "tour", list[0].slug);
+      a.english = false;
+    }
+  }
+  const main = areas.filter(a => a.shops);
+  const choices = main.map((a, i) => `<button type="button" class="area-choice" data-area="${a.id}" aria-pressed="${!i}" aria-controls="area-results">
+    <b>${i+1}</b><span><strong>${a.name}</strong><small>${a.count} ${c.count} · ${a.shops} ${c.offices}</small></span>${icon("check")}
+  </button>`);
+  const markers = main.map((a, i) => `<button type="button" class="area-marker" data-area="${a.id}" aria-pressed="${!i}" aria-controls="area-results" style="left:${a.x/6.4}%;top:${a.y/5}%">
+    <b>${i+1}</b><span>${a.name}</span></button>`);
+  return `<section class="stay" id="pickup-areas" aria-labelledby="stay-title">
+    <div class="wrap">
+      <div class="area-layout">
+        <div class="area-intro">
+          <p class="area-kicker">Lanzarote · ${c.areas}</p>
+          <h2 id="stay-title">${L.stay}</h2><p class="area-hint">${c.intro}</p>
+        </div>
+        <div class="area-map" role="group" aria-label="${c.map}">
+          <img src="/assets/img/lanzarote-pickup.svg" alt="" width="640" height="500" loading="lazy">
+          ${markers.join("")}<small>${c.map}</small>
+        </div>
+        <div class="area-list" role="group" aria-label="${c.areas}">${choices.join("")}
+          <label class="area-other">${icon("pin")}<select aria-label="${c.other}" aria-controls="area-results">
+            <option value="" disabled selected>${c.other}</option>
+            ${areas.filter(a => !a.shops).map(a => `<option value="${a.id}">${a.name}</option>`).join("")}
+            <option value="other">${c.missing}</option>
+          </select></label>
+        </div>
+        <div class="area-actions">
+          ${areas.map((a, i) => `<a class="btn" data-area-link="${a.id}" data-picks="${a.picks.join(" ")}" data-name="${esc(a.name)}" href="${a.href}"${i ? " hidden" : ""}>${c.see(a.count)}${a.english ? " (EN)" : ""}${icon("right")}</a>`).join("")}
+          <a class="btn" data-area-link="other" href="${url(lang, "tours")}" hidden>${L.allTours}${icon("right")}</a>
+          <a class="area-locate" href="${url(lang, "offices")}">${icon("locate")}${c.nearest}</a>
+        </div>
+      </div>
+      <noscript><p class="pills">${areas.map(a => `<a href="${a.href}">${a.name}</a>`).join("")}</p></noscript>
+      <div id="area-results">
+        <h3 aria-live="polite" aria-atomic="true">${c.trips} <span>${main[0].name}</span></h3>
+        <div class="area-cards">${areaTrips.map(item => areaTripCard(lang, item, byId.get(item.id), main[0].picks.includes(item.id))).join("\n")}</div>
+        <div class="area-help" hidden><p>${c.help}</p><a class="btn wa" href="https://wa.me/${site.whatsapp}" target="_blank" rel="noopener">${icon("wa")}${c.ask}</a></div>
+      </div>
+      ${areaOfficeDialog(lang)}
+    </div>
+  </section>`;
+}
+
+
 function homePage(lang) {
   const L = T[lang];
   const alt = altOf("home");
@@ -1046,8 +1159,7 @@ ${homeHero(lang)}
 <div class="marquee" aria-hidden="true"><div class="marquee-track">${[...site.promises[lang], ...site.promises[lang]].map(([h]) => `<span>${icon("check")}${esc(h)}</span>`).join("")}</div></div>
 ${popularSection(lang, popular)}
 ${reels.length ? homeReels(lang) : ""}
-<section class="band"><div class="wrap section"><h2>${L.stay}</h2><p class="lead">${esc(L.stayLead)}</p>
-<div class="grid resorts">${resorts.map((r) => `<a class="resort rv" href="${url(lang, "resort", r.slug)}"><span class="resort-art"></span><strong>${esc(r.name)}</strong><span>${esc(r.intro[lang].split(". ")[0])}.</span><span class="more">${icon("pin")}${tours.filter((t) => t.resorts.includes(r.slug)).length} ${lang !== "es" ? "excursions with pickup · our office" : "excursiones con recogida · oficina"} →</span></a>`).join("")}</div></div></section>
+${homeAreas(lang)}
 <section class="wrap section"><h2>${L.nav.activities}</h2><div class="grid cats">${mainCats.map((c) => `<a class="cat cat-${c.color} rv" href="${url(lang, "cat", c.slug)}">${icon(c.icon, "cat-icon")}<strong>${esc(catName(lang, c))}</strong><span>${tours.filter((t) => t.cats.includes(c.slug)).length} · ${L.from} ${price(lang, Math.min(...tours.filter((t) => t.cats.includes(c.slug)).map((t) => t.price)))}</span></a>`).join("")}</div></section>
 <section class="band dark"><div class="wrap section why"><div><h2>${L.whyTitle}</h2><p class="lead">${esc(L.whyLead)}</p><h3>${L.heritageTitle}</h3><p>${esc(L.heritage)}</p><p><a class="btn light" href="${url(lang, "about")}">${L.nav.about}</a> <a class="btn ghost light" href="${url(lang, "offices")}">${L.nav.offices}</a></p></div>
 <ul class="why-list">${site.promises[lang].map(([h, p]) => `<li>${icon("check")}<div><strong>${esc(h)}</strong><span>${esc(p)}</span></div></li>`).join("")}</ul></div></section>
