@@ -72,9 +72,14 @@
     const strip = $(".g-strip", r);
     const track = strip || $(".rail-track", r);
     const progress = $(".pick-progress", r);
+    const filters = $(".film-filters", r);
     const pad = n => String(n).padStart(2, "0");
     const prev = $(".rail-btn.prev", r);
     const next = $(".rail-btn.next", r);
+    const pageSize = () => {
+      const step = track.firstElementChild.offsetWidth + parseFloat(getComputedStyle(track).columnGap);
+      return { step, shown: Math.max(1, Math.round(track.clientWidth / step)) };
+    };
     const sync = () => {
       // Measure against the whole row so the arrows never create their own overflow.
       if (strip) r.classList.toggle("has-overflow", strip.scrollWidth > r.clientWidth);
@@ -83,20 +88,48 @@
       next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - tolerance;
       if (progress && track.clientWidth) {
         const total = track.childElementCount;
-        const step = track.firstElementChild.offsetWidth + parseFloat(getComputedStyle(track).columnGap);
-        const first = Math.round(track.scrollLeft / step) + 1;
-        const last = Math.min(total, first + Math.round(track.clientWidth / step) - 1);
+        const { step, shown } = pageSize();
+        const first = next.disabled ? Math.max(1, total - shown + 1) : Math.round(track.scrollLeft / step) + 1;
+        const last = Math.min(total, first + shown - 1);
         $("span", progress).textContent = first === last ? pad(first) : pad(first) + " – " + pad(last);
         $("i", progress).style.setProperty("--progress", last / total * 100 + "%");
       }
     };
     const by = (d) => {
-      const step = strip && strip.children.length > 1
-        ? strip.children[1].offsetLeft - strip.children[0].offsetLeft
-        : progress ? track.clientWidth + parseFloat(getComputedStyle(track).columnGap)
-        : track.clientWidth * 0.85;
-      track.scrollBy({ left: d * step, behavior: calm ? "auto" : "smooth" });
+      let distance = track.clientWidth * 0.85;
+      if (strip && strip.children.length > 1) {
+        distance = strip.children[1].offsetLeft - strip.children[0].offsetLeft;
+      } else if (progress) {
+        const { step, shown } = pageSize();
+        distance = step * shown;
+      }
+      track.scrollBy({ left: d * distance, behavior: calm ? "auto" : "smooth" });
     };
+    if (filters) {
+      // Move the next group to the front once on load. Never change the row while a visitor watches.
+      const cards = [...track.children];
+      let start = Math.floor(Math.random() * cards.length);
+      try {
+        const previous = localStorage.getItem("td_first_reel");
+        const index = cards.findIndex(card => $("[data-yt]", card).dataset.yt === previous);
+        if (index >= 0) start = (index + 5) % cards.length;
+        localStorage.setItem("td_first_reel", $("[data-yt]", cards[start]).dataset.yt);
+      } catch { /* The random start also works with storage disabled. */ }
+      const order = cards.slice(start).concat(cards.slice(0, start));
+      track.replaceChildren(...order);
+      track.scrollLeft = 0;
+      for (const button of filters.children) {
+        button.addEventListener("click", () => {
+          const tag = button.dataset.filter;
+          const visible = order.filter(card => tag === "all" || card.dataset.tags.split(" ").includes(tag));
+          for (const option of filters.children) option.setAttribute("aria-pressed", String(option === button));
+          track.replaceChildren(...visible);
+          track.scrollLeft = 0;
+          $("b", progress).textContent = pad(visible.length);
+          sync();
+        });
+      }
+    }
     prev.addEventListener("click", () => by(-1));
     next.addEventListener("click", () => by(1));
     track.addEventListener("scroll", sync, { passive: true });
@@ -235,29 +268,36 @@
   const dlg = $("#reel-dialog");
   if (dlg && dlg.showModal) {
     const frame = $(".reel-frame", dlg);
-    const close = () => {
-      frame.innerHTML = "";
-      dlg.close();
-    };
     document.addEventListener("click", (e) => {
-      const a = e.target.closest(".reel[data-yt]");
+      const a = e.target.closest(".reel[data-yt], .film-watch[data-yt]");
       if (!a) return;
       e.preventDefault();
       const f = document.createElement("iframe");
+      f.referrerPolicy = "strict-origin-when-cross-origin";
       f.src = `https://www.youtube-nocookie.com/embed/${a.dataset.yt}?autoplay=1&rel=0&playsinline=1`;
       f.title = a.dataset.title || "Video";
       f.allow = "autoplay; encrypted-media; picture-in-picture";
       f.allowFullscreen = true;
       frame.replaceChildren(f);
       $("[data-out]", dlg).href = a.href;
-      const book = $("[data-book]", dlg);
-      book.hidden = !a.dataset.book;
-      if (a.dataset.book) book.href = a.dataset.book;
+      const detail = $(".film-detail", dlg);
+      if (detail) {
+        const offer = $(".film-copy", a.closest(".film-card")).cloneNode(true);
+        $("h3", offer).id = "film-name";
+        detail.replaceChildren(offer);
+      } else {
+        const book = $("[data-book]", dlg);
+        book.hidden = !a.dataset.book;
+        if (a.dataset.book) book.href = a.dataset.book;
+      }
       dlg.showModal();
     });
-    $("[data-close]", dlg).addEventListener("click", close);
-    dlg.addEventListener("click", (e) => e.target === dlg && close());
-    dlg.addEventListener("cancel", () => (frame.innerHTML = ""));
+    dlg.addEventListener("close", () => {
+      if (!dlg.open) frame.replaceChildren();
+    });
+    dlg.addEventListener("click", e => {
+      if (e.target === dlg || e.target.closest("[data-close], .film-buy a")) dlg.close();
+    });
   }
 
   // ---- navigation ----

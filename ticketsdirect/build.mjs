@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { popularCopy } from "./src/content/popular.mjs";
+import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
@@ -360,6 +361,10 @@ const byPopularity = (a, b) => b.popularity - a.popularity || a.price - b.price;
 const toursIn = (pred) => tours.filter(pred).sort(byPopularity);
 
 const ICONS = {
+  film: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M8 3l3 6m3-6 3 6"/><path d="M10 12v6l5-3z" fill="currentColor" stroke="none"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-8Z"/>',
+  family: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2m1-17a4 4 0 0 1 0 8m1 2q4 1 4 7"/>',
   mountain: '<path d="M2 19 9 6l4 7 3-5 6 11H2Zm5-9 2 2 2-2"/>',
   camera: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="m8 6 1-3h6l1 3"/><circle cx="12" cy="13" r="3.5"/>',
   left: '<path d="M20 12H4m7-7-7 7 7 7"/>',
@@ -424,6 +429,16 @@ const galleryLabels = {
   de: ["Foto öffnen", "Galerie schließen", "Vorheriges Foto", "Nächstes Foto", "Foto nicht verfügbar"],
 };
 
+// One adult or vehicle at the starting fare. The form reprices the chosen departure and party.
+function startingPayment(lang, t) {
+  const fee = t.payment;
+  if (!fee?.value || fee.fullPayment) return null;
+  const total = Math.round(t.price * 100);
+  const due = Math.round(fee.type === "percent" ? total * fee.value / 100 : fee.value * 100);
+  if (due <= 0 || due >= total) return null;
+  return { now: price(lang, due / 100), later: price(lang, (total - due) / 100) };
+}
+
 function popularCard(lang, t) {
   const L = T[lang];
   const copy = popularCopy[t.slug];
@@ -440,12 +455,8 @@ function popularCard(lang, t) {
     de: ["Termine", "Zum Ausflug", "pro Erwachsenem", "Heute anzahlen", "am Ausflugstag", "Fotos ansehen"],
   }[lang];
 
-  // Quote one adult at the starting fare. The booking form reprices the chosen date and party.
-  const fee = t.payment;
-  const total = Math.round(t.price * 100);
-  const due = !fee?.value || fee.fullPayment ? 0
-    : Math.round(fee.type === "percent" ? total * fee.value / 100 : fee.value * 100);
-  const deposit = due > 0 && due < total ? `<p class="pick-payment"><b>${reserve} ${price(lang, due / 100)}</b> <span>${price(lang, (total - due) / 100)} ${onDay}</span></p>` : "";
+  const payment = startingPayment(lang, t);
+  const deposit = payment ? `<p class="pick-payment"><b>${reserve} ${payment.now}</b> <span>${payment.later} ${onDay}</span></p>` : "";
   const benefits = `<ul class="pick-perks">${[first, second].filter(Boolean).map(s => `<li>${icon("check")}${esc(plain(s))}</li>`).join("")}</ul>`;
   const offer = `<div class="pick-offer">
       <span class="pick-price">${L.from} <strong>${price(lang, t.price)}</strong><small>${esc(unitLabel(lang, t) || perAdult)}</small></span>
@@ -498,6 +509,73 @@ function popularSection(lang, tours) {
     <p class="pills">${["family", "couples", "adventure", "island-hop", "rainy-day"].map(k => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p>
   </section>`;
 }
+
+function homeReels(lang) {
+  const L = T[lang];
+  const labels = reelLabels[lang];
+  const glyphs = { all: "grid", adventure: "bolt", sea: "wave", family: "family", islands: "mountain" };
+  const filters = Object.entries(labels.categories).map(([key, name]) =>
+    `<button type="button" data-filter="${key}" aria-pressed="${key === "all"}" aria-controls="reel-track">${icon(glyphs[key])}${name}</button>`
+  );
+  const cards = featuredReels.map(({ id, image, focus, tags, title }) => {
+    const reel = reels.find(r => r.platform === "youtube" && r.id === id);
+    const trip = reel && tourBy[reel.tour];
+    const t = trip && bookingForLanguage(trip, lang);
+    const cover = t?.images[image];
+    if (!cover || !t.price || (lang === "es" && !t.hasEs)) {
+      throw new Error(`Check featured reel, trip and cover: ${lang}/${id}`);
+    }
+    const name = esc(title[lang]);
+    const href = url(lang, "tour", t.slug) + "#book";
+    const payment = startingPayment(lang, t);
+    return `<article class="film-card" data-tags="${tags}">
+      <a class="film-watch" data-yt="${id}" data-title="${name}" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener" aria-label="${labels.watch} · ${name}" aria-haspopup="dialog">
+        <img src="${esc(cover.src)}" width="${cover.w}" height="${cover.h}" style="object-position:${focus}% 50%" loading="lazy" decoding="async" alt="">
+        <span>${icon("play")}</span>
+      </a>
+      <div class="film-copy">
+        <h3>${name}</h3>
+        <div class="film-fare">${L.from} <strong>${price(lang, t.price)}</strong> ${esc(unitLabel(lang, t) || labels.adult)}</div>
+        <div class="film-buy">
+          ${payment ? `<span>${labels.deposit} <b>${payment.now}</b></span>` : ""}
+          <a class="btn" href="${href}" aria-label="${labels.dates} · ${name}">${labels.dates}${icon("right")}</a>
+        </div>
+        ${payment ? `<small>${payment.later} ${labels.later}</small>` : ""}
+      </div>
+    </article>`;
+  });
+  const split = L.reelsTitle.lastIndexOf(" ");
+  return `<section class="cinema" aria-labelledby="reels-title">
+    <div class="wrap" data-rail>
+      <div class="film-head">
+        <p>${icon("film")}Lanzarote · ${L.reelsNav}</p>
+        <h2 id="reels-title">${L.reelsTitle.slice(0, split)} <span>${L.reelsTitle.slice(split + 1)}<svg aria-hidden="true" viewBox="0 0 120 12" preserveAspectRatio="none"><path fill="currentColor" d="M0 9Q54 -6 120 5L116 8Q55 4 4 12Z"/></svg></span></h2>
+      </div>
+      <a class="film-all" href="${url(lang, "reels")}">${labels.more.replace("{n}", reels.length)}${icon("right")}</a>
+      <div class="film-filters" role="group" aria-label="${L.reelsNav}">${filters.join("")}</div>
+      <div class="film-arrows">
+        <button type="button" class="rail-btn prev" aria-label="${labels.prev}" aria-controls="reel-track" disabled>${icon("left")}</button>
+        <button type="button" class="rail-btn next" aria-label="${labels.next}" aria-controls="reel-track">${icon("right")}</button>
+      </div>
+      <div class="rail-track" id="reel-track">${cards.join("\n")}</div>
+      <div class="pick-progress" aria-live="polite" aria-atomic="true"><span></span><i></i><b>${cards.length}</b></div>
+    </div>
+  </section>`;
+}
+
+function homeReelDialog(lang) {
+  return `<dialog id="reel-dialog" class="film-dialog" aria-labelledby="film-name">
+    <div class="reel-frame"></div>
+    <div class="film-panel">
+      <div class="film-tools">
+        <a data-out href="#" target="_blank" rel="noopener">${T[lang].watchOn} YouTube ${icon("right")}</a>
+        <button data-close type="button" aria-label="${reelLabels[lang].close}" autofocus>${icon("x")}</button>
+      </div>
+      <div class="film-detail"></div>
+    </div>
+  </dialog>`;
+}
+
 
 function reelCard(lang, r) {
   const found = r.tour && tourBy[r.tour];
@@ -764,7 +842,7 @@ function footer(lang) {
 </footer>`;
 }
 
-function chatWidget(lang) {
+function chatWidget(lang, home) {
   const c = T[lang].chat;
   return `<div id="td-chat" class="chat" data-lang="${lang}" role="dialog" aria-label="${esc(c.title)}" hidden>
   <div class="chat-head"><strong>${icon("chat")}${c.title}</strong><button class="chat-x" aria-label="Close">×</button></div>
@@ -773,7 +851,7 @@ function chatWidget(lang) {
   <form class="chat-form"><label class="sr" for="chat-in">${esc(c.placeholder)}</label><input id="chat-in" autocomplete="off" maxlength="500" placeholder="${esc(c.placeholder)}"><button class="btn small">${c.send}</button></form>
   <a class="chat-human" href="https://wa.me/${site.whatsapp}" rel="noopener" target="_blank">${icon("wa")}${c.human}</a>
 </div>
-<dialog id="reel-dialog" class="reel-dialog"><div class="reel-frame"></div><p class="reel-actions"><a class="btn small" data-book href="#">${T[lang].bookThis}</a> <a class="btn ghost small" data-out href="#" target="_blank" rel="noopener">${T[lang].watchOn} YouTube</a> <button class="btn ghost small" data-close type="button">×</button></p></dialog>
+${home ? homeReelDialog(lang) : `<dialog id="reel-dialog" class="reel-dialog"><div class="reel-frame"></div><p class="reel-actions"><a class="btn small" data-book href="#">${T[lang].bookThis}</a> <a class="btn ghost small" data-out href="#" target="_blank" rel="noopener">${T[lang].watchOn} YouTube</a> <button class="btn ghost small" data-close type="button">×</button></p></dialog>`}
 <button id="td-chat-open" class="chat-fab">${icon("chat")}<span>${c.open}</span></button>`;
 }
 
@@ -828,7 +906,7 @@ ${header(lang, alt)}
 ${localLinks(body)}
 </main>
 ${footer(lang)}
-${chatWidget(lang)}
+${chatWidget(lang, p === url(lang, "home"))}
 <script>window.TD={lang:"${lang}",wa:"${site.whatsapp}",email:"${site.email || ""}",phone:"${site.phone || ""}",api:"/api/chat",data:"/data/tours-${lang}.json",book:"${url(lang, "book")}",avail:"/data/availability/",cart:${JSON.stringify(T[lang].cart)}};</script>
 <script src="/assets/app.js?v=${BUILD_ID}" defer></script>
 ${p === url(lang, "home") || p === url(lang, "tours") ? `<script type="module" src="/assets/finder.js?v=${BUILD_ID}"></script>` : ""}
@@ -960,7 +1038,7 @@ ${homeHero(lang)}
 </section>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">${[...site.promises[lang], ...site.promises[lang]].map(([h]) => `<span>${icon("check")}${esc(h)}</span>`).join("")}</div></div>
 ${popularSection(lang, popular)}
-${reels.length ? `<section class="section reels-band"><div class="wrap"><div class="sec-head"><div><h2>${L.reelsTitle}</h2><p class="lead">${L.reelsLead}</p></div><a href="${url(lang, "reels")}">${L.seeAll} →</a></div>${rail(reels.slice(0, 10).map((r) => reelCard(lang, r)).join(""), L.reelsTitle)}</div></section>` : ""}
+${reels.length ? homeReels(lang) : ""}
 <section class="band"><div class="wrap section"><h2>${L.stay}</h2><p class="lead">${esc(L.stayLead)}</p>
 <div class="grid resorts">${resorts.map((r) => `<a class="resort rv" href="${url(lang, "resort", r.slug)}"><span class="resort-art"></span><strong>${esc(r.name)}</strong><span>${esc(r.intro[lang].split(". ")[0])}.</span><span class="more">${icon("pin")}${tours.filter((t) => t.resorts.includes(r.slug)).length} ${lang !== "es" ? "excursions with pickup · our office" : "excursiones con recogida · oficina"} →</span></a>`).join("")}</div></div></section>
 <section class="wrap section"><h2>${L.nav.activities}</h2><div class="grid cats">${mainCats.map((c) => `<a class="cat cat-${c.color} rv" href="${url(lang, "cat", c.slug)}">${icon(c.icon, "cat-icon")}<strong>${esc(catName(lang, c))}</strong><span>${tours.filter((t) => t.cats.includes(c.slug)).length} · ${L.from} ${price(lang, Math.min(...tours.filter((t) => t.cats.includes(c.slug)).map((t) => t.price)))}</span></a>`).join("")}</div></section>
