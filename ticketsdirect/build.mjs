@@ -6,6 +6,7 @@ import { searchIndex } from "./src/lib/search-index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
 import { buildRedirectRows, toHtaccess } from "./src/lib/redirects.mjs";
@@ -724,7 +725,6 @@ ${preview || noindex ? '<meta name="robots" content="noindex">' : '<meta name="r
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2f2483">
 <link rel="icon" href="/assets/brand/favicon-64.png" type="image/png">
-${/^\/([a-z]{2}\/)?$/.test(p) ? `<script>try{sessionStorage.getItem("td_intro")?document.documentElement.classList.add("no-splash"):sessionStorage.setItem("td_intro","1")}catch(e){}</script>` : ""}
 <link rel="manifest" href="/manifest-${lang}.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -784,13 +784,66 @@ function finder(lang, listing = false) {
 }
 
 
+const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
+
+function homeHero(lang) {
+  const L = T[lang];
+  const [heading, sub, prev, next, adult] = {
+    en: ["Find your Lanzarote trip", "Book direct with the locals since", "Previous experience", "Next experience", "per adult"],
+    es: ["Excursiones en Lanzarote", "Reserva local directa desde", "Experiencia anterior", "Experiencia siguiente", "por adulto"],
+    de: ["Ausflüge auf Lanzarote", "Direkt vor Ort buchen seit", "Vorheriges Erlebnis", "Nächstes Erlebnis", "pro Erwachsenem"],
+  }[lang];
+  const buttons = [];
+  const cards = experiences.map((item, i) => {
+    const { slug, src, width, height, colour, focus } = item;
+    const t = bookingForLanguage(tourBy[slug], lang);
+    if (!t.price || (lang === "es" && !t.hasEs) || !fs.existsSync(path.join(here, "src", src))) {
+      throw new Error(`Check featured trip and image: ${lang}/${slug}`);
+    }
+    const [tag, title, first, accent, text, action] = item[lang].map(esc);
+    const minutes = item.minutes || (!t.duration?.period && t.duration?.minutes);
+    const duration = minutes ? dur(lang, { duration: { period: minutes, unit: "minutes" } }) : dur(lang, t);
+    const unit = unitLabel(lang, t) || adult;
+    buttons.push(`<button type="button" aria-controls="experience-${i}" aria-pressed="false"><span aria-hidden="true">${String(i+1).padStart(2, "0")}</span>${tag}</button>`);
+    return `<article id="experience-${i}" class="experience" data-slug="${slug}" data-src="${esc(src)}"
+      style="--wash:${colour};--focus:${focus}%;--photo-w:${width}px;--photo-h:${height}px" ${i ? "hidden" : ""}>
+      <div class="experience-media" aria-hidden="true">
+        <img width="${width}" height="${height}" alt="" fetchpriority="high">
+        ${i ? "" : `<noscript><img src="${esc(src)}" width="${width}" height="${height}" alt=""></noscript>`}
+      </div>
+      <div class="experience-copy">
+        <p class="experience-label">${title} &nbsp; / &nbsp; ${esc(duration)}</p>
+        <h2>${first} <em>${accent}</em></h2>
+        <p class="experience-pitch">${text}</p>
+        <div class="experience-offer">
+          <a class="btn" href="${url(lang, "tour", slug)}">${action}<span aria-hidden="true">→</span></a>
+          <span><strong>${L.from} ${price(lang, t.price)}</strong> ${esc(unit)}</span>
+        </div>
+      </div>
+    </article>`;
+  }).join("\n");
+  return `<h1 class="sr">${esc(L.heroTitle)}</h1>
+<section class="experiences" aria-label="${esc(L.nav.excursions)}">
+  <div class="experience-stage" aria-live="polite">${cards}</div>
+  <div class="experience-controls wrap" hidden>
+    <button type="button" data-step="-1" aria-label="${prev}">←</button>
+    <div class="experience-list">${buttons.join("")}</div>
+    <button type="button" data-step="1" aria-label="${next}">→</button>
+  </div>
+</section>
+<script>${heroScript}</script>
+<div class="home-finder wrap">
+  <div><h2>${heading}</h2><p>${sub} ${site.foundingYear}</p></div>
+  ${finder(lang)}
+</div>`;
+}
+
 function homePage(lang) {
   const L = T[lang];
   const alt = altOf("home");
   const popular = bookableIn(lang).sort(byPopularity).slice(0, 8);
   const topDest = destinations.filter((d) => d.curated).concat(destinations.filter((d) => !d.curated).sort((a, b) => b.count - a.count)).slice(0, 8);
-  const slides = popular.filter((t) => t.images.length).slice(0, 4).map((t) => t.images[0]);
-  const hero = slides[0];
+  const hero = popular.find(t => t.images.length)?.images[0];
   const homeFaqs = lang === "de"
     ? [
         ["Was sind die besten Ausflüge auf Lanzarote?", `Unsere meistgebuchten Ausflüge sind ${popular.slice(0, 3).map((t) => `${t.name.en} (ab ${price("de", t.price)})`).join(", ")}.`],
@@ -812,19 +865,7 @@ function homePage(lang) {
         ["¿Tickets Direct es una empresa local?", `Sí. Vendemos excursiones en Lanzarote desde ${site.foundingYear} y nacimos de Líneas Marítimas Romero, una de las navieras más conocidas de la isla.`],
       ];
   const body = `
-<div class="splash" aria-hidden="true"><img src="/assets/brand/logo-round-256.webp" alt="" width="160" height="160"><span>${esc(L.tagline)}</span></div>
-<section class="hero2">
-  <div class="hero-slides" aria-hidden="true">${slides.map((im, i) => `<img src="${im.src}" alt="" width="${im.w}" height="${im.h}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} style="--i:${i}">`).join("")}</div>
-  <div class="wrap hero2-inner">
-    <p class="eyebrow">${esc(L.tagline)} · ${lang !== "es" ? `since ${site.foundingYear}` : lang === "de" ? `seit ${site.foundingYear}` : `desde ${site.foundingYear}`}</p>
-    <h1>${esc(L.heroTitle)}</h1>
-    <p class="lead">${esc(L.heroLead(allTrips.length))}</p>
-    ${finder(lang)}
-    <p class="hero-chips">${["family", "couples", "adventure", "island-hop", "rainy-day"].map((k) => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p>
-  </div>
-  <img class="hero-badge" src="/assets/brand/logo-round-256.webp" alt="" width="132" height="132" aria-hidden="true">
-  <svg class="hero-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C 240 80 480 0 720 40 S 1200 80 1440 40 V80 H0Z"/><path class="w2" d="M0 50 C 240 10 480 90 720 50 S 1200 10 1440 50 V80 H0Z"/></svg>
-</section>
+${homeHero(lang)}
 <section class="wrap counters" aria-label="Tickets Direct in numbers">
   <div><strong data-count="${allTrips.length}">${allTrips.length}</strong><span>${L.counters.tours}</span></div>
   <div><strong data-count="${site.foundingYear}" data-from="1990">${site.foundingYear}</strong><span>${L.counters.since}</span></div>
@@ -832,7 +873,8 @@ function homePage(lang) {
   ${avgRating ? `<div><strong>${avgRating}★</strong><span>${L.counters.rating}</span></div>` : ""}
 </section>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">${[...site.promises[lang], ...site.promises[lang]].map(([h]) => `<span>${icon("check")}${esc(h)}</span>`).join("")}</div></div>
-<section class="wrap section"><div class="sec-head"><h2>${L.popular}</h2><a href="${url(lang, "tours")}">${L.seeAll} (${allTrips.length}) →</a></div>${rail(popular.map((t) => tourCard(lang, t)).join(""), L.popular)}</section>
+<section class="wrap section"><div class="sec-head"><h2>${L.popular}</h2><a href="${url(lang, "tours")}">${L.seeAll} (${allTrips.length}) →</a></div>${rail(popular.map((t) => tourCard(lang, t)).join(""), L.popular)}
+<p class="pills">${["family", "couples", "adventure", "island-hop", "rainy-day"].map(k => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p></section>
 ${reels.length ? `<section class="section reels-band"><div class="wrap"><div class="sec-head"><div><h2>${L.reelsTitle}</h2><p class="lead">${L.reelsLead}</p></div><a href="${url(lang, "reels")}">${L.seeAll} →</a></div>${rail(reels.slice(0, 10).map((r) => reelCard(lang, r)).join(""), L.reelsTitle)}</div></section>` : ""}
 <section class="band"><div class="wrap section"><h2>${L.stay}</h2><p class="lead">${esc(L.stayLead)}</p>
 <div class="grid resorts">${resorts.map((r) => `<a class="resort rv" href="${url(lang, "resort", r.slug)}"><span class="resort-art"></span><strong>${esc(r.name)}</strong><span>${esc(r.intro[lang].split(". ")[0])}.</span><span class="more">${icon("pin")}${tours.filter((t) => t.resorts.includes(r.slug)).length} ${lang !== "es" ? "excursions with pickup · our office" : "excursiones con recogida · oficina"} →</span></a>`).join("")}</div></div></section>
