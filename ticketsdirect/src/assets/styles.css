@@ -532,6 +532,7 @@ html:has(.g-viewer[open]) { overflow: hidden; }
 /* ===== Home page, rails, reels and motion ===== */
 /* Panoramic home hero. Limit both dimensions so cover never stretches the source. */
 .experiences { position: relative; color: #fff; background: var(--navy-2); }
+.experience-stage { touch-action: pan-y pinch-zoom; }
 .experience:not([hidden]) {
   position: relative; isolation: isolate; display: flex; align-items: center;
   min-height: clamp(530px, 64vh, 660px); padding: 54px max(5%, (100% - 1200px) / 2) 102px;
