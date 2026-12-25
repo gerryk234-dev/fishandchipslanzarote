@@ -71,6 +71,8 @@
   $$("[data-rail]").forEach((r) => {
     const strip = $(".g-strip", r);
     const track = strip || $(".rail-track", r);
+    const progress = $(".pick-progress", r);
+    const pad = n => String(n).padStart(2, "0");
     const prev = $(".rail-btn.prev", r);
     const next = $(".rail-btn.next", r);
     const sync = () => {
@@ -79,29 +81,39 @@
       const tolerance = strip ? 1 : 8;
       prev.disabled = track.scrollLeft < tolerance;
       next.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - tolerance;
+      if (progress && track.clientWidth) {
+        const total = track.childElementCount;
+        const step = track.firstElementChild.offsetWidth + parseFloat(getComputedStyle(track).columnGap);
+        const first = Math.round(track.scrollLeft / step) + 1;
+        const last = Math.min(total, first + Math.round(track.clientWidth / step) - 1);
+        $("span", progress).textContent = first === last ? pad(first) : pad(first) + " – " + pad(last);
+        $("i", progress).style.setProperty("--progress", last / total * 100 + "%");
+      }
     };
     const by = (d) => {
       const step = strip && strip.children.length > 1
         ? strip.children[1].offsetLeft - strip.children[0].offsetLeft
+        : progress ? track.clientWidth + parseFloat(getComputedStyle(track).columnGap)
         : track.clientWidth * 0.85;
       track.scrollBy({ left: d * step, behavior: calm ? "auto" : "smooth" });
     };
     prev.addEventListener("click", () => by(-1));
     next.addEventListener("click", () => by(1));
     track.addEventListener("scroll", sync, { passive: true });
-    if (strip) new ResizeObserver(sync).observe(r);
+    if (strip || progress) new ResizeObserver(sync).observe(r);
     sync();
   });
 
   // ---- excursion photos ----
-  $$(".gallery").forEach(gallery => {
-    const viewer = $(".g-viewer", gallery);
+  $$(".gallery, .popular-card").forEach(gallery => {
+    const viewer = $(".g-viewer, .pick-viewer", gallery);
     if (!viewer) return;
     const cover = $(".g-cover", gallery);
-    const sources = $$("[data-photo]", gallery);
+    const preview = $("[data-preview]", gallery);
+    const sources = preview ? [preview] : $$("[data-photo]", gallery);
     const main = sources[0];
     // Keep the original cover metadata even after its button displays a different photo.
-    const photos = sources.map(button => ({
+    const photos = preview ? JSON.parse(preview.dataset.preview) : sources.map(button => ({
       src: button.dataset.photo, thumb: button.dataset.thumb,
       alt: $("img", button).alt, label: button.getAttribute("aria-label")
     }));

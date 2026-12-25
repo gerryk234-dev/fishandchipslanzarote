@@ -6,6 +6,7 @@ import { searchIndex } from "./src/lib/search-index.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { popularCopy } from "./src/content/popular.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
@@ -359,6 +360,10 @@ const byPopularity = (a, b) => b.popularity - a.popularity || a.price - b.price;
 const toursIn = (pred) => tours.filter(pred).sort(byPopularity);
 
 const ICONS = {
+  mountain: '<path d="M2 19 9 6l4 7 3-5 6 11H2Zm5-9 2 2 2-2"/>',
+  camera: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="m8 6 1-3h6l1 3"/><circle cx="12" cy="13" r="3.5"/>',
+  left: '<path d="M20 12H4m7-7-7 7 7 7"/>',
+  right: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
   sliders: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
   boat: '<path d="M3 17l2 3h14l2-3H3zm2-2h14L12 4 5 15zm7-8v8"/>',
@@ -412,6 +417,87 @@ function tourCard(lang, t) {
 const cardGrid = (lang, list) => `<div class="grid cards">${list.map((t) => tourCard(lang, t)).join("\n")}</div>`;
 // Horizontal swipe rail (scroll-snap); arrows are enhanced by app.js.
 const rail = (inner, label) => `<div class="rail" data-rail><button class="rail-btn prev" type="button" aria-label="${label} ‹">‹</button><div class="rail-track">${inner}</div><button class="rail-btn next" type="button" aria-label="${label} ›">›</button></div>`;
+
+const galleryLabels = {
+  en: ["Open photo", "Close gallery", "Previous photo", "Next photo", "Photo unavailable"],
+  es: ["Abrir foto", "Cerrar galería", "Foto anterior", "Foto siguiente", "Foto no disponible"],
+  de: ["Foto öffnen", "Galerie schließen", "Vorheriges Foto", "Nächstes Foto", "Foto nicht verfügbar"],
+};
+
+function popularCard(lang, t) {
+  const L = T[lang];
+  const copy = popularCopy[t.slug];
+  const [title, tag, first, second, pitch] = copy?.[lang] || [
+    t.name[lang], catName(lang, catBy[t.cat]), t.includes[lang]?.[0], t.includes[lang]?.[1], summary(lang, t),
+  ];
+  const photos = [...new Set([...(copy?.photos || []), ...t.images.keys()])]
+    .map(i => t.images[i]).filter(Boolean).slice(0, 3);
+  const [cover] = photos;
+  const href = url(lang, "tour", t.slug);
+  const [dates, view, perAdult, reserve, onDay, gallery] = {
+    en: ["Check dates", "View trip", "per adult", "Reserve today for just", "on the day", "View photos"],
+    es: ["Ver fechas", "Ver excursión", "por adulto", "Reserva hoy por solo", "el día de la excursión", "Ver fotos"],
+    de: ["Termine", "Zum Ausflug", "pro Erwachsenem", "Heute anzahlen", "am Ausflugstag", "Fotos ansehen"],
+  }[lang];
+
+  // Quote one adult at the starting fare. The booking form reprices the chosen date and party.
+  const fee = t.payment;
+  const total = Math.round(t.price * 100);
+  const due = !fee?.value || fee.fullPayment ? 0
+    : Math.round(fee.type === "percent" ? total * fee.value / 100 : fee.value * 100);
+  const deposit = due > 0 && due < total ? `<p class="pick-payment"><b>${reserve} ${price(lang, due / 100)}</b> <span>${price(lang, (total - due) / 100)} ${onDay}</span></p>` : "";
+  const benefits = `<ul class="pick-perks">${[first, second].filter(Boolean).map(s => `<li>${icon("check")}${esc(plain(s))}</li>`).join("")}</ul>`;
+  const offer = `<div class="pick-offer">
+      <span class="pick-price">${L.from} <strong>${price(lang, t.price)}</strong><small>${esc(unitLabel(lang, t) || perAdult)}</small></span>
+      <a class="btn" href="${href}#book" aria-label="${dates} · ${esc(title)}">${dates}${icon("right")}</a>
+    </div>${deposit}`;
+  const [, close, back, next, failed] = galleryLabels[lang];
+  return `<article class="popular-card" data-slug="${esc(t.slug)}">
+    <div class="pick-media">
+      <a href="${href}" aria-label="${esc(title)}">${cover ? `<img src="${esc(cover.src)}" width="${cover.w}" height="${cover.h}" loading="lazy" decoding="async" alt="">` : icon("ticket")}</a>
+      <span class="pick-label">${icon(copy?.icon || catBy[t.cat].icon)}${esc(tag)}</span>
+      ${cover ? `<button class="pick-photos" type="button" aria-haspopup="dialog" aria-label="${gallery} · ${esc(title)}" data-preview="${esc(JSON.stringify(photos.map(p => ({ src: p.src, thumb: p.thumb, alt: p.alt || title }))))}">${icon("camera")}${photos.length}</button>` : ""}
+    </div>
+    <div class="pick-body">
+      <span class="pick-duration">${icon("clock")}${esc(dur(lang, t))}</span>
+      <h3><a href="${href}">${esc(title)}</a></h3>
+      ${benefits}${offer}
+    </div>
+    ${cover ? `<dialog class="pick-viewer" aria-label="${esc(title)}">
+      <div class="pick-stage">
+        <div class="g-stage" data-error="${failed}"></div>
+        <button type="button" class="g-close" aria-label="${close}" autofocus>${icon("x")}</button>
+        ${photos.length > 1 ? `<button type="button" class="g-prev" aria-label="${back}">${icon("left")}</button>
+        <button type="button" class="g-next" aria-label="${next}">${icon("right")}</button>` : ""}
+        <span class="g-count" aria-live="polite"></span>
+      </div>
+      <div class="pick-body"><h3><a href="${href}">${esc(title)}</a></h3>
+        <p class="pick-pitch">${esc(pitch)}</p>${benefits}
+        <a class="pick-more" href="${href}">${view}${icon("right")}</a>${offer}
+      </div>
+    </dialog>` : ""}
+  </article>`;
+}
+
+function popularSection(lang, tours) {
+  const L = T[lang];
+  const [picks, all, back, next] = {
+    en: ["Top picks", `See all ${allTrips.length} trips`, "Previous excursions", "Next excursions"],
+    es: ["Destacadas", `Ver las ${allTrips.length} excursiones`, "Excursiones anteriores", "Más excursiones"],
+    de: ["Unsere Tipps", `Alle ${allTrips.length} Ausflüge`, "Vorherige Ausflüge", "Weitere Ausflüge"],
+  }[lang];
+  return `<section class="wrap popular" data-rail aria-labelledby="popular-title">
+    <div class="pick-heading"><p>Lanzarote · ${picks}</p><h2 id="popular-title">${L.popular}</h2></div>
+    <a class="pick-all" href="${url(lang, "tours")}">${all}${icon("right")}</a>
+    <div class="pick-arrows">
+      <button class="rail-btn prev" type="button" aria-label="${back}" disabled>${icon("left")}</button>
+      <button class="rail-btn next" type="button" aria-label="${next}">${icon("right")}</button>
+    </div>
+    <div class="rail-track">${tours.map(t => popularCard(lang, t)).join("\n")}</div>
+    <div class="pick-progress" aria-hidden="true"><span></span><i></i>${String(tours.length).padStart(2, "0")}</div>
+    <p class="pills">${["family", "couples", "adventure", "island-hop", "rainy-day"].map(k => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p>
+  </section>`;
+}
 
 function reelCard(lang, r) {
   const found = r.tour && tourBy[r.tour];
@@ -873,8 +959,7 @@ ${homeHero(lang)}
   ${avgRating ? `<div><strong>${avgRating}★</strong><span>${L.counters.rating}</span></div>` : ""}
 </section>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">${[...site.promises[lang], ...site.promises[lang]].map(([h]) => `<span>${icon("check")}${esc(h)}</span>`).join("")}</div></div>
-<section class="wrap section"><div class="sec-head"><h2>${L.popular}</h2><a href="${url(lang, "tours")}">${L.seeAll} (${allTrips.length}) →</a></div>${rail(popular.map((t) => tourCard(lang, t)).join(""), L.popular)}
-<p class="pills">${["family", "couples", "adventure", "island-hop", "rainy-day"].map(k => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p></section>
+${popularSection(lang, popular)}
 ${reels.length ? `<section class="section reels-band"><div class="wrap"><div class="sec-head"><div><h2>${L.reelsTitle}</h2><p class="lead">${L.reelsLead}</p></div><a href="${url(lang, "reels")}">${L.seeAll} →</a></div>${rail(reels.slice(0, 10).map((r) => reelCard(lang, r)).join(""), L.reelsTitle)}</div></section>` : ""}
 <section class="band"><div class="wrap section"><h2>${L.stay}</h2><p class="lead">${esc(L.stayLead)}</p>
 <div class="grid resorts">${resorts.map((r) => `<a class="resort rv" href="${url(lang, "resort", r.slug)}"><span class="resort-art"></span><strong>${esc(r.name)}</strong><span>${esc(r.intro[lang].split(". ")[0])}.</span><span class="more">${icon("pin")}${tours.filter((t) => t.resorts.includes(r.slug)).length} ${lang !== "es" ? "excursions with pickup · our office" : "excursiones con recogida · oficina"} →</span></a>`).join("")}</div></div></section>
@@ -947,11 +1032,7 @@ function tourDescription(lang, t) {
 function tourGallery(lang, tour, category) {
   const [hero, ...photos] = tour.images;
   if (!hero) return `<div class="tour-hero art-${category.color}">${icon(category.icon, "art-icon big")}</div>`;
-  const [open, close, back, next, failed] = {
-    en: ["Open photo", "Close gallery", "Previous photo", "Next photo", "Photo unavailable"],
-    es: ["Abrir foto", "Cerrar galería", "Foto anterior", "Foto siguiente", "Foto no disponible"],
-    de: ["Foto öffnen", "Galerie schließen", "Vorheriges Foto", "Nächstes Foto", "Foto nicht verfügbar"],
-  }[lang];
+  const [open, close, back, next, failed] = galleryLabels[lang];
   const [previousThumb, nextThumb] = {
     en: ["Previous thumbnail", "Next thumbnail"],
     es: ["Miniatura anterior", "Miniatura siguiente"],
