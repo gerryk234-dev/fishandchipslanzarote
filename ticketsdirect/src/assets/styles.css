@@ -348,6 +348,8 @@ select { appearance: none; width: 100%; padding: 11px 36px 11px 12px; border: 1p
 .site-foot ul { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 6px; }
 .foot-logo { color: #fff; }
 .foot-legal { padding: 16px 0 90px; border-top: 1px solid rgb(255 255 255 / 12%); font-size: .82rem; }
+#site-credit { margin: 0; }
+#site-credit a { color: var(--yellow); font-weight: 600; }
 
 /* chat */
 .chat-fab { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 12px 18px; border: 0; border-radius: 999px; background: var(--sea); color: #fff; font: 600 .95rem var(--ff-body); box-shadow: 0 10px 30px rgb(15 76 92 / 35%); cursor: pointer; }

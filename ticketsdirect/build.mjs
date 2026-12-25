@@ -828,6 +828,11 @@ function header(lang, alt) {
 
 function footer(lang) {
   const L = T[lang];
+  const credit = {
+    en: "Designed and developed by",
+    es: "Diseñado y desarrollado por",
+    de: "Gestaltet und entwickelt von",
+  }[lang];
   return `<footer class="site-foot"><div class="wrap foot-grid">
   <div><p class="foot-logo"><img src="/assets/brand/logo-round-96.webp" alt="Excursions Tickets Direct" width="72" height="72" loading="lazy"><img src="/assets/brand/logo-header.png" alt="" width="167" height="44" loading="lazy"></p>
     <p>${esc(L.heritage)}</p>
@@ -838,7 +843,9 @@ function footer(lang) {
   <div><h2>Tickets Direct</h2><ul><li><a href="${url(lang, "about")}">${L.nav.about}</a></li><li><a href="${url(lang, "offices")}">${L.nav.offices}</a></li><li><a href="${url(lang, "faq")}">${L.faqTitle}</a></li><li><a href="${url(lang, "contact")}">${L.contact}</a></li><li><a href="${url(lang, "guide")}">${L.nav.guides}</a></li><li><a href="${url(lang, "reels")}">${L.reelsNav}</a></li><li><a href="${url(lang, "app")}">${L.app.nav}</a></li></ul>
     <h2>${L.followUs}</h2><ul class="social">${Object.entries(site.social).filter(([, v]) => v).map(([k, v]) => `<li><a href="${v}" rel="noopener" target="_blank">${k[0].toUpperCase() + k.slice(1)}</a></li>`).join("")}</ul></div>
 </div>
-<div class="wrap foot-legal"><p>© ${new Date().getFullYear()} ${esc(site.name)} · <a href="${legalUrl(lang, "terms-and-conditions")}">${L.terms}</a> · <a href="${legalUrl(lang, "privacy-policy")}">${L.privacy}</a> · <a href="${legalUrl(lang, "cookie-policy")}">${L.cookies}</a> · <a href="${legalUrl(lang, "legal-notice")}">${L.legal}</a>${htmlMap[lang] ? ` · <a href="${htmlMap[lang]}">${lang === "es" ? "Mapa del sitio" : "Site map"}</a>` : ""}</p></div>
+<div class="wrap foot-legal"><p>© ${new Date().getFullYear()} ${esc(site.name)} · <a href="${legalUrl(lang, "terms-and-conditions")}">${L.terms}</a> · <a href="${legalUrl(lang, "privacy-policy")}">${L.privacy}</a> · <a href="${legalUrl(lang, "cookie-policy")}">${L.cookies}</a> · <a href="${legalUrl(lang, "legal-notice")}">${L.legal}</a>${htmlMap[lang] ? ` · <a href="${htmlMap[lang]}">${lang === "es" ? "Mapa del sitio" : "Site map"}</a>` : ""}</p>
+  <p id="site-credit">${credit} <a href="https://difundete.com/" target="_blank" rel="noopener">difundete.com</a></p>
+</div>
 </footer>`;
 }
 
