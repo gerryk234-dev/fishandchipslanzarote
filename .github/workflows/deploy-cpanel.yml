@@ -103,10 +103,8 @@ jobs:
           node -e "if(!require(process.argv[1]).trips?.length)process.exit(1)" "$bundle/admin/snapshot.json"
           lftp <<EOF
           source $ssh_dir/session
-          mkdir -p $private
           chmod 700 $private
           mirror --reverse --upload-older --no-perms --no-symlinks --parallel=3 $bundle $private
-          mkdir -p admin
           put admin/admin.css -o admin/admin.css
           put admin/icons.js -o admin/icons.js
           put admin/admin.js -o admin/admin.js
