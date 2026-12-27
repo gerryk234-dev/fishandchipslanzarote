@@ -1,5 +1,5 @@
 <?php
-// Verify the published quote before storing a request. This does not hold inventory.
+// Recalculate the cart from published fares before the transactional seat hold.
 function td_check($condition) {
   if (!$condition) throw new InvalidArgumentException('invalid_quote');
 }
@@ -16,6 +16,7 @@ function td_quote($input, $lang, $now = null) {
   $verified = [];
   $used = [];
   foreach ($items as $item) {
+    td_check(is_array($item));
     $id = $item['id'] ?? '';
     td_check(is_scalar($id) && preg_match('/^[0-9]+$/D', (string)$id));
     $file = __DIR__ . '/../data/availability/' . $id . '.json';
@@ -35,11 +36,13 @@ function td_quote($input, $lang, $now = null) {
       td_check($time === null);
       $slot = [];
     }
+    td_check($time===null||is_string($time));
     $key = $pkg['id'] . ':' . $day['date'] . ':' . $time;
     $units = $sum = 0;
     $pax = [];
     td_check(is_array($item['pax'] ?? null));
     foreach ($item['pax'] as $row) {
+      td_check(is_array($row));
       $category = td_find($pkg['categories'], 'id', $row['category'] ?? '');
       $cid = $category['id'];
       $qty = $row['qty'] ?? null;

@@ -3,6 +3,7 @@
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
 import path from "node:path";
+import { readPanel, applyCatalogue } from "./management.mjs";
 import { localiseSpanish } from "./catalog-es.mjs";
 
 // WordPress "activities" term ids → our filter tags.
@@ -12,9 +13,13 @@ const DEST_INDOOR = [302, 305]; // Cueva de los Verdes, Jameos del Agua
 
 export function loadCatalog(dataDir) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8"));
+  const panel = readPanel(dataDir);
   const site = read("site.json");
+  const categories = read("categories.json"), resorts = read("resorts.json"), places = read("places.json");
+  const profiles = read("offices.json").offices, pk = read("pickups.json");
   const raw = read("catalog.json");
   const links = read("wordpress-schedule-links.json");
+  applyCatalogue({panel,raw,site,categories,resorts,places,profiles,pk,links});
   for (const t of raw.trips) {
     const es = t.bookingEs;
     if (!es) continue;
@@ -39,15 +44,15 @@ export function loadCatalog(dataDir) {
         offer.from = pkg.categories[0].price;
       }
     }
-    es.price.from = t.price.from;
-    es.price.child = t.price.child;
+    const master=es.price.packages.find(s=>s.primary)||es.price.packages[0];
+    if (!master || links.packages[master.id] || !Object.keys(panel.trip?.[t.slug]||{}).some(k=>k.startsWith('fare.'))) {
+      es.price.from = t.price.from;
+      es.price.child = t.price.child;
+    }
   }
   for (const t of raw.trips) if (t.path.es) localiseSpanish(t);
-  const categories = read("categories.json");
-  const resorts = read("resorts.json");
-  const places = read("places.json");
+
   // Every Google profile we run; only physical ones are walk-in offices shown on the site.
-  const profiles = read("offices.json").offices;
   const offices = profiles.filter((o) => o.physical !== false);
 
   const catByWp = Object.fromEntries(categories.map((c) => [c.wp, c]));
@@ -126,7 +131,7 @@ export function loadCatalog(dataDir) {
   const enquiryTours = raw.trips.filter((t) => !t.price?.from && t.path?.en).map(normalise);
 
   // Meeting / collection points (src/data/pickups.json), resolved per tour.
-  const pk = fs.existsSync(path.join(dataDir, "pickups.json")) ? read("pickups.json") : { points: [], assignments: [] };
+
   const pointBy = Object.fromEntries((pk.points || []).map((p) => [p.id, p]));
   for (const t of [...tours, ...enquiryTours]) {
     const seen = new Set();
@@ -153,7 +158,7 @@ export function loadCatalog(dataDir) {
   };
   [site, categories, resorts, places, destinations].forEach((x) => fillLang(x));
 
-  return { site, raw, categories, resorts, places, offices, profiles, pickupPoints: pk.points || [], tours, enquiryTours, tourBy, catBy, destinations, destTerm, locTerm, placeByWp, importedAt: raw.importedAt };
+  return { panel, site, raw, categories, resorts, places, offices, profiles, pickupPoints: pk.points || [], tours, enquiryTours, tourBy, catBy, destinations, destTerm, locTerm, placeByWp, importedAt: raw.importedAt };
 }
 
 export function bookingForLanguage(tour, lang) {

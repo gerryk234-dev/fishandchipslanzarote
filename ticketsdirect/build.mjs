@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { popularCopy } from "./src/content/popular.mjs";
 import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
+import { applyPages, applySchedule } from "./src/lib/management.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
@@ -22,6 +23,7 @@ const filters = archives(C.raw);
 const buggy = catBy["buggy-lanzarote"];
 buggy.path.es = "/es/trip-types/excursiones-en-buggy-por-lanzarote/";
 buggy.h1 = { en: "Buggy Tours in Lanzarote", es: "Excursiones en buggy por Lanzarote" };
+for (const lang of ['en','es','de']) if(C.panel.categories?.[buggy.slug]?.['h1.'+lang]) buggy.h1[lang]=C.panel.categories[buggy.slug]['h1.'+lang];
 const allTrips = [...tours, ...enquiryTours];
 const bookableIn = (lang, list = allTrips) => list.map((t) => bookingForLanguage(t, lang)).filter((t) => t.price != null && (lang !== "es" || t.hasEs));
 const reviews = JSON.parse(fs.readFileSync(path.join(here, "src/data/reviews.json"), "utf8"));
@@ -31,6 +33,8 @@ const promo = JSON.parse(fs.readFileSync(path.join(here, "src/data/promo.json"),
 const departures = JSON.parse(fs.readFileSync(path.join(here, "src/data/departures.json"), "utf8"));
 const scheduleLinks = JSON.parse(fs.readFileSync(path.join(here, "src/data/wordpress-schedule-links.json"), "utf8"));
 const legalPages = fs.existsSync(path.join(here, "src/data/legal.json")) ? JSON.parse(fs.readFileSync(path.join(here, "src/data/legal.json"), "utf8")).pages : [];
+applyPages(C.panel, { experiences, reviews, promo, posts, reels, legalPages, guides });
+applySchedule(C, departures, scheduleLinks);
 const legalBy = Object.fromEntries(legalPages.map((pg) => [pg.slug.en, pg]));
 // Guides and posts are written in en/es; de/it/fr fall back to English until translated.
 for (const g of guides) for (const l of ["de", "it", "fr"]) if (!g[l]) g[l] = g.en;
@@ -48,7 +52,7 @@ const preview = process.env.DEPLOY_PREVIEW === "1";
 const verification = JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/google-verification.json"), "utf8"));
 const SITE = (process.env.CANONICAL_ORIGIN || site.url).replace(/\/$/, "");
 const BOOK = (process.env.BOOKING_ORIGIN || site.bookingOrigin).replace(/\/$/, "");
-const OUT = path.join(here, "dist");
+const OUT = path.join(here, preview && process.env.TD_STAGE === "1" ? "local/datos/stage" : "dist");
 const INDEX_LANGS = ["en", "es"];
 const LANGS = ["en", "es", "de"];
 const htmlMap = { en: "/excursions-tickets-direct-sitemap/", es: "/es/excursiones-tickets-direct-mapa-del-sitio/" };
@@ -148,7 +152,7 @@ const T = {
     quickFacts: "Quick facts", toursTo: (n) => `Excursions to ${n}`, aboutPlace: (n) => `About ${n}`,
     langs: "Languages", minAge: (n) => `Minimum age ${n}`, installApp: "Install app",
     bk: { option: "Option", date: "Date", checking: "Checking availability…", pickDate: "Choose a date", noDates: "No online dates right now: ask us on WhatsApp", total: "Total", depositToday: "Deposit today", onDay: "rest on the day", travellers: "Travellers", waBook: "Book on WhatsApp", add: "Add to booking", pickFirst: "Choose a date and at least one traveller", soldOut: "Not enough seats left on this date — ask us on WhatsApp", added: "Added to your booking", viewCart: "View booking" },
-    cart: { nav: "My bookings", title: "Your booking", empty: "Your booking is empty.", browse: "Browse excursions", remove: "Remove", when: "When", travellers: "Travellers", item: "Excursion", each: "each", summary: "Summary", total: "Total", depositNow: "Deposit to pay now", balance: "Balance on the day", continue: "Continue to your details", details: "Your details", lead: "Lead traveller", name: "Full name", email: "Email", phone: "Phone (with country code)", hotel: "Hotel & room number", hotelPh: "e.g. Hotel Las Olas, room 214", pickup: "Pickup point (if known)", notes: "Anything we should know?", notesPh: "Children's ages, dietary needs, flight times, access needs…", place: "Request my booking", payNote: "No payment is taken now. We check availability, then send you a secure link to pay the deposit together with your e-ticket.", required: "Please fill in your name, email and phone.", okTitle: "Booking request received", ref: "Your reference", okLead: "Thank you — we've got your request and will confirm availability. Your e-ticket, with pickup point and time, will arrive by email and WhatsApp.", waSend: "Send my booking on WhatsApp", emailSend: "Also send by email", download: "Save a copy", newBooking: "Make another booking", step1: "Booking", step2: "Details", step3: "Done", backToCart: "Back to booking" },
+    cart: { nav: "My bookings", title: "Your booking", empty: "Your booking is empty.", browse: "Browse excursions", remove: "Remove", when: "When", travellers: "Travellers", item: "Excursion", each: "each", summary: "Summary", total: "Total", depositNow: "Deposit to pay now", balance: "Balance on the day", continue: "Continue to your details", details: "Your details", lead: "Lead traveller", name: "Full name", email: "Email", phone: "Phone (with country code)", hotel: "Hotel & room number", hotelPh: "e.g. Hotel Las Olas, room 214", pickup: "Pickup point (if known)", notes: "Anything we should know?", notesPh: "Children's ages, dietary needs, flight times, access needs…", place: "Pay and book", payNote: "Your booking is confirmed automatically once the payment is verified.", required: "Please fill in your name, email and phone.", okTitle: "Booking confirmed", ref: "Your reference", okLead: "Your payment has been verified.", download: "Save a copy", newBooking: "Make another booking", step1: "Booking", step2: "Details", step3: "Confirmation", backToCart: "Back to booking" },
     badges: { best: "Bestseller", family: "Family favourite" },
     bestFor: { couples: "Great for couples", adventure: "Great for adventure", family: "Great for families", wildlife: "Great for wildlife" },
     reelsTitle: "Watch before you book", reelsLead: "Real clips from the excursions we sell.", reelsNav: "Reels", watchOn: "Watch on", bookThis: "Book this tour", subscribe: "Subscribe on YouTube", tourShorts: "Watch this tour",
@@ -209,7 +213,7 @@ const T = {
     quickFacts: "Datos rápidos", toursTo: (n) => `Excursiones a ${n}`, aboutPlace: (n) => `Sobre ${n}`,
     langs: "Idiomas", minAge: (n) => `Edad mínima ${n}`, installApp: "Instalar app",
     bk: { option: "Opción", date: "Fecha", checking: "Consultando disponibilidad…", pickDate: "Elige una fecha", noDates: "Ahora no hay fechas online: pregúntanos por WhatsApp", total: "Total", depositToday: "Depósito hoy", onDay: "resto el día de la excursión", travellers: "Viajeros", waBook: "Reservar por WhatsApp", add: "Añadir a la reserva", pickFirst: "Elige una fecha y al menos un viajero", soldOut: "No quedan plazas suficientes ese día: escríbenos por WhatsApp", added: "Añadido a tu reserva", viewCart: "Ver reserva" },
-    cart: { nav: "Mis reservas", title: "Tu reserva", empty: "Tu reserva está vacía.", browse: "Ver excursiones", remove: "Quitar", when: "Cuándo", travellers: "Viajeros", item: "Excursión", each: "c/u", summary: "Resumen", total: "Total", depositNow: "Depósito a pagar ahora", balance: "Resto el día de la excursión", continue: "Continuar con tus datos", details: "Tus datos", lead: "Viajero principal", name: "Nombre completo", email: "Correo electrónico", phone: "Teléfono (con prefijo del país)", hotel: "Hotel y número de habitación", hotelPh: "p. ej. Hotel Las Olas, habitación 214", pickup: "Punto de recogida (si lo sabes)", notes: "¿Algo que debamos saber?", notesPh: "Edades de los niños, dieta, horarios de vuelo, necesidades de acceso…", place: "Solicitar mi reserva", payNote: "Ahora no se cobra nada. Comprobamos la disponibilidad y te enviamos un enlace seguro para pagar el depósito junto con tu e-ticket.", required: "Indica tu nombre, correo y teléfono.", okTitle: "Solicitud de reserva recibida", ref: "Tu referencia", okLead: "Gracias: hemos recibido tu solicitud y confirmaremos la disponibilidad. Tu e-ticket, con punto y hora de recogida, llegará por correo y WhatsApp.", waSend: "Enviar mi reserva por WhatsApp", emailSend: "Enviar también por correo", download: "Guardar una copia", newBooking: "Hacer otra reserva", step1: "Reserva", step2: "Datos", step3: "Listo", backToCart: "Volver a la reserva" },
+    cart: { nav: "Mis reservas", title: "Tu reserva", empty: "Tu reserva está vacía.", browse: "Ver excursiones", remove: "Quitar", when: "Cuándo", travellers: "Viajeros", item: "Excursión", each: "c/u", summary: "Resumen", total: "Total", depositNow: "Depósito a pagar ahora", balance: "Resto el día de la excursión", continue: "Continuar con tus datos", details: "Tus datos", lead: "Viajero principal", name: "Nombre completo", email: "Correo electrónico", phone: "Teléfono (con prefijo del país)", hotel: "Hotel y número de habitación", hotelPh: "p. ej. Hotel Las Olas, habitación 214", pickup: "Punto de recogida (si lo sabes)", notes: "¿Algo que debamos saber?", notesPh: "Edades de los niños, dieta, horarios de vuelo, necesidades de acceso…", place: "Pagar y reservar", payNote: "La reserva se confirma automáticamente al verificar el pago.", required: "Indica tu nombre, correo y teléfono.", okTitle: "Reserva confirmada", ref: "Tu referencia", okLead: "El pago se ha verificado.", download: "Guardar una copia", newBooking: "Hacer otra reserva", step1: "Reserva", step2: "Datos", step3: "Confirmación", backToCart: "Volver a la reserva" },
     badges: { best: "Más vendida", family: "Favorita en familia" },
     bestFor: { couples: "Ideal para parejas", adventure: "Ideal para aventura", family: "Ideal para familias", wildlife: "Ideal para fauna" },
     reelsTitle: "Míralo antes de reservar", reelsLead: "Vídeos reales de las excursiones que vendemos.", reelsNav: "Vídeos", watchOn: "Ver en", bookThis: "Reservar esta excursión", subscribe: "Suscríbete en YouTube", tourShorts: "Mira esta excursión",
@@ -276,7 +280,7 @@ Object.assign(T.de, {
   quickFacts: "Auf einen Blick", toursTo: (n) => `Ausflüge nach ${n}`, aboutPlace: (n) => `Über ${n}`,
   langs: "Sprachen", minAge: (n) => `Mindestalter ${n}`, installApp: "App installieren",
   bk: { option: "Option", date: "Datum", checking: "Verfügbarkeit wird geprüft…", pickDate: "Datum wählen", noDates: "Gerade keine Online-Termine: frag uns auf WhatsApp", total: "Gesamt", depositToday: "Anzahlung heute", onDay: "Rest am Tag", travellers: "Reisende", waBook: "Auf WhatsApp buchen", add: "Zur Buchung hinzufügen", pickFirst: "Wähle ein Datum und mindestens einen Reisenden", soldOut: "An diesem Tag nicht genug Plätze frei — frag uns auf WhatsApp", added: "Zur Buchung hinzugefügt", viewCart: "Buchung ansehen" },
-  cart: { nav: "Meine Buchungen", title: "Deine Buchung", empty: "Deine Buchung ist leer.", browse: "Ausflüge ansehen", remove: "Entfernen", when: "Wann", travellers: "Reisende", item: "Ausflug", each: "pro Person", summary: "Übersicht", total: "Gesamt", depositNow: "Jetzt fällige Anzahlung", balance: "Restbetrag am Tag", continue: "Weiter zu deinen Daten", details: "Deine Daten", lead: "Hauptreisender", name: "Vollständiger Name", email: "E-Mail", phone: "Telefon (mit Ländervorwahl)", hotel: "Hotel & Zimmernummer", hotelPh: "z. B. Hotel Las Olas, Zimmer 214", pickup: "Abholpunkt (falls bekannt)", notes: "Sollten wir etwas wissen?", notesPh: "Alter der Kinder, Ernährung, Flugzeiten, Barrierefreiheit…", place: "Buchung anfragen", payNote: "Jetzt wird nichts abgebucht. Wir prüfen die Verfügbarkeit und senden dir dann einen sicheren Link für die Anzahlung zusammen mit deinem E-Ticket.", required: "Bitte Name, E-Mail und Telefon angeben.", okTitle: "Buchungsanfrage erhalten", ref: "Deine Referenz", okLead: "Danke — wir haben deine Anfrage erhalten und bestätigen die Verfügbarkeit. Dein E-Ticket mit Abholpunkt und -zeit kommt per E-Mail und WhatsApp.", waSend: "Buchung per WhatsApp senden", emailSend: "Auch per E-Mail senden", download: "Kopie speichern", newBooking: "Weitere Buchung", step1: "Buchung", step2: "Daten", step3: "Fertig", backToCart: "Zurück zur Buchung" },
+  cart: { nav: "Meine Buchungen", title: "Deine Buchung", empty: "Deine Buchung ist leer.", browse: "Ausflüge ansehen", remove: "Entfernen", when: "Wann", travellers: "Reisende", item: "Ausflug", each: "pro Person", summary: "Übersicht", total: "Gesamt", depositNow: "Jetzt fällige Anzahlung", balance: "Restbetrag am Tag", continue: "Weiter zu deinen Daten", details: "Deine Daten", lead: "Hauptreisender", name: "Vollständiger Name", email: "E-Mail", phone: "Telefon (mit Ländervorwahl)", hotel: "Hotel & Zimmernummer", hotelPh: "z. B. Hotel Las Olas, Zimmer 214", pickup: "Abholpunkt (falls bekannt)", notes: "Sollten wir etwas wissen?", notesPh: "Alter der Kinder, Ernährung, Flugzeiten, Barrierefreiheit…", place: "Zahlen und buchen", payNote: "Nach der Zahlungsprüfung wird deine Buchung automatisch bestätigt.", required: "Bitte Name, E-Mail und Telefon angeben.", okTitle: "Buchung bestätigt", ref: "Deine Referenz", okLead: "Deine Zahlung wurde geprüft.", download: "Kopie speichern", newBooking: "Weitere Buchung", step1: "Buchung", step2: "Daten", step3: "Bestätigung", backToCart: "Zurück zur Buchung" },
   badges: { best: "Bestseller", family: "Familienliebling" },
   bestFor: { couples: "Ideal für Paare", adventure: "Ideal für Abenteuer", family: "Ideal für Familien", wildlife: "Ideal für Tierbeobachtung" },
   reelsTitle: "Ansehen vor dem Buchen", reelsLead: "Echte Clips von den Ausflügen, die wir verkaufen.", reelsNav: "Reels", watchOn: "Ansehen auf", bookThis: "Diesen Ausflug buchen", subscribe: "Auf YouTube abonnieren", tourShorts: "Diesen Ausflug ansehen",
@@ -347,7 +351,9 @@ function availabilityFor(t) {
         return { ...fare, id };
       }) }));
     }
-    return { ...pkg, dates };
+    const master=scheduleLinks.packages[pkg.id];
+    const stockCategories=Object.fromEntries(pkg.categories.map(c=>[c.id,master ? (Object.entries(scheduleLinks.categories).find(([,es])=>es===c.id)?.[0]||c.id) : c.id]));
+    return { ...pkg, dates, stockId:master||pkg.id, stockCategories };
   });
   return {
     name: t.name, payment: t.payment, cutoff: t.bookingRules?.cutoff,
@@ -1346,7 +1352,7 @@ ${t.price == null ? `<div class="mobile-book"><span><strong>${L.onRequest}</stro
 <section class="wrap section"><h2>${L.related}</h2>${cardGrid(lang, [...related, ...fill])}</section>`;
   page({
     lang, path: url(lang, "tour", t.slug), alt, ogType: "product", ogImage: t.images[0]?.src,
-    title: lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`,
+    title: C.panel.trip?.[t.slug]?.["title."+lang] || (lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`),
     description: tourDescription(lang, t),
     body,
     ld: [tourLd(lang, t), bc.ld, faqLd(faqs)],
@@ -1531,11 +1537,11 @@ function postPage(lang, p) {
   const title = p.title[lang];
   const seoTitle = posts.some((x) => x !== p && x.seoTitle[lang] === p.seoTitle[lang]) ? title : p.seoTitle[lang];
   const faqs = p.blocks[lang].filter((b) => b.t === "faq").flatMap((b) => b.items.map(([q, a]) => [q, plain(a)]));
-  const meta = p.path.en.includes("jet-ski-lanzarote-best-rentals")
+  const meta = C.panel.posts?.[p.slug]?.["description."+lang] || (p.path.en.includes("jet-ski-lanzarote-best-rentals")
     ? (lang === "es" ? "Dónde alquilar una moto de agua en Lanzarote. Compara los precios, la duración de las salidas y las zonas de alquiler." : "Where to rent a jet ski in Lanzarote. Compare rental locations, prices and ride lengths before choosing your departure point.")
     : p.path.en.includes("lanzarote-buggy-tour-the-ultimate")
     ? (lang === "es" ? "Descubre las rutas en buggy por Lanzarote, qué esperar durante la excursión y cómo elegir una salida por los paisajes volcánicos de la isla." : "Explore Lanzarote by buggy. Find out what to expect on the ride and how to choose a tour through the island’s volcanic landscapes.")
-    : p.path.en.includes("jet-ski-lanzarote-best-tours") ? (lang === "es" ? "Guía de motos de agua en Lanzarote. Compara rutas, precios y zonas de salida para elegir tu excursión." : "Compare jet ski tours in Lanzarote, routes, prices and departure points. Find out what to expect before you book.") : p.description[lang] || title;
+    : p.path.en.includes("jet-ski-lanzarote-best-tours") ? (lang === "es" ? "Guía de motos de agua en Lanzarote. Compara rutas, precios y zonas de salida para elegir tu excursión." : "Compare jet ski tours in Lanzarote, routes, prices and departure points. Find out what to expect before you book.") : p.description[lang] || title);
   const postUrl = (x) => x.path[lang] || prefix(lang) + x.path.en;
   const bc = breadcrumbs(lang, [[L.nav.guides, url(lang, "guide")], [title, pth]]);
   const others = posts.filter((x) => x !== p && (x.path[lang] || lang !== "es")).slice(0, 4);
@@ -1752,7 +1758,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const u = new URL(req.url);
-  if (req.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
+  if (req.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/admin") || u.pathname.startsWith("/api/")) return;
   // Availability must be fresh (seats/dates): network-first, fall back to cache offline.
   if (u.pathname.startsWith("/data/availability/")) {
     e.respondWith(
@@ -1920,7 +1926,7 @@ function apiFiles() {
     // static text; config.php holds secrets and is created on the server only.
     filter: (p) => {
       const b = path.basename(p);
-      return fs.statSync(p).isDirectory() || ["book.php", "lib.php", "quote.php"].includes(b);
+      return fs.statSync(p).isDirectory() || ["book.php", "lib.php", "quote.php", "payments.php", "gateways.php"].includes(b);
     },
   });
 }

@@ -13,6 +13,14 @@ function td_config() {
 function td_db() {
   static $pdo = null;
   if ($pdo) return $pdo;
+  if(function_exists('pay_local')&&pay_local()){
+    $pdo=new PDO('sqlite:'.pay_dir().'/reservas.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY,reference TEXT NOT NULL UNIQUE,status TEXT,lang TEXT,customer_name TEXT,customer_email TEXT,
+      customer_phone TEXT,hotel TEXT,pickup TEXT,notes TEXT,total NUMERIC,deposit NUMERIC,currency TEXT,items_json TEXT,
+      source TEXT,supplier TEXT,ip TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,confirmed_at TEXT)");
+    return $pdo;
+  }
   $c = td_config();
   try {
     $pdo = new PDO(
@@ -42,7 +50,7 @@ function td_mail_headers($html = true) {
 
 function td_money($n) { return '€' . number_format((float)$n, ((float)$n == floor((float)$n)) ? 0 : 2, '.', ''); }
 
-// ---- customer confirmation email (request-and-confirm), in the booking language ----
+// ---- customer confirmation email (paid), in the booking language ----
 function td_confirmation_email($booking, $lang, $ref, $total, $deposit) {
   $name = htmlspecialchars($booking['customer']['name'] ?? '', ENT_QUOTES, 'UTF-8');
   $L = td_email_strings($lang);
@@ -56,7 +64,7 @@ function td_confirmation_email($booking, $lang, $ref, $total, $deposit) {
   }
   $subject = $L['subject'] . ' ' . $ref;
   $html = "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1f2430'>"
-    . "<h2 style='color:#2f2483'>{$L['title']}</h2>"
+    . "<h2 style='color:#0f4c5c'>{$L['title']}</h2>"
     . "<p>{$L['hi']} $name,</p>"
     . "<p>{$L['received']}</p>"
     . "<p><strong>{$L['ref']}:</strong> $ref</p>"
@@ -71,13 +79,13 @@ function td_confirmation_email($booking, $lang, $ref, $total, $deposit) {
 
 function td_staff_body($booking, $ref, $total, $deposit) {
   $c = $booking['customer'] ?? [];
-  $out = "Nueva solicitud de reserva: $ref\n\n";
+  $out = "Reserva confirmada: $ref\n\n";
   foreach (($booking['items'] ?? []) as $it) {
     $pax = [];
     foreach (($it['pax'] ?? []) as $p) $pax[] = (int)$p['qty'] . 'x' . $p['label'] . ' (' . td_money($p['price']) . ')';
     $out .= "• " . ($it['name'] ?? '') . "\n  Cuándo: " . ($it['dateLabel'] ?? '—') . "\n  Viajeros: " . implode(', ', $pax) . "\n";
   }
-  $out .= "\nTotal: " . td_money($total) . " · Depósito: " . td_money($deposit) . "\n\n";
+  $out .= "\nTotal: " . td_money($total) . " · Cobrado: " . td_money($deposit) . "\n\n";
   $out .= "Cliente: " . ($c['name'] ?? '') . "\nTel: " . ($c['phone'] ?? '') . "\nEmail: " . ($c['email'] ?? '') . "\n";
   if (!empty($c['hotel']))  $out .= "Hotel/hab.: " . $c['hotel'] . "\n";
   if (!empty($c['pickup'])) $out .= "Recogida: " . $c['pickup'] . "\n";
@@ -88,9 +96,9 @@ function td_staff_body($booking, $ref, $total, $deposit) {
 
 function td_email_strings($lang) {
   $m = [
-    'en' => ['subject'=>'Your booking request','title'=>'Booking request received','hi'=>'Hi','received'=>"We've received your request and will confirm availability shortly. Your e-ticket — with pickup point and time — will arrive by email and WhatsApp.",'ref'=>'Your reference','total'=>'Total','deposit'=>'Deposit to pay now','when'=>'When','next'=>'No payment has been taken yet. We will send a secure link to pay the deposit together with your e-ticket.','sign'=>'Tickets Direct · Lanzarote · booked direct with the locals'],
-    'es' => ['subject'=>'Tu solicitud de reserva','title'=>'Solicitud de reserva recibida','hi'=>'Hola','received'=>'Hemos recibido tu solicitud y confirmaremos la disponibilidad en breve. Tu e-ticket —con punto y hora de recogida— llegará por correo y WhatsApp.','ref'=>'Tu referencia','total'=>'Total','deposit'=>'Depósito a pagar ahora','when'=>'Cuándo','next'=>'Todavía no se ha cobrado nada. Te enviaremos un enlace seguro para pagar el depósito junto con tu e-ticket.','sign'=>'Tickets Direct · Lanzarote · reserva directa con los locales'],
-    'de' => ['subject'=>'Deine Buchungsanfrage','title'=>'Buchungsanfrage erhalten','hi'=>'Hallo','received'=>'Wir haben deine Anfrage erhalten und bestätigen die Verfügbarkeit in Kürze. Dein E-Ticket — mit Abholpunkt und -zeit — kommt per E-Mail und WhatsApp.','ref'=>'Deine Referenz','total'=>'Gesamt','deposit'=>'Jetzt fällige Anzahlung','when'=>'Wann','next'=>'Es wurde noch nichts abgebucht. Wir senden dir einen sicheren Link für die Anzahlung zusammen mit deinem E-Ticket.','sign'=>'Tickets Direct · Lanzarote'],
+    'en'=>['subject'=>'Booking confirmed','title'=>'Booking confirmed','hi'=>'Hello','received'=>'We have received your payment. Your booking is confirmed.','ref'=>'Booking reference','total'=>'Total','deposit'=>'Paid online','when'=>'When','next'=>'Please pay any remaining balance on the day of the excursion.','sign'=>'Tickets Direct · Lanzarote'],
+    'es'=>['subject'=>'Reserva confirmada','title'=>'Reserva confirmada','hi'=>'Hola','received'=>'Hemos recibido el pago. Tu reserva está confirmada.','ref'=>'Referencia','total'=>'Total','deposit'=>'Pagado online','when'=>'Cuándo','next'=>'Si queda algún importe pendiente, abónalo el día de la excursión.','sign'=>'Tickets Direct · Lanzarote'],
+    'de'=>['subject'=>'Buchung bestätigt','title'=>'Buchung bestätigt','hi'=>'Hallo','received'=>'Deine Zahlung ist eingegangen. Deine Buchung ist bestätigt.','ref'=>'Buchungsnummer','total'=>'Gesamt','deposit'=>'Online bezahlt','when'=>'Wann','next'=>'Einen eventuellen Restbetrag zahlst du am Ausflugstag.','sign'=>'Tickets Direct · Lanzarote'],
   ];
   return $m[$lang] ?? $m['en'];
 }

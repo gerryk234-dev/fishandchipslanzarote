@@ -364,9 +364,10 @@
 
   const depositFor = (payment, total, travellers) => {
     if (!payment || !total) return 0;
-    const amount = payment.type === "percent" ? total * payment.value / 100
-      : payment.type === "per-traveller" ? payment.value * travellers : payment.value;
-    return Math.round(Math.min(total, amount) * 100) / 100;
+    const cents = Math.round(total * 100);
+    const amount = payment.type === "percent" ? cents * payment.value / 100
+      : payment.value * 100 * (payment.type === "per-traveller" ? travellers : 1);
+    return Math.min(cents, Math.round(amount)) / 100;
   };
 
   // ---- booking panel: per-package departures, travellers, total and deposit ----
@@ -384,6 +385,7 @@
     const addBtn = $("[data-book]", bk);
     const pkgIndex = () => (pkgSel ? Number(pkgSel.value) : 0);
     const paxBox = () => $(`.bk-pax[data-pkg="${pkgIndex()}"]`, bk);
+    let chargePolicy = null;
     let avail = null;
     let departures = new Map();
     bk.classList.add("ready");
@@ -410,7 +412,7 @@
           if (slot.seatsLeft === 0 || (day.date === today && slot.start && slot.start <= now)) continue;
           const value = slot.start ? `${day.date}T${slot.start}` : day.date;
           const text = slot.start ? `${label} · ${slot.start}${slot.end ? `–${slot.end}` : ""}` : label;
-          departures.set(value, { ...day, start: slot.start, end: slot.end, seatsLeft: slot.seatsLeft ?? day.seatsLeft });
+          departures.set(value, { ...day, remaining: slot.remaining ?? day.remaining, start: slot.start, end: slot.end, seatsLeft: slot.seatsLeft ?? day.seatsLeft });
           dateSel.add(new Option(text, value));
         }
       }
@@ -429,7 +431,7 @@
         const band = bands?.find((entry) => qty >= Number(entry.from || 1) && (!entry.to || qty <= Number(entry.to)));
         const price = Number(band?.price ?? fare?.price ?? original);
         $("b", row).textContent = money(price);
-        return { category, label, qty, price, seatsLeft: fare?.seatsLeft, belowMin: (qty > 0 || required === "1") && qty < Number(min) };
+        return { category, label, qty, price, seatsLeft: departure?.remaining?.[category] ?? fare?.seatsLeft, belowMin: (qty > 0 || required === "1") && qty < Number(min) };
       });
       const units = rows.reduce((sum, row) => sum + row.qty, 0);
       const total = rows.reduce((sum, row) => sum + Math.round(row.qty * row.price * 100), 0) / 100;
@@ -442,7 +444,7 @@
     const update = () => {
       $$(".bk-pax", bk).forEach((b, i) => (b.hidden = i !== pkgIndex()));
       const { departure, box, units, total: sum, over, belowMin, pax } = quote();
-      const amount = depositFor(payment, sum, units);
+      const amount = chargePolicy === "deposit" ? depositFor(payment, sum, units) : 0;
       total.textContent = units ? `${t.total}: ${money(sum)}${amount ? ` · ${t.depositToday}: ${money(amount)} · ${money(sum - amount)} ${t.onDay}` : ""}` : "";
       if (addBtn) {
         const disabled = !departure || !units || over || belowMin;
@@ -493,10 +495,13 @@
       update();
     });
     dateSel.addEventListener("change", update);
-    fetch(`${TD.avail || "/data/availability/"}${bk.dataset.trip}.json`)
+    fetch("/api/book.php?trip="+encodeURIComponent(bk.dataset.trip),{cache:"no-store"})
+      .then(async r=>{if(!r.ok||!r.headers.get("content-type")?.includes("application/json"))throw Error("schedule");return r})
+      .catch(()=>fetch(`${TD.avail || "/data/availability/"}${bk.dataset.trip}.json`))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => {
         avail = d;
+        chargePolicy = d.charge || "deposit";
         fillDates();
         update();
       })
@@ -537,144 +542,176 @@
 
   paintCartBadge();
 
-  // ---- booking cart + checkout (on-site, request-and-confirm) ----
-  (() => {
+
+  // A payment is an attempt, not a reservation. Only the server can confirm it.
+  (async () => {
     const mount = $("#cart-app");
     if (!mount) return;
-    const C = TD.cart || {};
-    const wa = mount.dataset.wa || TD.wa;
-    const body = $(".co-body", mount);
-    const stepsEl = $(".co-steps", mount);
-    const emptyHtml = body.innerHTML; // server-rendered empty state (keeps the correct tours link)
-    const e2 = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    let customer = {};
-    let lastBooking = null;
-
-    const depositOf = (it) => depositFor(it.payment ?? { type: "percent", value: Number(it.deposit) || 0 }, itemTotal(it), it.pax.reduce((sum, row) => sum + row.qty, 0));
-    const grand = (items) => items.reduce((s, it) => s + itemTotal(it), 0);
-    const depositSum = (items) => items.reduce((s, it) => s + depositOf(it), 0);
-    const setStep = (n) => { if (stepsEl) { stepsEl.hidden = false; $$("li", stepsEl).forEach((li) => li.classList.toggle("on", Number(li.dataset.step) <= n)); } };
-    const makeRef = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `TD-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; };
-
-    const bookingText = (items, ref) => {
-      const head = ES ? `Reserva ${ref}` : TD.lang === "de" ? `Buchung ${ref}` : `Booking ${ref}`;
-      const lines = items.map((it) => {
-        const pax = it.pax.map((p) => `${p.qty}×${p.label} (${money(p.price)})`).join(", ");
-        return `• ${it.name}${it.pkgName ? ` [${it.pkgName}]` : ""}\n  ${C.when}: ${it.dateLabel || "—"}\n  ${C.travellers}: ${pax}\n  ${C.total}: ${money(itemTotal(it))}`;
-      }).join("\n");
-      const out = [head, lines, `${C.total}: ${money(grand(items))} · ${C.depositNow}: ${money(depositSum(items))}`, `${C.lead}: ${customer.name} · ${customer.phone} · ${customer.email}`];
-      if (customer.hotel) out.push(`${C.hotel}: ${customer.hotel}`);
-      if (customer.pickup) out.push(`${C.pickup}: ${customer.pickup}`);
-      if (customer.notes) out.push(`${C.notes} ${customer.notes}`);
-      return out.join("\n");
+    const C = TD.cart, body = $(".co-body", mount), steps = $(".co-steps", mount);
+    const emptyHtml = body.innerHTML;
+    const e2 = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const tr = (en,es,de) => TD.lang === "de" ? de : ES ? es : en;
+    const T = {
+      title:tr("Payment method","Método de pago","Zahlungsart"),
+      card:tr("Credit or debit card","Tarjeta de crédito o débito","Kredit- oder Debitkarte"),
+      pay:tr("Pay now","Pagar ahora","Jetzt zahlen"), paid:tr("Paid online","Pagado online","Online bezahlt"),
+      full:tr("Full amount","Importe completo","Gesamtbetrag"),
+      cancel:tr("Cancel payment","Cancelar pago","Zahlung abbrechen"),
+      cancelled:tr("Payment cancelled or expired. No booking was created.","Pago cancelado o caducado. No se ha creado ninguna reserva.","Zahlung abgebrochen oder abgelaufen. Keine Buchung erstellt."),
+      test:tr("Test mode · No real charge or booking","Pruebas · Sin cargos ni reservas reales","Testmodus · Keine echte Zahlung oder Buchung"),
+      demo:tr("Simulate payment","Simular pago","Zahlung simulieren"),
+      done:tr("Test booking confirmed","Reserva de prueba confirmada","Testbuchung bestätigt"),
+      wait:tr("Verifying payment…","Verificando pago…","Zahlung wird geprüft…"),
+      resume:tr("Resume payment","Continuar el pago","Zahlung fortsetzen"),
+      retry:tr("Check payment","Comprobar el pago","Zahlung prüfen"),
+      problem:tr("We cannot verify your payment yet. Check its status before paying again.","Todavía no podemos verificar el pago. Comprueba su estado antes de volver a pagar.","Zahlung noch nicht bestätigt. Bitte vor einer erneuten Zahlung den Status prüfen."),
+      invalid:tr("Check prices, dates and availability. No new payment was started.","Revisa los precios, fechas y plazas. No se ha iniciado un pago nuevo.","Überprüfe Preise, Termine und Plätze. Keine neue Zahlung gestartet."),
+      notReady:tr("Online payment is unavailable right now.","El pago online no está disponible en este momento.","Online-Zahlungen sind derzeit nicht verfügbar."),
+      review:tr("Payment needs review. Keep this reference and do not pay again.","El pago requiere revisión. Guarda esta referencia y no vuelvas a pagar.","Zahlung wird überprüft. Bitte nicht erneut bezahlen."),
+      unavailable:tr("No confirmed allocation for this departure. Choose another date.","Esta salida no tiene cupo confirmado. Elige otra fecha.","Kein bestätigtes Kontingent. Bitte wähle einen anderen Termin."),
+      readOnly:tr("Please allow browser storage to continue.","Permite el almacenamiento del navegador para continuar.","Bitte aktiviere den Browserspeicher.")
     };
-
-    const renderCart = () => {
-      const items = cartRead();
-      if (!items.length) { body.innerHTML = emptyHtml; if (stepsEl) stepsEl.hidden = true; return; }
+    const storage="td_payment_v1";
+    const current=()=>{try{return JSON.parse(localStorage.getItem(storage))}catch{return null}};
+    const forget=()=>{try{localStorage.removeItem(storage)}catch{}};
+    const setStep=n=>{steps.hidden=!n;$$("li",steps).forEach(li=>li.classList.toggle("on",Number(li.dataset.step)<=n))};
+    const total=items=>items.reduce((sum,it)=>sum+Math.round(itemTotal(it)*100),0);
+    const advance=items=>items.reduce((sum,it)=>sum+Math.round(depositFor(it.payment,itemTotal(it),it.pax.reduce((n,r)=>n+r.qty,0))*100),0);
+    const euro=n=>money(n/100);
+    const cartId=it=>[it.id,it.pkgId,it.date,it.time,it.addedAt].join("|");
+    let customer={}, settings, charge, gateway, busy=false, attempt=current(), timer;
+    function due(items){return charge==="full"?total(items):advance(items)||total(items)}
+    async function call(data){
+      const response=await fetch("/api/book.php",data?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),cache:"no-store"}:{cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
+      return result;
+    }
+    const warn=text=>text?`<p class="pay-warning" role="status">${e2(text)}</p>`:"";
+    function summary(items){
+      const amount=due(items);
+      return `<div class="row"><span>${e2(C.total)}</span><b>${euro(total(items))}</b></div>
+        <div class="row"><span>${T.pay}</span><b>${euro(amount)}</b></div>
+        <div class="row muted"><span>${e2(C.balance)}</span><span>${euro(total(items)-amount)}</span></div>`;
+    }
+    function renderCart(message=""){
+      const items=cartRead();
+      if(!items.length){setStep(0);body.innerHTML=warn(message)+emptyHtml;return}
       setStep(1);
-      body.innerHTML = `<div class="co-grid">
-        <ul class="co-items">${items.map((it, i) => `<li>
-          <div class="ci-main"><a href="${e2(it.url)}"><strong>${e2(it.name)}</strong></a>${it.pkgName ? `<span class="ci-pkg">${e2(it.pkgName)}</span>` : ""}
-            <p class="ci-meta">${e2(C.when)}: ${e2(it.dateLabel || "—")}</p>
-            <ul class="ci-pax">${it.pax.map((p) => `<li>${p.qty} × ${e2(p.label)} <b>${money(p.qty * p.price)}</b></li>`).join("")}</ul></div>
-          <div class="ci-side"><b>${money(itemTotal(it))}</b><button type="button" class="link" data-remove="${i}">${e2(C.remove)}</button></div></li>`).join("")}</ul>
-        <aside class="co-sum"><h2>${e2(C.summary)}</h2>
-          <div class="row"><span>${e2(C.total)}</span><b>${money(grand(items))}</b></div>
-          <div class="row"><span>${e2(C.depositNow)}</span><b>${money(depositSum(items))}</b></div>
-          <div class="row muted"><span>${e2(C.balance)}</span><span>${money(grand(items) - depositSum(items))}</span></div>
-          <button type="button" class="btn block" data-go-details>${e2(C.continue)}</button>
-          <p class="co-note">${e2(C.payNote)}</p></aside></div>`;
-    };
-
-    const renderDetails = () => {
-      const items = cartRead();
-      if (!items.length) return renderCart();
+      const ready=!!settings&&Object.keys(settings.methods).length>0;
+      body.innerHTML=warn(message)+`<div class="co-grid"><ul class="co-items">${items.map((it,i)=>`<li>
+        <div class="ci-main"><a href="${e2(it.url)}"><strong>${e2(it.name)}</strong></a><span class="ci-pkg">${e2(it.pkgName)}</span>
+        <p class="ci-meta">${e2(C.when)}: ${e2(it.dateLabel)}</p>
+        <ul class="ci-pax">${it.pax.map(p=>`<li>${e2(p.qty)} × ${e2(p.label)} <b>${money(p.qty*p.price)}</b></li>`).join("")}</ul></div>
+        <div class="ci-side"><b>${money(itemTotal(it))}</b><button type="button" class="link" data-remove="${i}">${e2(C.remove)}</button></div></li>`).join("")}</ul>
+        <aside class="co-sum"><h2>${e2(C.summary)}</h2>${summary(items)}
+        ${ready?`<button class="btn block" data-go-details>${e2(C.continue)}</button><p class="co-note">${e2(C.payNote)}</p>`:warn(T.notReady)}
+        ${ready&&settings.methods[gateway]!=="live"?warn(T.test):""}</aside></div>`;
+    }
+    function renderDetails(){
+      const items=cartRead();if(!items.length)return renderCart();
       setStep(2);
-      body.innerHTML = `<form class="co-details" novalidate>
-        <div class="co-grid2">
-          <label><span>${e2(C.name)} *</span><input name="name" required autocomplete="name" value="${e2(customer.name || "")}"></label>
-          <label><span>${e2(C.phone)} *</span><input name="phone" required autocomplete="tel" inputmode="tel" value="${e2(customer.phone || "")}"></label>
-          <label><span>${e2(C.email)} *</span><input name="email" type="email" required autocomplete="email" value="${e2(customer.email || "")}"></label>
-          <label><span>${e2(C.hotel)}</span><input name="hotel" placeholder="${e2(C.hotelPh)}" value="${e2(customer.hotel || "")}"></label>
-          <label class="full"><span>${e2(C.pickup)}</span><input name="pickup" value="${e2(customer.pickup || "")}"></label>
-          <label class="full"><span>${e2(C.notes)}</span><textarea name="notes" rows="3" placeholder="${e2(C.notesPh)}">${e2(customer.notes || "")}</textarea></label>
-        </div>
-        <div class="co-actions"><button type="button" class="btn ghost" data-back>${e2(C.backToCart)}</button><button type="submit" class="btn">${e2(C.place)}</button></div>
-        <p class="co-note">${e2(C.payNote)}</p></form>`;
-    };
-
-    const renderDone = (ref, items) => {
-      setStep(3);
-      const text = bookingText(items, ref);
-      const subject = ES ? `Reserva ${ref}` : TD.lang === "de" ? `Buchung ${ref}` : `Booking ${ref}`;
-      const waHref = `https://wa.me/${wa}?text=${encodeURIComponent(text)}`;
-      const mailHref = `mailto:${TD.email || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-      body.innerHTML = `<div class="co-done"><div class="co-tick" aria-hidden="true">✓</div>
-        <h2>${e2(C.okTitle)}</h2><p class="co-ref">${e2(C.ref)}: <b>${e2(ref)}</b></p><p class="lead">${e2(C.okLead)}</p>
-        <p class="co-cta"><button type="button" class="btn wa" data-send-wa>${e2(C.waSend)}</button><button type="button" class="btn ghost" data-send-mail>${e2(C.emailSend)}</button><button type="button" class="btn ghost" data-download>${e2(C.download)}</button></p>
-        <p><a class="link" data-new href="${TD.book}">${e2(C.newBooking)}</a></p></div>`;
-      // Avoid exposing customer details in links collected by automatic outbound click tracking.
-      $("[data-send-wa]", body).onclick = () => window.open(waHref, "_blank", "noopener,noreferrer");
-      $("[data-send-mail]", body).onclick = () => { location.href = mailHref; };
-    };
-
-    body.addEventListener("click", (e) => {
-      const rm = e.target.closest("[data-remove]");
-      if (rm) { const c = cartRead(); c.splice(Number(rm.dataset.remove), 1); cartWrite(c); renderCart(); return; }
-      if (e.target.closest("[data-go-details]")) {
-        const items = cartRead();
-        if (items.length) window.tdMeasure?.("begin_checkout", items);
-        return renderDetails();
+      if(settings.preview)customer={name:tr("Test traveller","Viajero de prueba","Testreisender"),email:"demo@example.invalid",phone:"000000000"};
+      const inputs=[["name","name"],["phone","tel"],["email","email"],["hotel","off"],["pickup","off"]];
+      const canChoose=settings.charge==="choice"&&advance(items)>0&&advance(items)<total(items);
+      body.innerHTML=`<form class="co-details pay-details">
+        <div><h2>${e2(C.details)}</h2><div class="co-grid2">
+        ${inputs.map(([name,auto],i)=>`<label class="${i===4?"full":""}"><span>${e2(C[name])}${i<3?" *":""}</span><input name="${name}" type="${name==="email"?"email":name==="phone"?"tel":"text"}" ${i<3?"required":""} autocomplete="${auto}" maxlength="${[160,60,190,190,190][i]}" value="${e2(customer[name])}" placeholder="${name==="hotel"?e2(C.hotelPh):""}"></label>`).join("")}
+        <label class="full"><span>${e2(C.notes)}</span><textarea name="notes" rows="3" maxlength="2000" placeholder="${e2(C.notesPh)}">${e2(customer.notes)}</textarea></label>
+        </div><button type="button" class="link pay-back" data-back>← ${e2(C.backToCart)}</button></div>
+        <aside class="co-sum"><h2>${T.title}</h2>
+        ${canChoose?`<div class="pay-toggle"><label><input type="radio" name="charge" value="deposit" ${charge==="deposit"?"checked":""}>${e2(C.depositNow)}</label><label><input type="radio" name="charge" value="full" ${charge==="full"?"checked":""}>${T.full}</label></div>`:""}
+        <div data-summary>${summary(items)}</div><div class="pay-methods">
+        ${Object.keys(settings.methods).map(k=>`<label><input type="radio" name="gateway" value="${k}" ${gateway===k?"checked":""}><span>${k==="stripe"?T.card:"PayPal"}</span><b class="${k}">${k==="stripe"?"stripe":"PayPal"}</b></label>`).join("")}</div>
+        <div data-test></div><button type="submit" class="btn block"></button><p class="co-note">${e2(C.payNote)}</p></aside></form>`;
+      if(settings.preview){
+        const form=$("form.pay-details",body);
+        form.autocomplete="off";
+        for(const field of form.querySelectorAll(".co-grid2 input,textarea"))field.readOnly=true;
+        form.querySelector(".co-grid2").insertAdjacentHTML("beforebegin",warn(tr("Demo with sample details. No personal data needed.","Demostración con datos ficticios. No necesitas introducir datos personales.","Demo mit Beispieldaten. Keine persönlichen Angaben erforderlich.")));
       }
-      if (e.target.closest("[data-back]")) return renderCart();
-      if (e.target.closest("[data-new]")) { renderCart(); return; }
-      if (e.target.closest("[data-download]") && lastBooking) {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(lastBooking, null, 2)], { type: "application/json" }));
-        a.download = `${lastBooking.ref}.json`;
-        a.click();
+      const update=()=>{
+        charge=$("[name=charge]:checked",body)?.value||charge;gateway=$("[name=gateway]:checked",body).value;
+        const mode=settings.methods[gateway];
+        $("[data-test]",body).innerHTML=mode==="live"?"":warn(T.test);
+        $("[data-summary]",body).innerHTML=summary(items);
+        $("button[type=submit]",body).textContent=(mode==="demo"?T.demo:C.place)+" · "+euro(due(items));
+      };
+      $("form",body).onchange=update;update();
+    }
+    function paid(p){
+      setStep(3);clearTimeout(timer);
+      if(attempt){
+        const ids=new Set(attempt.ids);
+        cartWrite(cartRead().filter(it=>!ids.has(cartId(it))));
+        if(current()?.token===attempt.token)forget();
+        attempt=null;
       }
-    });
-
-    body.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = e.target;
-      customer = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), hotel: f.hotel.value.trim(), pickup: f.pickup.value.trim(), notes: f.notes.value.trim() };
-      if (!customer.name || !customer.phone || !customer.email) return toast(C.required);
-      if (!f.reportValidity()) return;
-      const items = cartRead();
-      if (!items.length) return renderCart();
-      let ref = makeRef();
-      const booking = { ref, lang: TD.lang, createdAt: new Date().toISOString(), customer, items, total: grand(items), deposit: depositSum(items), currency: "EUR" };
-      // Save to the server (booking database + automatic emails). If the backend isn't
-      // deployed/reachable, fall back silently to the WhatsApp/email/JSON hand-off below.
-      const sendBtn = f.querySelector('button[type="submit"]');
-      if (sendBtn) sendBtn.disabled = true;
-      try {
-        const r = await fetch("/api/book.php", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(booking) });
-        if (r.status === 422) {
-          if (sendBtn) sendBtn.disabled = false;
-          toast(ES ? "Revisa los datos, la fecha y el precio de la excursión." : TD.lang === "de" ? "Bitte prüfe Angaben, Datum und Preis." : "Check your details, date and current excursion price.");
-          return renderCart();
+      body.innerHTML=`<div class="co-done"><div class="co-tick">✓</div>
+        <h2>${e2(p.mode==="live"?C.okTitle:T.done)}</h2>
+        <p class="co-ref">${e2(C.ref)}: <b>${e2(p.reference)}</b></p>
+        ${p.mode!=="live"?warn(T.test):""}
+        <div class="pay-receipt">${p.items.map(it=>`<p><strong>${e2(it.name)}</strong><br>${e2(it.dateLabel)} · ${e2(it.pkgName)}<br>${it.pax.map(r=>e2(r.qty+" × "+r.label)).join(" · ")}</p>`).join("")}
+        <p>${p.gateway==="stripe"?"Stripe":"PayPal"} · ${p.mode==="demo"?T.demo:T.paid} <b>${euro(p.amount)}</b><br>${e2(C.balance)} <b>${euro(p.total-p.amount)}</b></p></div>
+        <div class="co-cta"><button type="button" class="btn" data-print>${e2(C.download)}</button><a class="btn ghost" href="${e2(TD.book)}">${e2(C.newBooking)}</a></div></div>`;
+    }
+    function pending(p,err=""){
+      const demo=p?.mode==="demo",review=p?.state==="review";
+      body.innerHTML=`<div class="co-done"><h2>${e2(review?T.review:demo?T.test:err||T.problem)}</h2>
+      ${p?`<p>${e2(p.reference)} · ${p.gateway==="stripe"?"Stripe":"PayPal"} · ${euro(p.amount)}</p>`:""}
+      ${review?"":`<div class="co-cta">${demo?`<button class="btn" data-demo>${T.demo}</button>`:`<button class="btn" data-check>${T.retry}</button>`}
+      ${p?.url?`<a class="btn" rel="noreferrer" href="${e2(p.url)}">${T.resume}</a>`:""}
+      ${!p||["open","creating"].includes(p.state)?`<button class="btn ghost" data-cancel>${T.cancel}</button>`:""}</div>`}</div>`;
+    }
+    async function perform(action,extra={},poll=0){
+      if(busy||!attempt)return;
+      busy=true;clearTimeout(timer);
+      const submit=$("button[type=submit]",body);if(submit)submit.disabled=true;
+      body.innerHTML=`<p class="pay-warning" role="status">${T.wait}</p>`;
+      try{
+        const p=await call({action,attempt:attempt.token,...extra});
+        if(p.state==="paid")return paid(p);
+        if(["cancelled","expired","failed"].includes(p.state)){forget();attempt=null;return renderCart(T.cancelled)}
+        if(action==="start"&&p.url){location.assign(p.url);return}
+        pending(p);
+        if(poll>0&&["open","capturing"].includes(p.state)&&p.mode!=="demo")timer=setTimeout(()=>perform("status",{},poll-1),2500);
+      }catch(err){
+        if(err.status===404||action==="start"&&err.status===422&&err.message!=="attempt_used"){
+          forget();attempt=null;return renderCart(err.message==="allocation_required"?T.unavailable:T.invalid);
         }
-        if (r.ok) { const d = await r.json(); if (d && d.ok && d.reference) { ref = d.reference; booking.ref = ref; booking.saved = true; } }
-      } catch (_) { /* backend not available yet — keep client reference + manual hand-off */ }
-      lastBooking = booking;
-      if (booking.saved) {
-        cartWrite([]);
-        window.tdMeasure?.("generate_lead", items);
-      }
-      renderDone(ref, items);
-      if (!booking.saved) {
-        $(".co-tick", body).remove();
-        $("h2", body).textContent = ES ? "Envío sin confirmar" : TD.lang === "de" ? "Versand nicht bestätigt" : "Submission not confirmed";
-        $(".lead", body).textContent = ES ? "Contacta por WhatsApp o correo con esta referencia para comprobar la solicitud. No se ha realizado ningún cobro." : TD.lang === "de" ? "Bitte prüfe deine Anfrage mit dieser Referenz per WhatsApp oder E-Mail. Es wurde nichts abgebucht." : "Check your request by WhatsApp or email using this reference. No payment has been taken.";
-      }
-      mount.scrollIntoView({ behavior: "smooth", block: "start" });
+        pending(null,T.problem);
+      }finally{busy=false}
+    }
+    body.addEventListener("click",ev=>{
+      const b=ev.target.closest("button");if(!b||busy)return;
+      if(b.hasAttribute("data-remove")){const list=cartRead();list.splice(Number(b.dataset.remove),1);cartWrite(list);renderCart()}
+      if(b.hasAttribute("data-go-details")){window.tdMeasure?.("begin_checkout",cartRead());renderDetails()}
+      if(b.hasAttribute("data-back")){customer=Object.fromEntries(new FormData($("form",body)));renderCart()}
+      if(b.hasAttribute("data-check"))perform("status",{},2);
+      if(b.hasAttribute("data-demo"))perform("simulate");
+      if(b.hasAttribute("data-cancel"))perform("cancel");
+      if(b.hasAttribute("data-print"))window.print();
     });
-
-    renderCart();
+    body.addEventListener("submit",async ev=>{
+      ev.preventDefault();if(busy)return;
+      const form=new FormData(ev.target);
+      customer=Object.fromEntries(["name","email","phone","pickup","notes","hotel"].map(k=>[k,String(form.get(k)||"").trim()]));
+      if(!customer.name||!customer.email||!customer.phone)return toast(C.required);
+      const items=cartRead();if(!items.length)return renderCart();
+      if(current()){attempt=current();return perform("status")}
+      const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
+      attempt={token,ids:items.map(cartId)};
+      try{localStorage.setItem(storage,JSON.stringify(attempt))}catch{attempt=null;return toast(T.readOnly)}
+      const data={items,lang:TD.lang,customer:settings.preview?undefined:customer,currency:"EUR",charge,gateway,mode:settings.methods[gateway],total:total(items)/100,deposit:advance(items)/100,amount:due(items)};
+      await perform("start",data);
+    });
+    try{settings=await call();gateway=Object.keys(settings.methods)[0];charge=settings.charge==="choice"?"deposit":settings.charge}
+    catch{settings=null}
+    const back=new URLSearchParams(location.search);
+    if(back.has("order"))history.replaceState(null,"",location.pathname);
+    if(attempt)await perform(back.get("result")==="cancel"?"cancel":"status",{returnOrder:back.get("order")||""},3);
+    else renderCart(back.has("order")?T.problem:"");
+    window.addEventListener("pageshow",e=>{if(e.persisted){attempt=current();if(attempt)perform("status");else renderCart()}});
   })();
 
   // ---- assistant ----

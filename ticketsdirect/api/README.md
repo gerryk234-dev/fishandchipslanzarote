@@ -1,10 +1,12 @@
 # Booking backend (PHP + MySQL, cPanel)
 
-Stores every booking in MySQL and sends the customer + staff emails automatically.
-Runs on the cPanel hosting (PHP + MySQL + mail are built in — no external services).
+See [PAGOS.md](../PAGOS.md) for Stripe Checkout, PayPal Orders, test environments and the activation checklist.
+Production requires private payment settings, HTTPS, a verified inventory allocation and provider webhooks.
 
 Files (deployed to `/api/` on the site):
-- `book.php` — the endpoint the checkout POSTs to (saves booking, sends emails).
+- `book.php` handles payment attempts, status, cancellation, availability and signed events.
+- `payments.php` holds seats and records confirmed bookings. `gateways.php` handles the provider APIs.
+- `quote.php` verifies dates, prices and traveller counts.
 - `lib.php` — DB connection + email builders.
 - `schema.sql` — the `bookings` table.
 - `config.sample.php` — template for credentials. **The real `config.php` is created on the server and is NOT in the repo.**
@@ -18,19 +20,8 @@ Files (deployed to `/api/` on the site):
 3. **Create the config** — in *File Manager*, go to the site's `api/` folder, copy `config.sample.php` → `config.php`, and fill in the DB name/user/password and the staff/from email addresses.
 4. **Email deliverability (recommended):** set the `from_email` to an address on your own domain, and make sure the domain's **SPF/DKIM** are set in cPanel → *Email Deliverability* so confirmations don't go to spam.
 
-## How it behaves
+## Confirmation
 
-- The site checkout POSTs the booking JSON to `/api/book.php`.
-- It saves the booking as **`pending`** (request-and-confirm) and emails:
-  - the **customer** — confirmation in their language (EN/ES/DE) saying the e-ticket follows,
-  - **staff** (`staff_email`) — a "new booking" notice with all the details.
-- It returns the reference `TD-YYYYMMDD-XXXX`.
-- **If the backend isn't deployed/configured yet, the site still works** — the checkout falls back to the WhatsApp / email / downloadable-JSON hand-off, so nothing breaks.
+A start request holds seats. The server verifies payment against the provider before saving one confirmed booking. A cancelled or expired checkout does not create a request. Preview uses isolated SQLite and disables mail.
 
-## Later (Part 2 — real-time connector)
-The `supplier` column and `status` field are already in the schema so the partner connector (FareHarbor External API etc., see `docs/audit/11-fareharbor-connectivity-study.md`) can mark API bookings `confirmed` automatically, while the rest stay `pending` for staff.
-
-## Security notes
-- Inputs are validated and inserted with prepared statements; totals are recomputed server-side.
-- Optional `token` in config requires the site to send `X-TD-Token` (set it if you want to lock the endpoint to your site).
-- Never commit `config.php` (it holds the DB password).
+The optional token in config.php requires the X-TD-Token header from a trusted reverse proxy for browser POSTs. Keep it out of client code. Webhooks use provider authentication. Never commit config.php.

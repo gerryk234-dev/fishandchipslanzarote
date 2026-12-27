@@ -1400,3 +1400,21 @@ html:has(.area-dialog[open]) { overflow: hidden; }
   .area-marker span { font-size: 9px; padding-inline: 4px; }
   .area-marker { min-height: 29px; }
 }
+
+/* Hosted checkout. Never collect card data in the booking form. */
+.pay-details {display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,390px);align-items:start;gap:clamp(22px,4vw,60px);max-width:none}
+.pay-details .co-sum {background:white;box-shadow:var(--shadow);padding:22px}
+.pay-details h2{color:var(--sea);font-size:1.28rem;margin-bottom:20px}
+.pay-details .co-grid2 input,.pay-details textarea{min-width:0}
+.pay-toggle,.pay-methods{display:grid;gap:10px;margin:17px 0}
+.pay-toggle label,.pay-methods label{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;font-size:.92rem}
+.pay-methods label{background:white;border:1px solid var(--line);border-radius:11px;padding:14px 12px;color:var(--ink)}
+.pay-methods label:has(input:checked){border-color:var(--teal,var(--sea-2));background:var(--sea-soft);box-shadow:inset 0 0 0 1px var(--sea-2)}
+.pay-methods b{margin-left:auto;font-size:1.1rem;letter-spacing:-.05em}
+.pay-methods .stripe{color:#5444c8}.pay-methods .paypal{font-style:italic;color:#163d76}
+.pay-details input[type=radio]{appearance:auto;width:17px;height:17px;flex-shrink:0;accent-color:var(--sea);padding:0;margin:0}
+.pay-warning{font-size:.9rem;font-weight:600;background:#fff3d4;color:#754616;border-radius:10px;padding:12px 15px;margin:14px 0}
+.pay-back{margin-top:20px}.pay-receipt{padding:10px 22px;background:white;border-radius:16px;text-align:left;border:1px solid var(--line);margin:18px auto}
+.pay-receipt p{padding:12px 0;margin:0}.pay-receipt p+p{border-top:1px solid var(--line)}
+@media(max-width:800px){.pay-details{grid-template-columns:minmax(0,1fr)}.pay-details .co-sum{position:static;padding:16px}.pay-methods label{font-size:.86rem}}
+@media print{body:has(.pay-receipt) :is(header,footer,.co-cta,.co-steps,.crumbs,#td-chat,#td-chat-open){display:none!important}}
