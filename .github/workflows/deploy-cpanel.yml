@@ -117,8 +117,23 @@ jobs:
           cls -1a $private/src/data > $RUNNER_TEMP/panel-files
           bye
           EOF
-          curl -fsS --max-time 25 --retry 2 "$SITE_URL/admin/" | grep -q 'name="username"'
-          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 -H 'Content-Type: application/json' --data '{}' "$SITE_URL/admin/import-report.php")" = 403
+          for attempt in 1 2 3; do
+            login=$(curl -sS -o "$RUNNER_TEMP/td-login" -w '%{http_code}' --max-time 25 "$SITE_URL/admin/" || true)
+            unsigned=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 -H 'Content-Type: application/json' --data '{}' "$SITE_URL/admin/import-report.php" || true)
+            form=missing
+            if [[ "$login" == 200 ]] && grep -q 'name="username"' "$RUNNER_TEMP/td-login"; then
+              form=present
+            fi
+            echo "Panel check $attempt: login HTTP $login, form $form, unsigned report HTTP $unsigned"
+            if [[ "$form" == present && "$unsigned" == 403 ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo '::error::Expected the admin login form and HTTP 403 for an unsigned report.'
+              exit 1
+            fi
+            sleep 7
+          done
           if [[ "$PANEL_ONLY" == "true" ]]; then
             exit 0
           fi
