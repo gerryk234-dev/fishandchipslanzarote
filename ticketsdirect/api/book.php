@@ -42,6 +42,12 @@ function pay_preview_action(array $input,array $cfg,string $client): array {
 try{
     $preview=pay_public_preview();
     $cfg=$preview?['charge'=>'deposit','stripe'=>['mode'=>'demo'],'paypal'=>['mode'=>'demo']]:pay_settings();
+    if($preview){
+        $optionsFile=dirname(__DIR__,2).'/.td-panel/local/datos/simulacion.json';
+        $stored=is_file($optionsFile)?json_decode(file_get_contents($optionsFile),true,8,JSON_THROW_ON_ERROR):[];
+        if(in_array($stored['charge']??null,['deposit','choice','full'],true))$cfg['charge']=$stored['charge'];
+        foreach(['stripe','paypal'] as $key)if(($stored[$key]??'')==='off')$cfg[$key]['mode']='off';
+    }
     $webhook=$_GET['webhook']??null;
     $method=$_SERVER['REQUEST_METHOD']??'';
     if($method==='GET'&&!$webhook){

@@ -53,6 +53,7 @@ const verification = JSON.parse(fs.readFileSync(path.join(here, "src/data/migrat
 const SITE = (process.env.CANONICAL_ORIGIN || site.url).replace(/\/$/, "");
 const BOOK = (process.env.BOOKING_ORIGIN || site.bookingOrigin).replace(/\/$/, "");
 const OUT = path.join(here, preview && process.env.TD_STAGE === "1" ? "local/datos/stage" : "dist");
+const previewRoot=preview&&process.env.TD_STAGE==="1"&&process.env.TD_ONLINE_ROOT;
 const INDEX_LANGS = ["en", "es"];
 const LANGS = ["en", "es", "de"];
 const htmlMap = { en: "/excursions-tickets-direct-sitemap/", es: "/es/excursiones-tickets-direct-mapa-del-sitio/" };
@@ -977,7 +978,7 @@ function homeHero(lang) {
   const cards = experiences.map((item, i) => {
     const { slug, src, width, height, colour, focus } = item;
     const t = bookingForLanguage(tourBy[slug], lang);
-    if (!t.price || (lang === "es" && !t.hasEs) || !fs.existsSync(path.join(here, "src", src))) {
+    if (!t.price || (lang === "es" && !t.hasEs) || !fs.existsSync(path.join(previewRoot||path.join(here, "src"), src))) {
       throw new Error(`Check featured trip and image: ${lang}/${slug}`);
     }
     const [tag, title, first, accent, text, action] = item[lang].map(esc);
@@ -1902,7 +1903,8 @@ const masterSlots = new Map(tours.flatMap(t => (departures.trips[t.id] || []).ma
 // Generated last, once every page exists, so redirect targets are verified against the build.
 function htaccess() {
   const oldPaths = JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/old-urls.json"), "utf8")).paths;
-  const existsIn = (p) => fs.existsSync(path.join(OUT, decodeURIComponent(p), p.endsWith("/") ? "index.html" : ""));
+  const existsIn = (p) => fs.existsSync(path.join(OUT, decodeURIComponent(p), p.endsWith("/") ? "index.html" : "")) ||
+    !!(previewRoot && /^\/(?:wp-content|assets)\//.test(p) && fs.existsSync(path.join(previewRoot,decodeURIComponent(p))));
   const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists: existsIn, BOOK });
   const broken = rows.filter(([, to]) => to.startsWith("/") && !existsIn(to));
   if (broken.length) { console.error("redirect targets missing:\n" + broken.map((r) => r.join(" -> ")).join("\n")); process.exit(1); }
@@ -1911,6 +1913,7 @@ function htaccess() {
 }
 
 function assets() {
+  if(previewRoot)return;
   fs.cpSync(path.join(here, "src/wp-content"), path.join(OUT, "wp-content"), { recursive: true });
   fs.cpSync(path.join(here, "src/assets"), path.join(OUT, "assets"), { recursive: true });
 }

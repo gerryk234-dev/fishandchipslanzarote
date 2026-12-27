@@ -1,0 +1,429 @@
+import {icons} from './icons.js';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const env=document.body.dataset.env, online=document.body.dataset.online==='1';
+const endpoint=online?'/admin/?api=1':'/admin/api';
+const esc=v=>String(v??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]));
+const icon=k=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]}</svg>`;
+const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',minimumFractionDigits:Number(n)%1?2:0}).format(n);
+const fmt=(day,opt={day:'numeric',month:'short'})=>new Date(day.length===10?day+'T12:00:00Z':day).toLocaleDateString('es-ES',{...opt,timeZone:'Atlantic/Canary'});
+const plus=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
+const norm=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const includes=(s,q)=>norm(s).includes(norm(q).trim());
+const stateNames={pending:'Pendiente',confirmed:'Confirmada',cancelled:'Cancelada'};
+const tag=(s,type='')=>`<span class="tag ${type}">${esc(s)}</span>`;
+const empty=message=>`<div class="empty">${icon('Compass')}${esc(message)}</div>`;
+const button=(text,action,ico,cls='')=>`<button type="button" class="${cls}" data-action="${esc(action)}">${ico?icon(ico):''}${esc(text)}</button>`;
+const choices=(list,value)=>list.map(([k,label])=>`<option value="${esc(k)}" ${String(value)===String(k)?'selected':''}>${esc(label)}</option>`).join('');
+const link=(text,url)=>`<a class="button" href="${esc(url)}" target="_blank" rel="noopener">${icon('ExternalLink')}${esc(text)}</a>`;
+async function api(action,data={}){
+ const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-TD-Panel':$('meta[name=csrf]').content},body:JSON.stringify({action,...data})});
+ const d=await r.json();
+ if(r.status===401&&!$('#login'))location.reload();
+ if(!r.ok||d.error)throw Error(d.error||'No se pudo completar la operación.');
+ return d;
+}
+if($('#login'))$('#login').onsubmit=async e=>{
+ e.preventDefault();const f=e.currentTarget,pass=f.password.value;
+ try{await api('login',{username:f.username.value,password:pass});location.reload()}catch(err){$('[role=alert]').textContent=err.message}
+};
+const nav=[
+ ['Inicio','home','LayoutDashboard'],
+ ['Operaciones'],['Reservas','bookings','Tickets'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
+ ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
+ ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
+ ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
+];
+const title=k=>nav.find(n=>n[1]===k)?.[0]||'';
+let db,active='home',query='',filter='',cat='',day='',picked='',dirty=false,busy=false,notifyTimer;
+const modal=$('#modal');
+function notify(text){
+ const t=$('#toast');t.hidden=false;t.textContent=text;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>t.hidden=true,4500);
+}
+function report(err){
+ const box=$('#modal[open] [role=alert]');
+ if(box){box.textContent=err.message;box.scrollIntoView({block:'nearest'})}else notify(err.message);
+}
+function shell(){
+ const count=db.bookings.filter(b=>b.status==='pending').length;
+ $('#side').innerHTML=`<a class="brand" href="#home"><img src="/assets/brand/logo-round-96.webp" alt=""><span>Tickets Direct<small>ADMINISTRACIÓN</small></span></a>
+ <nav>${nav.map(([text,key,i])=>key?`<a href="#${key}" data-page="${key}">${icon(i)}${text}${key==='bookings'&&count?`<b>${count}</b>`:''}</a>`:`<small>${text}</small>`).join('')}</nav>
+ <div class="foot">${icon('Globe')}<div><strong>${esc(document.body.dataset.user)}</strong><small>Super Administrador</small></div>${button('','logout','LogOut')}</div>`;
+ $('#side .foot button').setAttribute('aria-label','Cerrar sesión');
+ $('#top').innerHTML=`${button('Menú','menu','Menu','mobile')}<div class="global">${icon('Search')}<input id="find" placeholder="Buscar en el panel…" aria-label="Buscar en el panel" autocomplete="off"><kbd>Ctrl K</kbd><div id="results" hidden></div></div><div class="tools">${tag(env,'env')}${link('Ver web','/es/')}<button data-action="refresh" title="Actualizar datos" aria-label="Actualizar">${icon('RefreshCw')}</button></div>`;
+ if(db.readonly)$('#top').insertAdjacentHTML('afterend','<p role="alert">Catálogo en modo de lectura. El editor no está disponible.</p>');
+ $('#find').oninput=search;$('#find').onfocus=search;
+}
+function search(){
+ const q=$('#find').value.trim(),out=$('#results');out.hidden=!q;
+ if(!q)return;
+ const hits=[...nav.filter(([s,k])=>k&&includes(s,q)).map(([s,k,i])=>button(s,'go:'+k,i)),
+ ...db.bookings.filter(b=>includes(b.reference+' '+b.customer_name+' '+b.customer_email,q)).slice(0,4).map(b=>button(b.reference+' · '+b.customer_name,'booking:'+b.reference,'Tickets')),
+ ...db.trips.filter(t=>includes([t.name,t.en,t.ref,t.id].join(' '),q)).slice(0,7).map(t=>button(t.name,'edit:trip:'+t.slug,'Ship'))];
+ out.innerHTML=hits.join('')||empty('Sin coincidencias');
+}
+function route(){
+ [active,filter='']=location.hash.slice(1).split('/');
+ if(!active||!title(active))active='home';
+ query='';cat='';picked='';day=db.today;
+ render();window.scrollTo(0,0);
+}
+function render(){
+ document.body.classList.remove('show');$('#results').hidden=true;$('#find').value='';
+ document.title=title(active)+' · Tickets Direct · '+env;
+ $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
+ const page=({home,trip:trips,rates:trips,bookings,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
+ $('#view').innerHTML=page();wire();
+}
+const go=(k)=>{if(location.hash==='#'+k)route();else location.hash=k};
+const heading=(h,sub,extra='')=>`<div class="heading"><div><h1>${esc(h)}</h1><p>${esc(sub)}</p></div><div class="actions">${extra}</div></div>`;
+const cardHead=(label,to='',action='Ver todo')=>`<div class="cardhead"><h2>${label}</h2>${to?`<a href="#${to}">${action} ${icon('ArrowRight')}</a>`:''}</div>`;
+const available=(t,date)=>t.packages.some(p=>p.dates.some(d=>d[0]===date&&!d[4]));
+const selling=t=>t.paused?'paused':t.price==null?'request':t.packages.some(p=>p.dates.some(d=>!d[4]&&d[0]>=plus(db.today,t.cutoff)))?'open':'nodates';
+const saleLabel={paused:'En pausa',request:'Bajo consulta',open:'Con fechas',nodates:'Sin próximas fechas'};
+const tripCell=t=>`<div class="tour"><img src="${esc(t.photo)}" loading="lazy" alt=""><div><strong>${esc(t.name)}</strong><small>${esc(t.cat)} · ${esc(t.duration)}</small></div></div>`;
+function home(){
+ const list=db.trips, pending=db.bookings.filter(b=>b.status==='pending'),confirmed=db.bookings.filter(b=>b.status==='confirmed');
+ const alerts=list.filter(t=>selling(t)!=='open');
+ const dates=Array.from({length:7},(_,i)=>plus(db.today,i));
+ const counts=dates.map(d=>list.filter(t=>available(t,d)).length),max=Math.max(...counts,1);
+ const stats=[['Pendientes anteriores',pending.length,'Tickets','bookings/pending','Revisar reservas'],['Importe confirmado',money(confirmed.reduce((s,b)=>s+Number(b.total),0)),'Wallet','bookings/confirmed','Valor de las reservas'],['Excursiones con fechas',list.length-alerts.length,'Ship','trip/open','De '+list.length+' en catálogo'],['Con salida hoy',counts[0],'CalendarDays','calendar','Hora de Canarias']];
+ return heading('Resumen',fmt(db.today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · Lanzarote',button('Nueva excursión','edit:trip:new','Plus','primary'))+
+ `<div class="stats">${stats.map(([label,value,i,k,info])=>`<a href="#${k}" class="card stat"><span>${label}</span><b>${esc(value)}</b><small>${info}</small><i>${icon(i)}</i></a>`).join('')}</div>
+ <div class="dashboard"><section class="card"><div class="pad">${cardHead('Salidas de la semana','calendar','Calendario')}
+ <p>Excursiones distintas con salida por día</p>
+ <div class="chart">${dates.map((d,i)=>`<button data-action="date:${d}" title="${fmt(d)} · ${counts[i]} excursiones"><b>${counts[i]}</b><span style="height:${Math.max(3,counts[i]/max*125)}px"></span><small>${i?fmt(d,{weekday:'short',day:'numeric'}):'Hoy'}</small></button>`).join('')}</div></div></section>
+ <section class="card"><div class="pad">${cardHead('Para revisar')}<div class="checks">
+ ${[['Reservas pendientes',pending.length,'bookings/pending','Tickets'],['Sin próximas fechas',list.filter(t=>selling(t)==='nodates').length,'trip/nodates','CalendarDays'],['Bajo consulta',list.filter(t=>selling(t)==='request').length,'trip/request','CircleHelp'],['Ventas en pausa',list.filter(t=>t.paused).length,'trip/paused','Clock3']].map(([s,n,k,i])=>`<a href="#${k}">${icon(i)}${s}<b>${n}</b>${icon('ChevronRight')}</a>`).join('')}</div></div></section></div>
+ <section class="card pad">${cardHead('Excursiones destacadas','trip','Ver catálogo')}
+ <div class="features">${db.sections.hero.slice(0,4).map(h=>list.find(t=>t.slug===h.id)).filter(Boolean).map(t=>`<button data-action="edit:trip:${t.slug}"><img src="${esc(t.photo)}" alt=""><strong>${esc(t.name)}</strong><small>${esc(t.duration)} · Desde ${money(t.price)}</small></button>`).join('')}</div></section>
+ <section class="card pad">${cardHead('Últimas reservas','bookings')}${bookingList(db.bookings.slice(0,5))}</section>
+ <p class="fine">Datos de prueba de ${env}. Calendario importado el ${fmt(db.imported,{dateStyle:'long'})}. Consulta los pagos y su entorno en Pagos.</p>`;
+}
+const searchBar=(placeholder,more='')=>`<div class="bar"><label class="search">${icon('Search')}<input type="search" id="query" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(query)}"></label>${more}<span id="count"></span></div>`;
+function trips(){
+ const rates=active==='rates';
+ return heading(title(active),rates?'Precios por modalidad y condiciones de anticipo.':'Fichas, fotografías, idiomas, SEO y disponibilidad.',rates?'':button('Nueva excursión','edit:trip:new','Plus','primary'))+
+ `<section class="card">${searchBar('Buscar por nombre o código',`<select id="category" aria-label="Categoría">${choices([['','Categorías'],...[...new Set(db.trips.map(t=>t.cat))].sort().map(c=>[c,c])],cat)}</select>
+ <select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(saleLabel)],filter)}</select>`)}
+ <div id="list"></div></section>`;
+}
+function table(head,body){return `<div class="scroll"><table class="table-${active}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.replace(/<tr>(.*?)<\/tr>/gs,(_,row)=>{let i=0;return '<tr>'+row.replaceAll('<td>',()=>'<td data-label="'+esc(head[i++])+'">')+'</tr>'})}</tbody></table></div>`}
+function tripList(){
+ const rows=db.trips.filter(t=>(!cat||t.cat===cat)&&(!filter||selling(t)===filter)&&includes([t.name,t.en,t.ref,t.slug,t.id].join(' '),query));
+ $('#count').textContent=rows.length+' excursiones';
+ return !rows.length?empty('No hay excursiones con esos filtros.'):table(['Excursión','Desde','Próxima salida','Venta',''],rows.map(t=>{
+ const next=t.packages.flatMap(p=>p.dates.filter(d=>!d[4]&&d[0]>=plus(db.today,t.cutoff)).map(d=>d[0])).sort()[0];
+ return `<tr><td><button class="row" data-action="edit:trip:${t.slug}:${active==='rates'?'Tarifas':''}">${tripCell(t)}</button></td><td>${t.price?money(t.price):'—'}</td><td>${t.packages.length?button(next?fmt(next):'Calendario','schedule:'+t.slug,'CalendarDays','plain'):'—'}</td><td>${tag(saleLabel[selling(t)],selling(t))}</td><td>${button(active==='rates'?'Tarifas':'Editar','edit:trip:'+t.slug+(active==='rates'?':Tarifas':''),'Pencil')}</td></tr>`;
+ }).join(''));
+}
+function bookings(){
+ return heading('Reservas','Reservas confirmadas tras el pago y registros anteriores de esta copia.',button('Exportar CSV','csv','Download'))+
+ `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
+}
+const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
+function bookingList(rows){
+ return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}</td><td>${esc(b.items[0]?.dateLabel)}</td><td>${money(b.total)}</td><td>${tag(stateNames[b.status],b.status)}</td></tr>`).join(''));
+}
+function clients(){
+ const map=new Map();
+ for(const b of db.bookings){const k=b.customer_email.toLowerCase();if(!map.has(k))map.set(k,[]);map.get(k).push(b)}
+ return heading('Clientes','Viajeros agrupados por el correo de la reserva.')+`<section class="card pad">${map.size?table(['Cliente','Correo','Teléfono','Reservas'],[...map.values()].map(list=>`<tr><td>${esc(list[0].customer_name)}</td><td>${esc(list[0].customer_email)}</td><td>${esc(list[0].customer_phone)}</td><td>${list.map(b=>button(b.reference,'booking:'+b.reference,null,'plain')).join('')}</td></tr>`).join('')):empty('Los clientes aparecerán al recibir las primeras reservas.')}</section>`;
+}
+
+function calendar(){
+ const opts=db.trips.filter(t=>t.packages.length).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.slug,t.name]);
+ return heading('Calendario de salidas','Horario de Canarias · Importación del '+fmt(db.imported,{dateStyle:'long'})+'. Los cupos son manuales.',button('Gestionar salida','addDate','Plus','primary'))+
+ `<section class="card"><div class="bar"><input aria-label="Fecha" type="date" id="day" min="${db.today}" value="${day}"><select class="wide" aria-label="Excursión" id="picked">${choices([['','Todas las excursiones'],...opts],picked)}</select></div>
+ <div class="week">${Array.from({length:7},(_,i)=>plus(day,i)).map(d=>`<button data-action="date:${d}"><small>${fmt(d,{weekday:'short'})}</small><b>${fmt(d)}</b><small>${db.trips.filter(t=>(!picked||picked===t.slug)&&available(t,d)).length} excurs.</small></button>`).join('')}</div>
+ <div class="pad">${cardHead(fmt(day,{weekday:'long',day:'numeric',month:'long'}))}</div>${calendarList()}</section>`;
+}
+function calendarList(){
+ const lines=[];
+ for(const t of db.trips){
+  if(picked&&picked!==t.slug)continue;
+  for(const p of t.packages){
+    const row=p.dates.find(r=>r[0]===day),closed=p.changes[day]?.closed;
+    if(!row&&!closed&&!picked)continue;
+    const label=t.paused?'En pausa':p.blocked?'Bajo consulta':closed?'Cerrada':!row?'Sin salida':row[4]?'Agotada':plus(db.today,t.cutoff)>day?'Fuera de plazo':'Programada';
+    lines.push(`<tr><td>${tripCell(t)}<small>${esc(p.name)}</small></td><td>${row?.[2].length?row[2].map(esc).join(' · '):'—'}</td><td>${row?.[1]??(row?'Sin indicar':'—')}</td><td>${tag(label,label==='Programada'?'open':'pending')}</td><td>${!t.paused&&!p.blocked?button('Gestionar','day:'+t.slug+':'+p.id,'Pencil'):''}</td></tr>`);
+  }
+ }
+ return lines.length?table(['Excursión y modalidad','Horas','Plazas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
+}
+const descriptions={
+ hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',resorts:'Contenido y SEO de las zonas de recogida.',places:'Contenido y SEO de los lugares de interés.'
+};
+function section(){
+ const extra=['review','pickup'].includes(active)?button(active==='review'?'Añadir reseña':'Añadir punto','edit:'+active+':new','Plus','primary'):'';
+ return heading(title(active),descriptions[active],extra)+`<section class="card">${searchBar('Buscar en '+title(active).toLowerCase())}<div id="list"></div></section>`;
+}
+function sectionList(){
+ const rows=db.sections[active].filter(x=>includes(x.label+' '+x.hint,query));
+ $('#count').textContent=rows.length+' registros';
+ return rows.map(x=>`<button class="entry" data-action="edit:${active}:${esc(x.id)}">${x.image?`<img src="${esc(x.image)}" alt="">`:icon(nav.find(n=>n[1]===active)[2])}<div><strong>${esc(x.label)}</strong><small>${esc(x.hint)}</small></div>${x.disabled?tag('Oculto'):''}${active==='promo'?tag(db.promo?'Activo':'Inactivo'):''}${icon('ChevronRight')}</button>`).join('')||empty('No hay registros que mostrar.');
+}
+function historyView(){
+ return heading('Historial de la web','Las restauraciones afectan al catálogo y los contenidos de esta copia. Las reservas se conservan.',db.log.length?button('Deshacer último cambio','undo','RotateCcw'):'')+`<div class="card">${db.log.map(l=>`<div class="entry">${icon('History')}<div><strong>${esc(l.label)}</strong><small>${new Date(l.date).toLocaleString('es-ES')}</small></div></div>`).join('')||empty('Aquí se registrarán las ediciones de la web.')}</div>`;
+}
+function wire(){
+ const list=$('#list');
+ if(list){
+   const redraw=()=>{
+    if(['trip','rates'].includes(active))list.innerHTML=tripList();
+    else if(active==='bookings'){const items=matching();$('#count').textContent=items.length+' reservas';list.innerHTML=bookingList(items)}
+    else list.innerHTML=sectionList();
+   };
+   $('#query').oninput=e=>{query=e.target.value;redraw()};
+   if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;redraw()};
+   if($('#category'))$('#category').onchange=e=>{cat=e.target.value;redraw()};
+   redraw();
+ }
+ if($('#day')){
+   $('#day').onchange=e=>{if(e.target.value>=db.today){day=e.target.value;render()}};
+   $('#picked').onchange=e=>{picked=e.target.value;render()};
+ }
+}
+function closeModal(){
+ if(busy||dirty&&!confirm('¿Descartar los cambios sin guardar?'))return;
+ modal.close();dirty=false;
+}
+function dialog(title,subtitle,body,save,submit='Guardar cambios'){
+ dirty=false;
+ modal.innerHTML=`<form id="form" novalidate><div class="modalhead"><div><small>${esc(subtitle)}</small><h2>${esc(title)}</h2></div>${button('','close','X','plain')}</div>
+ <div class="contents">${body}<div role="alert"></div></div>
+ <div class="modalfoot">${button('Cancelar','close')}<button class="primary" type="submit">${icon('Check')}${esc(submit)}</button></div></form>`;
+ $('#form [data-action=close]').setAttribute('aria-label','Cerrar');
+ modal.showModal();
+ $('#form').oninput=()=>dirty=true;
+ $('#form').onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   const f=e.currentTarget,btn=f.querySelector('[type=submit]');
+   const bad=f.querySelector(':invalid:not(fieldset)');
+   if(bad){const tab=bad.closest('[data-panel]');if(tab)showTab(tab.dataset.panel);bad.reportValidity();return}
+   const old=btn.innerHTML;
+   try{
+    busy=true;btn.disabled=true;btn.textContent='Guardando…';$('#modal [role=alert]').textContent='';
+    await save(new FormData(f));
+    dirty=false;modal.close();await refresh();notify('Cambios guardados en '+env);
+   }catch(err){report(err)}finally{busy=false;btn.disabled=false;btn.innerHTML=old}
+ };
+}
+function showTab(k){
+ $$('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==k);
+ $$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(k===b.dataset.tab)));
+ $('.contents').scrollTop=0;
+}
+function field(f){
+ const name=`name="${esc(f.key)}" ${f.required?'required':''} ${f.readonly?'readonly':''}`;
+ const title=esc(f.label);
+ if(f.type==='check')return `<label class="check"><input type="checkbox" ${name} ${f.value?'checked':''}>${title}</label>`;
+ if(f.type==='image')return `<p>${title} · Selecciona una foto para la portada de la ficha.</p><div class="photos">${f.options.map(([src,thumb],i)=>`<label><input type="radio" ${name} value="${esc(src)}" ${f.value===src?'checked':''}><img loading="lazy" src="${esc(thumb)}" alt="Foto ${i+1}"></label>`).join('')}</div>`;
+ const input=f.type==='area'?`<textarea rows="5" ${name}>${esc(f.value)}</textarea>`:f.type==='select'?`<select ${name}>${choices(f.options,f.value)}</select>`:
+ `<input type="${f.type}" ${name} value="${esc(f.value)}" ${f.type==='number'?`min="${f.min}" max="${f.max}" step="${f.key==='hours'?'any':f.step}"`:''}>`;
+ return `<label>${title}${f.readonly?' · tarifa de grupo (solo lectura)':''}${input}</label>`;
+}
+async function edit(kind,id,start){
+ const def=await api('editor',{kind,id});
+ const tabs=[...new Set(def.fields.map(f=>f.tab))];
+ const trip=kind==='trip'&&db.trips.find(t=>t.slug===id);
+ const intro=kind==='trip'&&id==='new'?'La ficha se creará en esta copia. Añade después las fechas en Calendario.':descriptions[kind]||'';
+ dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
+ `${tabs.length>1?`<div class="tabs">${tabs.map(k=>`<button type="button" data-tab="${k}">${k}</button>`).join('')}</div>`:''}
+ ${intro?`<p class="hint">${esc(intro)}</p>`:''}
+ ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Las tarifas marcadas ES o EN/DE son independientes. El cambio de tarifa sustituye los precios por fecha de esa modalidad en los idiomas vinculados. Revisa también los precios escritos en las descripciones.</p>':''}
+ ${k==='General'&&trip?`<div class="editHero">${tripCell(trip)}${link('Ver ficha',trip.url)}</div>`:''}
+ ${def.fields.filter(f=>f.tab===k).map(field).join('')}</div>`).join('')}`,async data=>{
+   const changes={};
+   for(const f of def.fields){
+     const value=f.type==='check'?data.has(f.key):data.get(f.key);
+     if(f.type==='area'&&value===String(f.value).replaceAll('\r',''))continue;
+     if(!f.readonly&&(id==='new'||String(value)!==String(f.value)))changes[f.key]=value;
+   }
+   if(!Object.keys(changes).length)throw Error('No hay cambios que guardar.');
+   if(Object.keys(changes).some(k=>k.startsWith('fare.'))&&!confirm('¿Aplicar las nuevas tarifas a todas las fechas de estas modalidades?'))throw Error('Tarifas sin modificar.');
+   await api('update',{kind,id,changes,version:db.version});
+ },id==='new'?'Crear y guardar':'Guardar cambios');
+ showTab(tabs.includes(start)?start:tabs[0]);
+}
+function editBooking(ref){
+ const b=db.bookings.find(x=>x.reference===ref);
+ dialog(ref,'Reserva · '+env,`<div class="notice">Cancelar una reserva libera su cupo. No genera un reembolso.</div>
+ <h3>${esc(b.customer_name)}</h3><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
+ ${b.items.map(i=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small></div>`).join('')}
+ ${b.source?.includes('-')?tag(b.source.includes('demo')?'Simulación · sin cargo':'Pasarela · '+b.source,'pending'):''}
+ <h3>Total ${money(b.total)} · ${b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
+ <label>Estado<select name="status">${choices(Object.entries(stateNames).filter(([k])=>!b.source?.includes("-")||k===b.status||k==="cancelled"),b.status)}</select></label><label>Nota interna<textarea name="note" rows="4" maxlength="3000">${esc(b.note)}</textarea></label>`,
+ async data=>{
+  if(data.get('status')==='cancelled'&&b.status!=='cancelled'&&!confirm('¿Marcar esta reserva como cancelada?'))throw Error('No se ha cancelado.');
+  await api('booking',{ref,revision:b.revision,before:b.status,...Object.fromEntries(data)});
+ });
+}
+function editDay(slug,pkg){
+ const list=db.trips.filter(t=>!t.paused&&t.packages.some(p=>!p.blocked));
+ if(!list.length)return notify('No hay excursiones disponibles.');
+ if(slug&&!list.some(t=>t.slug===slug))return notify('Reanuda la venta o revisa las modalidades de esta excursión.');
+ dialog('Gestionar salida','Calendario · '+env,`<label>Excursión<select id="tour">${choices(list.map(t=>[t.slug,t.name]),slug)}</select></label>
+ <label>Modalidad<select id="pkg"></select></label><label>Fecha<input id="date" type="date" min="${db.today}" value="${day}" required></label><div id="slot"></div>`,
+ async data=>{
+  const mode=data.get('mode');
+  if(mode==='close'&&!confirm('¿Cerrar esta fecha para todos los horarios de la modalidad? Las reservas existentes se conservan.'))throw Error('Cierre descartado.');
+  const date=$('#date').value,id=$('#tour').value;
+  await api('day',{date,id,mode,pkg:Number($('#pkg').value),seats:Number(data.get('seats')),time:data.get('time'),version:db.version});
+  day=date;picked=id;
+ });
+ function redraw(){
+   const t=list.find(t=>t.slug===$('#tour').value),p=t.packages.find(p=>p.id===Number($('#pkg').value)),date=$('#date').value;
+   const row=p.dates.find(d=>d[0]===date),closed=p.changes[date]?.closed;
+   $('#slot').innerHTML=closed?'<p class="notice">Se volverán a habilitar los horarios de esta fecha.</p><input type="hidden" name="mode" value="restore">':
+   `<label>Acción<select name="mode" id="mode">${choices(row?[['set','Actualizar plazas por horario'],['close','Cerrar todas las salidas del día']]:[['set','Añadir salida']])}</select></label>
+    ${row?`<p>${esc(row[2].join(' · ')||'Sin horario fijo')}</p>`:'<label>Hora (opcional)<input type="time" name="time"></label>'}
+    <label id="seatField">Plazas disponibles por horario<input type="number" min="1" max="5000" name="seats" value="${row?.[1]||''}" required></label>
+    <p class="hint">Las opciones marcadas ES o EN/DE tienen calendarios independientes. Las demás se aplican a todos los idiomas. La antelación mínima es de ${t.cutoff} días.</p>`;
+   if($('#mode'))$('#mode').onchange=e=>{$('#seatField').hidden=$('#seatField input').disabled=e.target.value==='close'};
+ }
+ function modes(){
+  const t=list.find(t=>t.slug===$('#tour').value);
+  $('#pkg').innerHTML=choices(t.packages.filter(p=>!p.blocked).map(p=>[p.id,p.name]),pkg);redraw();
+ }
+ $('#tour').onchange=modes;$('#pkg').onchange=redraw;$('#date').onchange=redraw;modes();
+}
+function csv(){
+ const rows=matching();if(!rows.length)return notify('No hay reservas que exportar.');
+ const values=[['Referencia','Estado','Cliente','Correo','Fecha','Total EUR','Anticipo EUR'],...rows.map(b=>[b.reference,stateNames[b.status],b.customer_name,b.customer_email,b.items.map(i=>i.date).join(', '),b.total,b.deposit])];
+ const raw=values.map(row=>row.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+raw],{type:'text/csv;charset=utf-8'}));a.download='reservas-'+db.today+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function refresh(){db=await api('snapshot');shell();render()}
+async function handle(str){
+ const [action,a,b,c]=str.split(':');
+ if(action==='edit')return edit(a,b,c);
+ if(action==='booking')return editBooking(a);
+ if(action==='menu')document.body.classList.toggle('show');
+ if(action==='close')closeModal();
+ if(action==='go')go(a);
+ if(action==='logout'){await api('logout');location.reload()}
+ if(action==='refresh'){await refresh();notify('Datos actualizados')}
+ if(action==='date'){
+   if(active!=='calendar'){history.replaceState(null,'','#calendar');active='calendar';picked=''}
+   day=a;render();
+ }
+ if(action==='schedule'){history.replaceState(null,'','#calendar');active='calendar';picked=a;day=db.today;render();window.scrollTo(0,0)}
+ if(action==='day')editDay(a,b);
+ if(action==='addDate')editDay(picked);
+ if(action==='csv')csv();
+ if(action==='upload')upload();
+ if(action==='gateway')gatewayDialog(a);
+ if(action==='charge')chargeDialog();
+ if(action==='paymentProfile')paymentProfile();
+ if(action==='recheck'){await api('recheck',{reference:a});await refresh();notify('Operación revisada')}
+ if(action==='photo'){
+   const image=db.media[Number(a)];
+   if(image)window.open(image.src,'_blank','noopener');
+ }
+ if(action==='undo')dialog('Restaurar versión anterior','Historial','<p>Se revertirá el último cambio de la web. Las reservas se conservarán.</p>',()=>api('undo',{version:db.version}),'Restaurar');
+}
+const paymentLabels={demo:'Simulación',test:'Pruebas conectadas',off:'Desactivada',live:'Producción'};
+const chargeLabels={deposit:'Anticipo de cada excursión',choice:'Anticipo o importe completo',full:'Importe completo'};
+const providerName={stripe:'Stripe',paypal:'PayPal'};
+if(modal){
+ modal.oncancel=e=>{e.preventDefault();closeModal()};
+ window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+ document.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-action]'),tab=e.target.closest('[data-tab]');
+   if(!e.target.closest('.global')||btn)$('#results').hidden=true;
+   if(e.target.id==='shade'||e.target.closest('nav a'))document.body.classList.remove('show');
+   if(tab)showTab(tab.dataset.tab);
+   if(btn&&!busy)handle(btn.dataset.action).catch(report);
+ });
+ document.addEventListener('keydown',e=>{
+   if(e.ctrlKey&&e.key==='k'&&!modal.open){e.preventDefault();$('#find').focus()}
+   if(e.key==='Escape'){$('#results').hidden=true;document.body.classList.remove('show')}
+   if(e.key==='Enter'&&e.target.id==='find')$('#results button')?.click();
+ });
+ try{
+   db=await api('snapshot');shell();route();window.onhashchange=route;
+ }catch(err){$('#view').textContent=err.message}
+}
+
+
+function library(){
+ const photos=[...db.media,...db.trips.map(t=>({thumb:t.photo,alt:t.name,slug:t.slug}))];
+ return heading('Multimedia','Sube fotos para usarlas en la galería de una excursión o al crear una ficha.',button('Subir fotografía','upload','Plus','primary'))+
+ `<div class="card pad"><div class="features">${photos.map(x=>`<button data-action="${x.slug?'edit:trip:'+x.slug+':Galería':'photo:'+db.media.indexOf(x)}"><img loading="lazy" src="${esc(x.thumb)}" alt=""><strong>${esc(x.alt)}</strong><small>${x.slug?'Abrir galería':'Foto subida'}</small></button>`).join('')}</div></div>`;
+}
+function upload(){
+ dialog('Subir fotografía','Multimedia',`<label>Archivo JPG, PNG o WebP · hasta 12 MB<input type="file" name="photo" accept="image/jpeg,image/webp,image/png" required></label>
+ <label>Descripción para accesibilidad<input name="alt" required maxlength="180"></label>
+ <p class="hint">La foto se optimizará en WebP y se podrá elegir como portada en la pestaña Galería de cada excursión.</p>`,async data=>{
+  data.set('version',db.version);
+  const r=await fetch(endpoint,{method:'POST',headers:{'X-TD-Panel':$('meta[name=csrf]').content},body:data});
+  const result=await r.json();if(!r.ok||result.error)throw Error(result.error||'No se pudo subir la foto.');
+ },'Subir fotografía');
+}
+
+
+function paymentsPage(){
+ const {charge,methods,rows,date}=db.payments;
+ const labels={open:'En curso',creating:'Iniciando',capturing:'Verificando',paid:'Verificado',cancelled:'Cancelado',expired:'Caducado',review:'Revisar',failed:'Fallido'};
+ return heading('Pagos','Cobro automático en euros · '+env,(online?'':button('Exportar configuración','paymentProfile','Download'))+button('Importe a cobrar','charge','SlidersHorizontal'))+
+ `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>La reserva se confirma al verificar el pago. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${tag('Cobros reales bloqueados','pending')}</div>
+ <div class="gateways">${Object.entries(methods).map(([name,m])=>`<section class="card pad">
+ <div class="cardhead"><div class="provider ${name}">${providerName[name]}</div>${tag(paymentLabels[m.mode],m.mode==='test'?'open':'')}</div>
+ <h3>${name==='stripe'?'Tarjeta bancaria':'Cuenta PayPal'}</h3>
+ <p>${name==='stripe'?'Stripe Checkout · Visa y Mastercard':'PayPal Checkout · Pago con cuenta'}</p>
+ <div class="source"><strong>${icon('Globe')} excursionsticketsdirect.com</strong>
+ <p>${online?'Web temporal · Pagos simulados':m.bound?'Referencia de WordPress verificada el '+fmt(date,{dateStyle:'long'})+'.':m.available?'Referencia de WordPress desvinculada.':'Sin referencia de WordPress.'}</p>
+ <p>${online?'Las cuentas reales se gestionan en el dominio definitivo.':m.test?'Pruebas verificadas el '+fmt(m.checked)+'.':'Sin credenciales de pruebas.'}</p></div>
+ ${button('Configurar '+providerName[name],'gateway:'+name,'Settings')}</section>`).join('')}</div>
+ <div class="card pad">${cardHead('Movimientos de pago','bookings','Reservas')}<p>${online?'Las simulaciones de esta web son privadas de cada navegador y no generan reservas reales.':'Últimas 500 operaciones. Una cancelación de reserva no reembolsa el dinero.'}</p>
+ ${!rows.length?empty('Todavía no hay operaciones.'):table(['Referencia','Fecha','Pasarela','Importe','Estado',''],rows.map(r=>`<tr>
+ <td>${r.booking_status?button(r.reference,'booking:'+r.reference,'','plain'):esc(r.reference)}<small class="payid">${esc(r.payment_id||r.remote_id||'')}</small></td>
+ <td>${new Date(r.started*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Atlantic/Canary'})}</td>
+ <td>${providerName[r.gateway]}<br>${tag(paymentLabels[r.mode])}</td>
+ <td>${money(r.amount/100)}<br><small>de ${money(r.total/100)}</small></td>
+ <td>${tag(r.state==='paid'&&r.mode==='demo'?'Simulado':labels[r.state],r.state==='paid'?'open':'pending')}${r.booking_status==='cancelled'?'<br>Reserva cancelada':''}</td>
+ <td>${r.mode==='test'&&!['cancelled','paid'].includes(r.state)?button('Verificar','recheck:'+r.reference,'RefreshCw'):''}</td></tr>`).join(''))}
+ </div>`;
+}
+function paymentProfile(){
+ const {charge,methods}=db.payments;
+ const profile={charge};
+ const rows=Object.entries(methods).map(([name,m])=>{
+   const linked=m.bound&&m.mode!=='off';
+   profile[name]={linked,mode:linked?'live':'off'};
+   return '<p><strong>'+providerName[name]+'</strong> · '+(linked?'Cuenta de WordPress':'Desactivada')+'</p>';
+ });
+ dialog('Exportar configuración','Pagos','<p>'+chargeLabels[charge]+'</p>'+rows.join('')+
+ '<p class="hint">Descarga pagos.json con la selección para el servidor definitivo. No contiene claves ni operaciones. Solo se pueden cobrar pagos reales tras configurar el servidor y las notificaciones de cada pasarela.</p>',async()=>{
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));
+   a.download='pagos.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ },'Descargar archivo');
+}
+function chargeDialog(){
+ dialog('Importe a cobrar','Pagos',`<label>Cobro al reservar<select name="charge">${choices(['deposit','choice','full'].map(k=>[k,chargeLabels[k]]),db.payments.charge)}</select></label>
+ <p class="hint">Con el anticipo, el saldo se abona el día de la excursión. Si no se ha definido anticipo, se cobra el total. Los pagos ya iniciados mantienen su importe.</p>`,data=>api('charge',{charge:data.get('charge')}));
+}
+function gatewayDialog(name){
+ const m=db.payments.methods[name],stripe=name==='stripe';
+ if(online)return dialog('Configurar '+providerName[name],'Pagos · '+env,`<label>Pasarela en la web temporal<select name="mode">${choices([['demo','Simulación sin cargo'],['off','Desactivada']],m.mode)}</select></label><p class="hint">Este dominio solo admite pruebas con datos ficticios.</p>`,data=>api('gateway',{gateway:name,mode:data.get('mode')}));
+ dialog('Configurar '+providerName[name],'Pagos · '+env,`
+ <label>Funcionamiento en esta copia<select name="mode">${choices([['demo','Simulación local sin cargo'],['test',stripe?'Stripe en modo de prueba':'PayPal Sandbox'],['off','Desactivada']],m.mode)}</select></label>
+ <section id="testkeys" hidden><p class="hint">Usa exclusivamente datos de prueba. ${m.test?'Los campos vacíos conservan los valores guardados.':''} Al guardar se verifica la conexión con la pasarela.</p>
+ ${stripe?'':'<label>Client ID de Sandbox<input name="client" autocomplete="off"></label>'}
+ <label>${stripe?'Clave secreta de prueba de Stripe':'Secreto de Sandbox'}<input type="password" name="secret" autocomplete="new-password" placeholder="${stripe?'sk_test_…':''}"></label>
+ <label>${stripe?'Firma del webhook de pruebas (whsec_…)':'ID del webhook de Sandbox'} · opcional en local<input type="password" name="webhook" autocomplete="new-password"></label>
+ <small>El retorno comprueba el pago con la API. Las notificaciones requieren una URL HTTPS accesible.</small></section>
+ ${m.test?'<label class="check" id="forget"><input type="checkbox" name="forget">Eliminar credenciales de prueba guardadas</label>':''}
+ <h3>Cuenta de producción</h3>
+ <label class="check"><input type="checkbox" name="linked" ${m.bound?'checked':''} ${m.available?'':'disabled'}>Vincular a la configuración de WordPress de Tickets Direct</label>
+ <p class="hint">Se compara la referencia de la cuenta al activar el servidor definitivo. Las claves reales permanecen en WordPress y no se pueden usar en esta vista. La nueva web necesita su propio webhook.</p>`,
+ async data=>{
+  const mode=data.get('mode');
+  await api('gateway',{gateway:name,mode,linked:data.has('linked'),forget:mode!=='test'&&data.has('forget'),
+    ...(mode==='test'?{client:data.get('client')||'',secret:data.get('secret'),webhook:data.get('webhook')}:{})});
+ });
+ const select=$('#form select[name=mode]');
+ select.onchange=()=>{$('#testkeys').hidden=select.value!=='test';if($('#forget'))$('#forget').hidden=select.value==='test'};
+ select.onchange();
+}

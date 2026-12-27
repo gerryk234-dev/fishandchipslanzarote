@@ -91,17 +91,42 @@ jobs:
           open -u "$SSH_USER," "sftp://$SSH_HOST"
           cd "$DESTINATION"
           EOF
-          if [[ "$PANEL_ONLY" == "true" ]]; then
-            lftp <<EOF
+          private=/home/fishandchipslanz/.td-panel
+          bundle="$RUNNER_TEMP/panel-source"
+          mkdir -p "$bundle/admin" "$bundle/src"
+          cp build.mjs package.json "$bundle/"
+          cp -R src/{content,data,lib} "$bundle/src/"
+          cp admin/{index.php,host.php,photo.php,catalogue.mjs} "$bundle/admin/"
+          # Never overwrite server-managed catalogue edits, accounts or uploaded photographs.
+          test ! -e "$bundle/src/data/management.json"
+          printf '%s' '{"action":"snapshot"}' | node admin/catalogue.mjs > "$bundle/admin/snapshot.json"
+          node -e "if(!require(process.argv[1]).trips?.length)process.exit(1)" "$bundle/admin/snapshot.json"
+          lftp <<EOF
           source $ssh_dir/session
-          mkdir -p /home/fishandchipslanz/.td-panel/admin
-          chmod 700 /home/fishandchipslanz/.td-panel
-          put admin/activation.sha256 -o /home/fishandchipslanz/.td-panel/admin/activation.sha256
+          mkdir -p $private
+          chmod 700 $private
+          mirror --reverse --upload-older --no-perms --no-symlinks --parallel=3 $bundle $private
           mkdir -p admin
+          put admin/admin.css -o admin/admin.css
+          put admin/icons.js -o admin/icons.js
+          put admin/admin.js -o admin/admin.js
+          put api/book.php -o api/book.php
           put admin/online.php -o admin/index.php
+          cls -1a $private/src/data > $RUNNER_TEMP/panel-files
           bye
           EOF
+          curl -fsS --max-time 25 --retry 2 "$SITE_URL/admin/" | grep -q 'name="username"'
+          if [[ "$PANEL_ONLY" == "true" ]]; then
             exit 0
+          fi
+          if grep -Eq '(^|/)management\.json$' "$RUNNER_TEMP/panel-files"; then
+            lftp <<EOF
+          source $ssh_dir/session
+          get $private/src/data/management.json -o src/data/management.json
+          bye
+          EOF
+            DEPLOY_PREVIEW=1 node build.mjs
+            node scripts/check-seo.mjs
           fi
           lftp <<EOF
           source $ssh_dir/session
@@ -121,7 +146,7 @@ jobs:
           node scripts/preview-rules.mjs "$ssh_dir/before" "$ssh_dir/after"
           lftp <<EOF
           source $ssh_dir/session
-          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --verbose=1 --exclude '(^|/)(\.well-known|cgi-bin|admin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
+          mirror --reverse --upload-older --delete --no-perms --no-symlinks --parallel=3 --verbose=1 --exclude '^assets/img/panel(/|$)' --exclude '(^|/)(\.well-known|cgi-bin|admin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
           put $ssh_dir/after -o .htaccess
           bye
           EOF

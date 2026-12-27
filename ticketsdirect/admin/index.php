@@ -1,0 +1,159 @@
+<?php
+declare(strict_types=1);
+$online=defined('TD_ADMIN_ONLINE')&&TD_ADMIN_ONLINE;
+if (!$online&&(PHP_SAPI!=='cli-server'||!getenv('TD_LOCAL')||($_SERVER['HTTP_HOST']??'')!==getenv('TD_HOST'))) {http_response_code(403);exit;}
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
+if($path==='/admin'){header('Location: /admin/');exit;}
+foreach(['admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript'] as $name=>$mime){
+    if($path==='/admin/'.$name){header("Content-Type: $mime; charset=utf-8");readfile(__DIR__.'/'.$name);exit;}
+}
+if(!in_array($path,['/admin/','/admin/api'],true)){http_response_code(404);exit;}
+$base=dirname(__DIR__);
+$dir=$base.'/local/datos';
+$account=$dir.'/cuenta.json';
+$local=is_file($base.'/LEEME-LOCAL.md');
+$origin=$online?'https://realistic-navy-boar.192-250-229-19.cpanel.site':'http://'.getenv('TD_HOST');
+$identity=is_file($account)?json_decode(file_get_contents($account),true):null;
+if(!is_array($identity)||($identity['role']??'')!=='superadmin'||empty($identity['username'])||empty($identity['hash'])){
+    http_response_code(503);exit('El acceso de administración aún no está configurado.');
+}
+$identityKey=hash('sha256',json_encode($identity));
+session_save_path($dir);
+session_name('TDPanel'.$_SERVER['SERVER_PORT']);
+session_start(['cookie_secure'=>$online,'use_strict_mode'=>1,'cookie_httponly'=>1,'cookie_samesite'=>'Strict','cookie_path'=>'/admin/','gc_maxlifetime'=>28800]);
+$_SESSION['csrf']??=bin2hex(random_bytes(24));
+$active=isset($_SESSION['access']) && $_SESSION['access']>time()-28800 && hash_equals($identityKey,$_SESSION['identity']??'');
+function reply($data,$status=200){
+    http_response_code($status);header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
+}
+function fail($msg,$status=422){reply(['error'=>$msg],$status);}
+function bookings($dir,$req){
+    $file=$dir.'/reservas.sqlite';
+    $write=$req['action']==='booking';
+    if(!is_file($file)&&!$write)return [];
+    $db=new PDO('sqlite:'.$file,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $db->exec("CREATE TABLE IF NOT EXISTS admin_notes (reference TEXT PRIMARY KEY, note TEXT, revision INTEGER NOT NULL)");
+    if($write){
+        $status=$req['status']??'';
+        $ref=$req['ref']??'';
+        $note=$req['note']??'';
+        if(!in_array($status,['pending','confirmed','cancelled'],true)||!is_string($note)||mb_strlen($note)>3000||!is_string($ref))fail('Revisa el estado o la nota.');
+        $db->beginTransaction();
+        $check=$db->prepare('SELECT b.status,b.source,COALESCE(n.revision,0) rev FROM bookings b LEFT JOIN admin_notes n USING(reference) WHERE b.reference=?');
+        $check->execute([$ref]);$row=$check->fetch();
+        if(!$row||(int)$row['rev']!==($req['revision']??null)||$row['status']!==($req['before']??null)){
+            $db->rollBack();fail('La reserva ha cambiado. Recarga el panel.',409);
+        }
+        if(str_contains($row['source']??'','-')&&$status!==$row['status']&&$status!=='cancelled'){
+            $db->rollBack();fail('Las reservas de pasarela solo se confirman al verificar el cobro.');
+        }
+        $db->prepare("UPDATE bookings SET status=?,confirmed_at=CASE WHEN ?='confirmed' THEN COALESCE(confirmed_at,CURRENT_TIMESTAMP) ELSE NULL END WHERE reference=?")->execute([$status,$status,$ref]);
+        $db->prepare("INSERT INTO admin_notes(reference,note,revision) VALUES(?,?,1) ON CONFLICT(reference) DO UPDATE SET note=excluded.note,revision=revision+1")->execute([$ref,$note]);
+        $db->commit();return ['saved'=>true];
+    }
+    $rows=$db->query("SELECT b.reference,b.status,b.source,b.customer_name,b.customer_email,b.customer_phone,b.lang,b.hotel,b.pickup,b.notes,b.total,b.deposit,b.items_json,b.created_at,n.note,COALESCE(n.revision,0) revision FROM bookings b LEFT JOIN admin_notes n USING(reference) ORDER BY b.id DESC")->fetchAll();
+    foreach($rows as &$r){$r['items']=json_decode($r['items_json'],true);unset($r['items_json']);}
+    return $rows;
+}
+if($path==='/admin/api'){
+    if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_ORIGIN']??'')!==$origin||
+       !hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_TD_PANEL']??'')||(!isset($_FILES['photo'])&&!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json')))fail('Recarga el panel para continuar.',403);
+    if($online&&$active){
+        require __DIR__.'/host.php';
+        $guard=fopen($dir.'/operations.lock','c');
+        if(!$guard||!flock($guard,LOCK_EX))fail('El panel está ocupado. Vuelve a intentarlo.',503);
+    }
+    if(isset($_FILES['photo'])){
+        if(!$active)fail('Accede de nuevo al panel.',401);
+        require __DIR__.'/photo.php';
+    }else{
+    $raw=file_get_contents('php://input',false,null,0,500001);
+    if(strlen($raw)>500000)fail('El contenido es demasiado largo.');
+    $req=json_decode($raw,true);
+    $action=$req['action']??'';
+    if($action==='media')fail('Sube una imagen válida.');
+    }
+    if($action==='login'){
+        $pass=$req['password']??null;
+        $name=$req['username']??null;
+        if(!is_string($pass)||!is_string($name)||strlen($pass)>72||strlen($name)>64||str_contains($pass,"\0"))fail('Usuario o contraseña incorrectos.',403);
+        $lock=fopen($dir.'/intentos.json','c+');
+        if(!$lock||!flock($lock,LOCK_EX))fail('Vuelve a intentarlo.',503);
+        $attempts=json_decode(stream_get_contents($lock),true)?:[];
+        $times=array_values(array_filter($attempts,fn($t)=>is_array($t)&&($t[0]??0)>time()-300));
+        $ip=hash('sha256',$_SERVER['REMOTE_ADDR']??'local');
+        $own=array_filter($times,fn($t)=>$t[1]===$ip);
+        if(count($own)>=8||count($times)>=100)fail('Espera cinco minutos antes de volver a intentarlo.',429);
+        $ok=password_verify($pass,$identity['hash'])&&hash_equals($identity['username'],trim($name));
+        if($ok)$times=array_values(array_filter($times,fn($t)=>$t[1]!==$ip));
+        else $times[]=[time(),$ip];
+        rewind($lock);ftruncate($lock,0);fwrite($lock,json_encode($times));fflush($lock);flock($lock,LOCK_UN);fclose($lock);
+        if(!$ok)fail('Usuario o contraseña incorrectos.',403);
+        session_regenerate_id(true);
+        $_SESSION=['csrf'=>bin2hex(random_bytes(24)),'access'=>time(),'identity'=>$identityKey];reply(['ok'=>true]);
+    }
+    if(!$active)fail('Accede de nuevo al panel.',401);
+    if($action==='logout'){session_destroy();reply(['ok'=>true]);}
+    $_SESSION['access']=time();
+    session_write_close();
+    try{
+        if($online&&in_array($action,['gateway','charge','recheck'],true))online_config($dir,$req);
+        if(!$online&&in_array($action,['snapshot','gateway','charge','recheck'],true))require __DIR__.'/pagos.php';
+        if($action==='booking')reply(bookings($dir,$req));
+        if(!in_array($action,['snapshot','editor','update','undo','day','media'],true))fail('Operación no válida.');
+        $node=$online?panel_node():getenv('TD_NODE');
+        $environment=$online?['TD_ONLINE_ROOT'=>$_SERVER['DOCUMENT_ROOT'],'LANG'=>'en_US.UTF-8','PATH'=>'/usr/bin:/bin']:null;
+        $proc=proc_open([$node,$base.'/admin/catalogue.mjs'],[
+            0=>['pipe','r'],1=>['pipe','w'],2=>['file',$dir.'/panel.log','a']
+        ],$pipes,$base,$environment);
+        if(!is_resource($proc))throw new RuntimeException();
+        fwrite($pipes[0],$raw);fclose($pipes[0]);
+        $out=stream_get_contents($pipes[1]);fclose($pipes[1]);
+        if(proc_close($proc)!==0||!$out){
+            if($online&&$action==='snapshot'&&is_file($base.'/admin/snapshot.json')){
+                $fallback=json_decode(file_get_contents($base.'/admin/snapshot.json'),true);
+                $fallback['payments']=admin_payments($dir);$fallback['bookings']=[];
+                $fallback['readonly']=true;reply($fallback);
+            }
+            throw new RuntimeException();
+        }
+        $result=json_decode($out,true,512,JSON_THROW_ON_ERROR);
+        if(isset($result['error']))fail($result['error']);
+        if($action==='snapshot'){
+            $result['payments']=admin_payments($dir);
+            $result['bookings']=bookings($dir,$req);
+        }
+        reply($result);
+    }catch(Throwable $e){error_log($e->getMessage());fail('No se pudo completar la operación. Revisa el registro del panel.',500);}
+}
+$mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
+?>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
+<title>Tickets Direct · <?= $mode ?></title>
+<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css">
+<script type="module" src="/admin/admin.js?v=access2"></script></head>
+<body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
+<?php if(!$active): ?>
+<main class="login">
+ <section class="scenic"><div class="brand"><img src="/assets/brand/logo-round-96.webp" alt="">Tickets Direct</div>
+ <div><small>LANZAROTE &nbsp; / &nbsp; <?= mb_strtoupper($mode) ?></small><h1>Gestión de <br>excursiones</h1></div></section>
+ <div class="credentials"><form id="login">
+ <span class="tag"><?= $mode ?> · Privada</span><h2>Inicia sesión</h2>
+ <p>Accede al panel de Tickets Direct.</p>
+ <label>Usuario<input name="username" required maxlength="64" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+ <label>Contraseña<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label>
+ <button class="primary">Entrar al panel</button><p role="alert"></p>
+ <a href="/es/">← Volver a la web</a></form></div>
+</main>
+<?php else: ?>
+<aside id="side"></aside><div id="shade"></div>
+<div class="workspace"><header id="top"></header><main id="view"><p>Cargando el catálogo…</p></main></div>
+<dialog id="modal"></dialog><div role="status" id="toast" hidden></div>
+<?php endif ?>
+</body></html>
