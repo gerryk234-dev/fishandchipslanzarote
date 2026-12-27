@@ -7,7 +7,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
 if($path==='/admin'){header('Location: /admin/');exit;}
-foreach(['admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript'] as $name=>$mime){
+foreach(['admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript','reports.js'=>'text/javascript','reports.css'=>'text/css','world.json'=>'application/json'] as $name=>$mime){
     if($path==='/admin/'.$name){header("Content-Type: $mime; charset=utf-8");readfile(__DIR__.'/'.$name);exit;}
 }
 if(!in_array($path,['/admin/','/admin/api'],true)){http_response_code(404);exit;}
@@ -112,6 +112,11 @@ if($path==='/admin/api'){
     $_SESSION['access']=time();
     session_write_close();
     try{
+        if($action==='snapshot'){
+            $snapshot=$dir.'/estadisticas.json';
+            $stats=is_file($snapshot)?json_decode(file_get_contents($snapshot),true,16):null;
+            if(($stats['schema']??0)!==1||($stats['site']??'')!=='excursionsticketsdirect.com')$stats=null;
+        }
         if($online&&in_array($action,['gateway','charge','recheck'],true))online_config($dir,$req);
         if(!$online&&in_array($action,['snapshot','gateway','charge','recheck'],true))require __DIR__.'/pagos.php';
         if($action==='booking')reply(bookings($dir,$req));
@@ -128,13 +133,14 @@ if($path==='/admin/api'){
             if($online&&$action==='snapshot'&&is_file($base.'/admin/snapshot.json')){
                 $fallback=json_decode(file_get_contents($base.'/admin/snapshot.json'),true);
                 $fallback['payments']=admin_payments($dir);$fallback['bookings']=[];
-                $fallback['readonly']=true;reply($fallback);
+                $fallback['readonly']=true;$fallback['reports']=$stats;reply($fallback);
             }
             throw new RuntimeException();
         }
         $result=json_decode($out,true,512,JSON_THROW_ON_ERROR);
         if(isset($result['error']))fail($result['error']);
         if($action==='snapshot'){
+            $result['reports']=$stats;
             $result['payments']=admin_payments($dir);
             $result['bookings']=bookings($dir,$req);
         }
@@ -148,7 +154,8 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css">
-<script type="module" src="/admin/admin.js?v=access3"></script></head>
+<link rel="stylesheet" href="/admin/reports.css?v=1">
+<script type="module" src="/admin/admin.js?v=reports1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

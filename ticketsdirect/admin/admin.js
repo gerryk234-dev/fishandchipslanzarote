@@ -1,3 +1,4 @@
+import {mountReports} from './reports.js?v=1';
 import {icons} from './icons.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const env=document.body.dataset.env, online=document.body.dataset.online==='1';
@@ -74,6 +75,7 @@ function render(){
  $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
  const page=({home,trip:trips,rates:trips,bookings,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
+ if(active==='home')mountReports($('#reports'),db.reports,env);
 }
 const go=(k)=>{if(location.hash==='#'+k)route();else location.hash=k};
 const heading=(h,sub,extra='')=>`<div class="heading"><div><h1>${esc(h)}</h1><p>${esc(sub)}</p></div><div class="actions">${extra}</div></div>`;
@@ -89,7 +91,9 @@ function home(){
  const counts=dates.map(d=>list.filter(t=>available(t,d)).length),max=Math.max(...counts,1);
  const stats=[['Pendientes anteriores',pending.length,'Tickets','bookings/pending','Revisar reservas'],['Importe confirmado',money(confirmed.reduce((s,b)=>s+Number(b.total),0)),'Wallet','bookings/confirmed','Valor de las reservas'],['Excursiones con fechas',list.length-alerts.length,'Ship','trip/open','De '+list.length+' en catálogo'],['Con salida hoy',counts[0],'CalendarDays','calendar','Hora de Canarias']];
  return heading('Resumen',fmt(db.today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · Lanzarote',button('Nueva excursión','edit:trip:new','Plus','primary'))+
- `<div class="stats">${stats.map(([label,value,i,k,info])=>`<a href="#${k}" class="card stat"><span>${label}</span><b>${esc(value)}</b><small>${info}</small><i>${icon(i)}</i></a>`).join('')}</div>
+ `<section id="reports" aria-label="Informes del sitio"></section>
+ <div class="heading opsHeading"><div><h2>Operaciones · ${esc(env)}</h2><p>${online?'Catálogo de la web temporal. Las simulaciones no generan reservas reales.':'Indicadores de prueba de esta copia.'}</p></div></div>
+ <div class="stats">${stats.map(([label,value,i,k,info])=>`<a href="#${k}" class="card stat"><span>${label}</span><b>${esc(value)}</b><small>${info}</small><i>${icon(i)}</i></a>`).join('')}</div>
  <div class="dashboard"><section class="card"><div class="pad">${cardHead('Salidas de la semana','calendar','Calendario')}
  <p>Excursiones distintas con salida por día</p>
  <div class="chart">${dates.map((d,i)=>`<button data-action="date:${d}" title="${fmt(d)} · ${counts[i]} excursiones"><b>${counts[i]}</b><span style="height:${Math.max(3,counts[i]/max*125)}px"></span><small>${i?fmt(d,{weekday:'short',day:'numeric'}):'Hoy'}</small></button>`).join('')}</div></div></section>

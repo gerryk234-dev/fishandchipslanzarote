@@ -14,6 +14,7 @@ $root=dirname(__DIR__,2).'/.td-panel';
 $dir=$root.'/local/datos';
 umask(0077);
 if(!is_dir($dir)&&!mkdir($dir,0700,true)){http_response_code(503);exit;}
+if(isset($_GET['report']))require $root.'/admin/report-receiver.php';
 $path=isset($_GET['api'])?'/admin/api':'/admin/';
 if(!is_file($root.'/admin/index.php')){http_response_code(503);exit;}
 require $root.'/admin/index.php';
