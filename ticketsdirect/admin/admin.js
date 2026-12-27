@@ -26,6 +26,7 @@ if($('#login'))$('#login').onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,pass=f.password.value;
  try{await api('login',{username:f.username.value,password:pass});location.reload()}catch(err){$('[role=alert]').textContent=err.message}
 };
+if($('#login'))$('#login button').disabled=false;
 const nav=[
  ['Inicio','home','LayoutDashboard'],
  ['Operaciones'],['Reservas','bookings','Tickets'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
@@ -47,7 +48,7 @@ function shell(){
  const count=db.bookings.filter(b=>b.status==='pending').length;
  $('#side').innerHTML=`<a class="brand" href="#home"><img src="/assets/brand/logo-round-96.webp" alt=""><span>Tickets Direct<small>ADMINISTRACIÓN</small></span></a>
  <nav>${nav.map(([text,key,i])=>key?`<a href="#${key}" data-page="${key}">${icon(i)}${text}${key==='bookings'&&count?`<b>${count}</b>`:''}</a>`:`<small>${text}</small>`).join('')}</nav>
- <div class="foot">${icon('Globe')}<div><strong>${esc(document.body.dataset.user)}</strong><small>Super Administrador</small></div>${button('','logout','LogOut')}</div>`;
+ <div class="foot">${icon('Globe')}<div><strong>${esc(document.body.dataset.user)}</strong><small>Super Administrador</small><a style="display:block;color:inherit;font-size:12px;text-decoration:underline" href="#" data-action="password">Cambiar contraseña</a></div>${button('','logout','LogOut')}</div>`;
  $('#side .foot button').setAttribute('aria-label','Cerrar sesión');
  $('#top').innerHTML=`${button('Menú','menu','Menu','mobile')}<div class="global">${icon('Search')}<input id="find" placeholder="Buscar en el panel…" aria-label="Buscar en el panel" autocomplete="off"><kbd>Ctrl K</kbd><div id="results" hidden></div></div><div class="tools">${tag(env,'env')}${link('Ver web','/es/')}<button data-action="refresh" title="Actualizar datos" aria-label="Actualizar">${icon('RefreshCw')}</button></div>`;
  if(db.readonly)$('#top').insertAdjacentHTML('afterend','<p role="alert">Catálogo en modo de lectura. El editor no está disponible.</p>');
@@ -301,6 +302,14 @@ async function handle(str){
  if(action==='menu')document.body.classList.toggle('show');
  if(action==='close')closeModal();
  if(action==='go')go(a);
+ if(action==='password'){
+   dialog('Cambiar contraseña',env,`<p>El cambio solo se aplica a este panel y cierra sus sesiones abiertas.</p>
+   <label>Contraseña actual<input name="current" type="password" autocomplete="current-password" required></label>
+   <label>Nueva contraseña<input name="next" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+   <label>Repetir contraseña<input name="again" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>`,
+   async data=>{if(data.get('next')!==data.get('again'))throw Error('Las contraseñas nuevas no coinciden.');await api('password',{current:data.get('current'),next:data.get('next')});dirty=false;location.replace('/admin/')},'Guardar y cerrar sesión');
+   $('#form').method='post';
+ }
  if(action==='logout'){await api('logout');location.reload()}
  if(action==='refresh'){await refresh();notify('Datos actualizados')}
  if(action==='date'){
@@ -333,6 +342,7 @@ if(modal){
    if(!e.target.closest('.global')||btn)$('#results').hidden=true;
    if(e.target.id==='shade'||e.target.closest('nav a'))document.body.classList.remove('show');
    if(tab)showTab(tab.dataset.tab);
+   if(btn?.dataset.action==='password')e.preventDefault();
    if(btn&&!busy)handle(btn.dataset.action).catch(report);
  });
  document.addEventListener('keydown',e=>{

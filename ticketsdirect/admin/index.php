@@ -97,6 +97,17 @@ if($path==='/admin/api'){
         $_SESSION=['csrf'=>bin2hex(random_bytes(24)),'access'=>time(),'identity'=>$identityKey];reply(['ok'=>true]);
     }
     if(!$active)fail('Accede de nuevo al panel.',401);
+    if($action==='password'){
+        $current=$req['current']??'';
+        $next=$req['next']??'';
+        if(!is_string($current)||!is_string($next)||strlen($current)>72||str_contains($current,"\0")||str_contains($next,"\0")||
+           !password_verify($current,$identity['hash']))fail('Comprueba tu contraseña actual.');
+        if(mb_strlen(trim($next))<12||strlen($next)>72||$next===$current)fail('Utiliza otra contraseña de al menos 12 caracteres y hasta 72 bytes.');
+        $identity['hash']=password_hash($next,PASSWORD_BCRYPT,['cost'=>12]);
+        $temp=$dir.'/cuenta-'.bin2hex(random_bytes(12)).'.tmp';
+        if(!file_put_contents($temp,json_encode($identity,JSON_THROW_ON_ERROR),LOCK_EX)||!rename($temp,$account))fail('No se pudo actualizar la contraseña.',500);
+        session_destroy();reply(['ok'=>true]);
+    }
     if($action==='logout'){session_destroy();reply(['ok'=>true]);}
     $_SESSION['access']=time();
     session_write_close();
@@ -137,18 +148,18 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css">
-<script type="module" src="/admin/admin.js?v=access2"></script></head>
+<script type="module" src="/admin/admin.js?v=access3"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">
  <section class="scenic"><div class="brand"><img src="/assets/brand/logo-round-96.webp" alt="">Tickets Direct</div>
  <div><small>LANZAROTE &nbsp; / &nbsp; <?= mb_strtoupper($mode) ?></small><h1>Gestión de <br>excursiones</h1></div></section>
- <div class="credentials"><form id="login">
+ <div class="credentials"><form id="login" method="post" action="/admin/">
  <span class="tag"><?= $mode ?> · Privada</span><h2>Inicia sesión</h2>
  <p>Accede al panel de Tickets Direct.</p>
  <label>Usuario<input name="username" required maxlength="64" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
  <label>Contraseña<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label>
- <button class="primary">Entrar al panel</button><p role="alert"></p>
+ <button class="primary" type="submit" disabled>Entrar al panel</button><p role="alert"></p>
  <a href="/es/">← Volver a la web</a></form></div>
 </main>
 <?php else: ?>
