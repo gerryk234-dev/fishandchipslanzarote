@@ -1,4 +1,4 @@
-import {mountReports} from './reports.js?v=1';
+import {mountReports} from './reports.js?v=2';
 import {icons} from './icons.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const env=document.body.dataset.env, online=document.body.dataset.online==='1';

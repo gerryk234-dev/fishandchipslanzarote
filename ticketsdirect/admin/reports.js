@@ -16,13 +16,13 @@ const pct=(n,total)=>total?num(n*100/total)+' %':'—';
 const sum=(list,i)=>list.reduce((s,r)=>s+r[i],0);
 const format=(key,i,v)=>key==='google'&&i===2?num(v)+' %':num(v);
 const source=(key)=>['store','top'].includes(key)?'WP Travel Engine':['google','queries'].includes(key)?'Search Console':'Google Analytics';
-const card=(key,dates,body)=>`<section class="card rw rw-${key}"><header><div><small>${source(key)}</small><h2>${labels[key]}</h2></div><span>${range(dates)}</span></header>${body}</section>`;
+const card=(key,dates,body)=>`<section class="card rw rw-${key}"><header><div><small>${source(key)}</small><h2>${labels[key]}</h2></div><span>${dates?range(dates):"Pendiente"}</span></header>${body}</section>`;
 function chart(key,data,metric){
  const seo=key==='google',rows=data.days,titles=seo?gMetrics:gaMetrics;
  const clicks=sum(rows,1),impressions=sum(rows,2);
  const totals=seo?[clicks,impressions,impressions?100*clicks/impressions:0,impressions?rows.reduce((s,r)=>s+r[3]*r[2],0)/impressions:0]:data.totals;
  const values=rows.map(r=>seo&&metric===2?(r[2]?100*r[1]/r[2]:0):r[metric+1]);
- const peak=Math.max(...values,1),scale=10**Math.floor(Math.log10(peak)),upper=seo&&metric>1?Math.ceil(peak*2/scale)*scale/2:Math.ceil(peak/4/Math.max(1,scale/10))*4*Math.max(1,scale/10);
+ const highest=Math.max(...values),peak=Math.max(highest,1),scale=10**Math.floor(Math.log10(peak)),upper=seo&&metric>1?Math.ceil(peak*2/scale)*scale/2:Math.ceil(peak/4/Math.max(1,scale/10))*4*Math.max(1,scale/10);
  const xy=i=>[44+540*i/Math.max(1,rows.length-1),18+166*(seo&&metric===3?values[i]/upper:1-values[i]/upper)];
  const line=values.map((v,i)=>xy(i).join(',')).join(' ');
  const names=[...new Set(Array.from({length:5},(_,i)=>Math.round(i*(rows.length-1)/4)))];
@@ -35,7 +35,7 @@ function chart(key,data,metric){
  ${names.map(i=>`<text x="${xy(i)[0]}" y="208" text-anchor="middle">${short(rows[i][0])}</text>`).join('')}
  <line data-rule x1="44" x2="44" y1="18" y2="184" stroke="currentColor" opacity=".4"/>
  <circle data-mark cx="44" cy="${xy(0)[1]}" r="5" stroke="white" fill="currentColor" stroke-width="2"/>
- </svg><input type="range" min="0" max="${rows.length-1}" value="${values.indexOf(peak)}" aria-label="Consultar ${titles[metric].toLowerCase()} por fecha" data-chart="${key}"></div>
+ </svg><input type="range" min="0" max="${rows.length-1}" value="${values.indexOf(highest)}" aria-label="Consultar ${titles[metric].toLowerCase()} por fecha" data-chart="${key}"></div>
  <div class="rw-tip"><i></i><output></output></div>`);
 }
 function ranked(key,list,unit,period){
@@ -55,7 +55,7 @@ function storeCard(store){
  <p>Por fecha de reserva. Los importes corresponden a reservas confirmadas en euros. El valor incluye el saldo a abonar el día de la excursión.</p>${store.missing?`<p>Faltan importes en ${store.missing} reservas.</p>`:''}`);
 }
 function mapCard(ga){
- return card('map',ga,`<div class="rw-world"><svg viewBox="0 0 720 302" aria-label="Distribución de sesiones por país" role="img"></svg>
+ return card('map',ga.pending?null:ga,`<div class="rw-world"><svg viewBox="0 0 720 302" aria-label="Distribución de sesiones por país" role="img"></svg>
  <div class="rw-zoom"><button data-zoom="1" aria-label="Acercar mapa">+</button><button data-zoom="-1" aria-label="Alejar mapa">−</button><button data-zoom="0">Mundo</button></div></div>
  <div class="rw-location"><strong></strong><span></span></div>
  <div class="rw-countries">${ga.countries.map(([code,v])=>`<button data-iso="${esc(code)}"><span>${esc(country(code))}</span><b>${num(v)}</b></button>`).join('')}</div>`);
@@ -70,7 +70,7 @@ async function drawMap(el,ga){
   selected=iso;
   const count=rows.get(iso)||0;
   el.querySelector('.rw-location strong').textContent=country(iso);
-  el.querySelector('.rw-location span').textContent=num(count)+' sesiones · '+pct(count,total);
+  el.querySelector('.rw-location span').textContent=ga.pending?'Sin informe':num(count)+' sesiones · '+pct(count,total);
   for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.iso===iso));
   svg.querySelectorAll('path.selected').forEach(p=>p.classList.remove('selected'));
   if(/^[A-Z]{2}$/.test(iso))svg.querySelector('[data-code="'+iso+'"]')?.classList.add('selected');
@@ -94,7 +94,7 @@ async function drawMap(el,ga){
   svg.innerHTML=geo.countries.map(({code,path})=>{
     const v=rows.get(code)||0;
     const colour=v?['#a8ddd6','#6dc1b8','#369e9a','#17747c','#0b4a57'][Math.floor(4*Math.pow(v/peak,.34))]:'#dce7e9';
-    return `<path data-code="${esc(code)}" fill="${colour}" d="${esc(path)}"><title>${esc(country(code))} · ${num(v)}</title></path>`;
+    return `<path data-code="${esc(code)}" fill="${colour}" d="${esc(path)}"><title>${esc(country(code))}${ga.pending?'':' · '+num(v)}</title></path>`;
   }).join('');select(selected);
  }catch{el.querySelector('.rw-world').textContent='El mapa no se ha podido cargar. Consulta la lista por países.'}
 }
@@ -115,8 +115,20 @@ function attachChart(el,key,data,index){
  slider.onpointermove=e=>{if(e.pointerType!=='mouse')return;const rect=slider.getBoundingClientRect();slider.value=Math.round((e.clientX-rect.left)*Number(slider.max)/rect.width);paint()};
  paint();
 }
+function showPending(target){
+ const pending={countries:[],totals:[],pending:true};
+ const group=(key,metrics,links)=>card(key,null,
+   '<div class="rw-sales">'+metrics.map(name=>'<div><small>'+name+'</small><b>—</b></div>').join('')+'</div>'+
+   '<div class="rw-status">'+links.map(k=>'<span>'+labels[k]+'</span>').join('')+'</div>');
+ target.innerHTML='<div class="rw-tools"><div><strong>excursionsticketsdirect.com</strong><small>Estadísticas del sitio</small></div></div>'+
+  '<p class="rw-note"><strong>Pendiente del primer informe.</strong> Las cifras de tráfico, búsquedas y reservas aparecerán al recibir los datos. Debajo puedes consultar la actividad de esta copia.</p>'+
+  '<div class="rw-grid">'+group('traffic',gaMetrics,['pages','channels','browsers','sources','devices'])+
+  mapCard(pending)+group('google',gMetrics,['queries'])+
+  group('store',['Valor de las reservas','Cobrado online','Confirmadas','Reserva media'],['top'])+'</div>';
+ drawMap(target.querySelector('.rw-map'),pending);
+}
 export function mountReports(target,report,env){
- if(!report?.periods?.[28]){target.innerHTML='<div class="card pad"><h2>Estadísticas del sitio</h2><p>No se ha recibido ningún informe de Analytics, Search Console ni reservas. La actividad de esta copia se muestra debajo.</p></div>';return}
+ if(![7,28,90].every(n=>report?.periods?.[n]?.ga?.days?.length&&report.periods[n].g?.days?.length&&report.periods[n].store))return showPending(target);
  const prefKey='td-dashboard-v1';
  let pref={};
  try{pref=JSON.parse(localStorage.getItem(prefKey))||{}}catch{}
