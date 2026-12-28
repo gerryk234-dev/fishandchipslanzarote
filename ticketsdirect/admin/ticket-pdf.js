@@ -54,12 +54,13 @@ export function definition({document:d,revision,token},logo,origin=location.orig
    band([
     [cell('Customer / Cliente',d.customer),cell('Country / País',m.country)],
     [cell('Email / Correo',d.email),cell('Phone / Teléfono',d.phone)],
-    [cell('Hotel & room / Hotel y habitación',m.hotel),cell('Issue date / Emisión',d.date+'  ·  VENTA ONLINE')]
+    [cell('Hotel & room / Hotel y habitación',m.hotel),cell('Issue date / Emisión',d.date+'  ·  '+(d.office?(d.seller?'OFICINA · '+d.seller:'VENTA EN OFICINA'):'VENTA ONLINE'))]
    ]),
    band([[cell('Pickup point / Punto de recogida',m.point),cell('Pickup time / Hora de recogida',m.time)]],['*',145],'#fff6cf'),
    heading('Price / Precio'),
    band([['Rate / Tarifa','Units / Uds.','Price / Precio','Subtotal'].map((v,i)=>({...price(v,i),color:'white',bold:true,fillColor:blue})),
     ...d.rates.map(p=>[p.label,p.qty,euro(Math.round(p.price*100)),euro(Math.round(p.qty*p.price*100))].map(price))],['*',67,83,85]),
+   ...(d.discount?[band([[cell('Discount / Descuento','−'+euro(d.discount))]],['*'])]:[]),
    band([[cell('Total',euro(d.total)),cell('Paid / Pagado',euro(d.paid)),cell('Balance / Pendiente',euro(pending))]],['*','*','*'],'#e2eefb'),
    ...(pending?[{text:'Pay the balance to the excursion staff on departure. / Abona el saldo al personal de la excursión a la salida.',color:muted,fontSize:8,margin:[0,3,0,0]}]:[]),
    ...(m.notes?[heading('Notes / Notas'),{text:m.notes}]:[]),

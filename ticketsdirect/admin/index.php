@@ -102,7 +102,7 @@ if($path==='/admin/api'){
     try{
         require_once __DIR__.'/ledger.php';
         if($action==='operations'){
-            $data=['bookings'=>bookings($dir,$req),'rows'=>ledger_payments($dir)];
+            $data=['bookings'=>bookings($dir,$req),'rows'=>ledger_payments($dir),'office'=>office_list($dir)];
             $version=hash('sha256',json_encode($data,JSON_THROW_ON_ERROR));
             reply(($req['version']??'')===$version?['unchanged'=>true]:$data+['version'=>$version]);
         }
@@ -114,6 +114,21 @@ if($path==='/admin/api'){
         if($online&&in_array($action,['gateway','charge','recheck'],true))online_config($dir,$req);
         if(!$online&&in_array($action,['snapshot','gateway','charge','recheck'],true))require __DIR__.'/pagos.php';
         if($action==='booking')reply(bookings($dir,$req,$identity['username']));
+        if(in_array($action,['officeSave','officeCancel'],true)){
+            $db=ledger_db($dir);
+            if(!$db&&!$live&&$action==='officeSave'){
+                // First sale on an empty test site. Initialise the same SQLite store as checkout.
+                $api=$online?$_SERVER['DOCUMENT_ROOT'].'/api':$base.'/dist/api';
+                require_once $api.'/lib.php';
+                require_once $api.'/payments.php';
+                if($online){function pay_public_preview():bool{return true;}}
+                pay_schema(td_db());
+                $db=ledger_db($dir);
+            }
+            if(!$db)fail('No se encuentra el registro de ventas.');
+            try{reply(office_action($db,$req,$identity['username']));}
+            catch(DomainException $e){fail($e->getMessage(),409);}
+        }
         if(in_array($action,['deliveryDraft','deliverTicket'],true)){
             $db=ledger_db($dir);
             if(!$db)fail('No hay reservas registradas.');
@@ -146,6 +161,7 @@ if($path==='/admin/api'){
             if($online&&$action==='snapshot'&&is_file($base.'/admin/snapshot.json')){
                 $fallback=json_decode(file_get_contents($base.'/admin/snapshot.json'),true);
                 $fallback['payments']=admin_payments($dir);$fallback['bookings']=bookings($dir,$req);
+                $fallback['office']=office_list($dir);
                 $fallback['readonly']=true;$fallback['reports']=$stats;reply($fallback);
             }
             throw new RuntimeException();
@@ -156,6 +172,7 @@ if($path==='/admin/api'){
             $result['reports']=$stats;
             $result['payments']=admin_payments($dir);
             $result['bookings']=bookings($dir,$req);
+            $result['office']=office_list($dir);
         }
         reply($result);
     }catch(Throwable $e){error_log($e->getMessage());fail('No se pudo completar la operación. Revisa el registro del panel.',500);}
@@ -166,9 +183,9 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
-<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=delivery1">
+<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=office1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=delivery1"></script></head>
+<script type="module" src="/admin/admin.js?v=office1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

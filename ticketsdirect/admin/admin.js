@@ -30,7 +30,7 @@ if($('#login'))$('#login').onsubmit=async e=>{
 if($('#login'))$('#login button').disabled=false;
 const nav=[
  ['Inicio','home','LayoutDashboard'],
- ['Operaciones'],['Reservas','bookings','Tickets'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
+ ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
  ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
  ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
@@ -59,6 +59,7 @@ function search(){
  const q=$('#find').value.trim(),out=$('#results');out.hidden=!q;
  if(!q)return;
  const hits=[...nav.filter(([s,k])=>k&&includes(s,q)).map(([s,k,i])=>button(s,'go:'+k,i)),
+ ...db.office.filter(b=>includes(officeKey(b),q)).slice(0,4).map(b=>button(b.receipt+' · '+b.customer_name,'booking:'+b.reference,'Tickets')),
  ...db.bookings.filter(b=>includes(b.reference+' '+b.customer_name+' '+b.customer_email,q)).slice(0,4).map(b=>button(b.reference+' · '+b.customer_name,'booking:'+b.reference,'Tickets')),
  ...db.trips.filter(t=>includes([t.name,t.en,t.ref,t.id].join(' '),q)).slice(0,7).map(t=>button(t.name,'edit:trip:'+t.slug,'Ship'))];
  out.innerHTML=hits.join('')||empty('Sin coincidencias');
@@ -68,12 +69,14 @@ function route(){
  if(!active||!title(active))active='home';
  query='';cat='';picked='';day=db.today;
  render();window.scrollTo(0,0);
+ const ref=location.hash.split('/')[2];
+ if(active==='bookings'&&ref&&!modal.open&&db.bookings.some(b=>b.reference===ref))editBooking(ref);
 }
 function render(){
  document.body.classList.remove('show');$('#results').hidden=true;$('#find').value='';
  document.title=title(active)+' · Tickets Direct · '+env;
  $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
- const page=({home,trip:trips,rates:trips,bookings,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
+ const page=({home,trip:trips,rates:trips,bookings,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
  if(active==='home')mountReports($('#reports'),db.reports,env);
 }
@@ -121,8 +124,110 @@ function tripList(){
  return `<tr><td><button class="row" data-action="edit:trip:${t.slug}:${active==='rates'?'Tarifas':''}">${tripCell(t)}</button></td><td>${t.price?money(t.price):'—'}</td><td>${t.packages.length?button(next?fmt(next):'Calendario','schedule:'+t.slug,'CalendarDays','plain'):'—'}</td><td>${tag(saleLabel[selling(t)],selling(t))}</td><td>${button(active==='rates'?'Tarifas':'Editar','edit:trip:'+t.slug+(active==='rates'?':Tarifas':''),'Pencil')}</td></tr>`;
  }).join(''));
 }
+const officeKey=b=>[b.receipt,b.customer_name,b.customer_email,b.customer_phone,b.items[0].name,b.items[0].dateLabel,b.locator,b.seller,b.tickets[0].number].join(' ');
+function officePage(){
+ return heading('E-tickets de oficina','Ventas presenciales con datos y precios introducidos a mano.',button('Crear e-ticket desde cero','officeNew','Tickets','primary'))+
+ `<section class="card">${searchBar('Referencia, viajero, localizador o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los billetes'],['confirmed','Vigentes'],['cancelled','Anulados']],filter)}</select>`)}<div id="list"></div></section>`;
+}
+function redrawOffice(){
+ const rows=db.office.filter(b=>(!filter||b.status===filter)&&includes(officeKey(b),query));
+ $('#count').textContent=rows.length+' e-tickets';
+ $('#list').innerHTML=rows.length?table(['E-ticket','Cliente','Excursión','Importe','Estado'],rows.map(b=>`<tr>
+ <td>${button(b.receipt,'booking:'+b.reference,'','plain')}<small class="payid">${esc(b.tickets[0].number)}</small></td>
+ <td>${esc(b.customer_name)}<small class="payid">${esc(b.seller)}</small></td>
+ <td><strong>${esc(b.items[0].name)}</strong><small class="payid">${esc(b.items[0].dateLabel)} · ${esc(b.locator)}</small>${ticketButton(b,0)}</td>
+ <td>${money(b.total)}<small class="payid">Saldo ${money((Math.round(b.total*100)-Math.round(b.deposit*100))/100)}</small></td>
+ <td>${tag(b.status==='cancelled'?'Anulado':live?'Vigente':'Prueba',b.status)}</td></tr>`).join('')):empty('No hay e-tickets de oficina que mostrar.');
+}
+function officeDetail(b){
+ const closed=b.status==='cancelled',ref=b.reference;
+ dialog(b.receipt,'Venta de oficina',`<div class="ticket-summary">${tag(closed?'Anulado':live?'Vigente':'Simulación · Sin validez',b.status)}
+  <h3>${esc(b.items[0].name)}</h3><p>${esc(b.items[0].dateLabel)} · ${esc(b.locator)}</p>
+  <div class="ticket-client"><strong>${esc(b.customer_name)}</strong><p>${esc([b.customer_email,b.customer_phone].filter(Boolean).join(' · '))}</p></div>
+  <p>${esc(b.seller||'Venta de oficina')} · ${recordDate(b.created)} · ${esc(b.created_by)}</p>
+  <h3>Total ${money(b.total)} · Cobrado ${money(b.deposit)} · Pendiente ${money((Math.round(b.total*100)-Math.round(b.deposit*100))/100)}</h3></div>
+  ${ticketButton(b,0,true)}
+  ${closed?`<p>${esc(b.reason)} · ${esc(b.cancelled_by)} · ${recordDate(b.cancelled_at)}</p>`:button('Anular e-ticket','officeCancel:'+ref,'','plain')}`,async()=>{});
+ $('#form button[type=submit]').remove();
+ $('#form').onsubmit=e=>e.preventDefault();
+ $('#form .modalfoot button').textContent='Cerrar';
+}
+function cancelOffice(ref){
+ const b=db.office.find(row=>row.reference===ref);
+ dialog('Anular e-ticket',b.receipt,`<h3>${esc(b.customer_name)} · ${esc(b.items[0].name)}</h3>
+ <div class="notice">Se invalidarán el QR y los enlaces de descarga. Si procede alguna devolución, tramítala en la oficina.</div>
+ <label>Motivo de anulación<textarea name="reason" required maxlength="500"></textarea></label>
+ <label class="check"><input type="checkbox" required>Confirmo que quiero anular este e-ticket.</label>`,
+ async data=>{
+  await api('officeCancel',{ref,revision:Number(b.tickets[0].revision),reason:data.get('reason')});
+  return {message:'E-ticket de oficina anulado'};
+ },'Anular e-ticket');
+}
+async function officeEditor(existing){
+ let saved;
+ if(existing){
+  busy=true;
+  try{saved=await api('ticket',{ref:existing,line:0})}finally{busy=false}
+ }
+ const ref=existing||'OF-'+Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('');
+ const doc=saved?.document||{issued:db.today,lang:'es',rates:[{qty:1}]},values={...doc,...doc.manual};
+ const field=(k,label,max=90,attrs='',type='text')=>`<label>${label}<input type="${type}" name="${k}" value="${esc(values[k])}" maxlength="${max}" ${attrs}></label>`;
+ const rate=(r={qty:1})=>`<div class="of-rate">
+ <label>Tarifa o servicio<input name="label" value="${esc(r.label)}" placeholder="Adulto, niño, extra…" maxlength="90" required></label>
+ <label>Uds.<input name="qty" type="number" value="${r.qty}" min="1" max="999" step="1" required></label>
+ <label>Precio (€)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" max="999999.99" value="${esc(r.price)}" required></label>
+ <output></output><button type="button" class="plain" data-remove aria-label="Eliminar tarifa">${icon('X')}</button></div>`;
+ const amount=(k,title)=>`<label>${title} (€)<input type="number" name="${k}" inputmode="decimal" min="0" max="999999.99" value="${(doc[k]||0)/100}" step="0.01" required></label>`;
+ dialog(existing?'Editar e-ticket de oficina':'Crear e-ticket desde cero','Venta de oficina · '+env,`
+ <section class="of-editor">
+ <div class="notice">${existing?'Al modificar el billete se invalidan el QR y los enlaces anteriores.':'Esta venta se guarda en E-tickets de oficina. No descuenta plazas ni procesa cobros.'} ${live?'':'El PDF será de prueba.'}</div>
+ <h3>Venta</h3><div class="of-grid">
+ ${field('reference','Referencia de la oficina',60,'placeholder="Automática si se deja en blanco"')}${field('seller','Oficina y vendedor',110)}
+ ${field('locator','Localizador del proveedor',70)}${field('issued','Fecha de emisión *',10,'required','date')}</div>
+ <h3>Cliente</h3><div class="of-grid">
+ ${field('customer','Nombre y apellidos *',160,'required')}${field('country','País',80)}
+ ${field('email','Email',190,'','email')}${field('phone','Teléfono internacional',60,'placeholder="+34 …"','tel')}
+ ${field('hotel','Hotel y habitación',200)}<label>Idioma de envío<select name="lang">${choices([['es','Español'],['en','Inglés'],['de','Alemán'],['fr','Francés'],['it','Italiano']],doc.lang)}</select></label></div>
+ <h3>Excursión</h3>${field('tour','Nombre de la excursión *',200,'required')}
+ <div class="of-grid">${field('day','Fecha de salida *',10,'required','date')}${field('start','Hora de salida',5,'','time')}
+ ${field('package','Modalidad o paquete',180)}${field('language','Idioma del trip',45)}
+ ${field('point','Punto de recogida',240)}${field('time','Hora de recogida',5,'','time')}</div>
+ <h3>Tarifas y servicios</h3><div id="ofRates">${doc.rates.map(rate).join('')}</div>
+ <button type="button" id="addRate">+ Añadir tarifa o servicio</button>
+ <div class="of-grid">${amount('discount','Descuento')}${amount('paid','Importe cobrado')}</div>
+ <div class="ticket-summary ticket-totals" aria-live="polite">${['Subtotal','Total','Pendiente'].map(label=>`<div><small>${label}</small><strong></strong></div>`).join('')}</div>
+ <label>Notas para el viajero<textarea maxlength="700" name="notes" rows="3">${esc(values.notes)}</textarea></label>
+ <small>* Campos obligatorios. Podrás enviar el PDF después de emitirlo.</small></section>`,async data=>{
+  const pdf=await import('./ticket-pdf.js?v=office1');
+  await pdf.ready();
+  const fields=Object.fromEntries(data);
+  fields.rates=$$('#ofRates .of-rate').map(row=>({label:row.querySelector('[name=label]').value,qty:Number(row.querySelector('[name=qty]').value),price:row.querySelector('[name=price]').value}));
+  const issued=await api('officeSave',{ref,data:fields,revision:saved?.revision||0});
+  let message='E-ticket de oficina guardado · PDF preparado';
+  try{await pdf.download(issued)}catch{message='E-ticket guardado. Usa Descargar PDF para volver a intentarlo.'}
+  return {message,reopenBooking:ref};
+ },existing?'Guardar y descargar PDF':'Emitir y descargar PDF');
+ const update=()=>{
+  const rows=$$('#ofRates .of-rate');
+  let sum=0;
+  for(const row of rows){
+   const subtotal=Math.round(Number(row.querySelector('[name=price]').value)*100)*Number(row.querySelector('[name=qty]').value);
+   sum+=subtotal;row.querySelector('output').textContent=money(subtotal/100);
+   row.querySelector('[data-remove]').disabled=rows.length===1;
+  }
+  $('#addRate').disabled=rows.length>=30;
+  const total=sum-Math.round($('#form [name=discount]').value*100),balance=total-Math.round($('#form [name=paid]').value*100);
+  $$('.of-editor .ticket-totals strong').forEach((el,i)=>el.textContent=money([sum,total,balance][i]/100));
+  $('.of-editor .ticket-totals').classList.toggle('of-error',balance<0);
+ };
+ $('#form').autocomplete='off';
+ $('#form').addEventListener('input',update);
+ $('#addRate').onclick=()=>{$('#ofRates').insertAdjacentHTML('beforeend',rate());dirty=true;update();$('#ofRates .of-rate:last-child input').focus()};
+ $('#ofRates').onclick=e=>{const del=e.target.closest('[data-remove]');if(del&&!del.disabled){del.closest('.of-rate').remove();dirty=true;update()}};
+ update();
+}
 function bookings(){
- return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',(filter==='cancelled'?button('Todas las reservas','go:bookings','Tickets'):button('Cancelaciones y devoluciones','go:bookings/cancelled','Wallet'))+button('Exportar CSV','csv','Download'))+
+ return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',button('E-ticket de oficina','officeNew','Tickets','primary')+(filter==='cancelled'?button('Todas las reservas','go:bookings','Tickets'):button('Cancelaciones y devoluciones','go:bookings/cancelled','Wallet'))+button('Exportar CSV','csv','Download'))+
  `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
 }
 const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...Object.values(b.tickets||{}).map(t=>t.number),...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
@@ -183,6 +288,7 @@ function wire(){
    const redraw=()=>{
     if(['trip','rates'].includes(active))list.innerHTML=tripList();
     else if(active==='bookings')redrawBookings();
+    else if(active==='office')redrawOffice();
     else list.innerHTML=sectionList();
    };
    $('#query').oninput=e=>{query=e.target.value;redraw()};
@@ -347,7 +453,7 @@ function deliveryResult(ref,mail,result,draft,to){
    <a class="button" href="${esc(result.url)}" download>Comprobar PDF</a>
    <p>Enlace privado durante 7 días. Si el billete cambia o se cancela, el enlace se invalida.</p>`}
    <div role="alert"></div></div>
-  <div class="modalfoot">${button('Volver a la reserva','booking:'+ref,'Tickets','primary')}</div></section>`;
+  <div class="modalfoot">${button(ref.startsWith('OF-')?'Volver al e-ticket':'Volver a la reserva','booking:'+ref,'Tickets','primary')}</div></section>`;
  if(result.eml)$('[data-action=saveMail]').onclick=()=>{
   const bytes=Uint8Array.from(atob(result.eml),c=>c.charCodeAt(0));
   const a=document.createElement('a');
@@ -357,7 +463,7 @@ function deliveryResult(ref,mail,result,draft,to){
  modal.showModal();
 }
 async function deliveryDialog(ref,line,channel){
- const b=db.bookings.find(item=>item.reference===ref),t=b?.tickets?.[line];
+ const b=(ref.startsWith('OF-')?db.office:db.bookings).find(item=>item.reference===ref),t=b?.tickets?.[line];
  if(!t||b.status!=='confirmed')return;
  if(dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
  const query={ref,line,channel,revision:Number(t.revision)};
@@ -366,6 +472,7 @@ async function deliveryDialog(ref,line,channel){
  try{draft=await api('deliveryDraft',query)}finally{busy=false}
  const mail=channel==='email',name=mail?'email':'WhatsApp',again=draft.history.length>0;
  if(modal.open)modal.close();
+ if(draft.demo&&!mail&&/^0+$/.test(draft.recipient))draft.recipient='+447700900123';
  const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(again?'Reenviar email':'Enviar email'):'Preparar WhatsApp';
  dialog('E-ticket por '+name,ref,`
  <section class="delivery-body">
@@ -391,7 +498,7 @@ async function deliveryDialog(ref,line,channel){
 function ticketButton(b,line,detail=false){
  const t=b.tickets?.[line];
  if(b.status==='cancelled')return t?'<p>'+tag('E-ticket anulado','cancelled')+' '+esc(t.number)+'</p>':'';
- if(b.status!=='confirmed'||!b.source?.includes('-'))return '';
+ if(b.status!=='confirmed'||(!b.office&&!b.source?.includes('-')))return '';
  const action=b.reference+':'+line;
  return '<div class="ticket-actions">'+(t?
    button('Descargar PDF','ticketPdf:'+action,'Download')+
@@ -409,7 +516,7 @@ async function ticketDialog(ref,line,downloadOnly){
   ticket=await api('ticket',query);
   if(downloadOnly){
    if(!ticket.token)throw Error('Todavía no se ha emitido este e-ticket.');
-   const pdf=await import('./ticket-pdf.js?v=1');
+   const pdf=await import('./ticket-pdf.js?v=office1');
    notify('Preparando PDF…');await pdf.download(ticket);notify('PDF preparado');
    return;
   }
@@ -426,14 +533,14 @@ async function ticketDialog(ref,line,downloadOnly){
   <div class="ticket-totals">${[['Total',d.total],['Pagado',d.paid],['Pendiente',d.total-d.paid]].map(([label,value])=>`<div><small>${label}</small><strong>${money(value/100)}</strong></div>`).join('')}</div>
  </section>
  <div class="ticket-fields">
- ${input('locator','Localizador del proveedor',70,'required pattern=".*\\S.*"')}${input('language','Idioma de la excursión',45)}
+  ${input('locator','Localizador del proveedor *',70,'required pattern=".*\\S.*"')}${input('language','Idioma de la excursión',45)}
  ${input('hotel','Hotel y habitación',200)}${input('country','País',80)}
  ${input('point','Punto de recogida',240)}${input('time','Hora de recogida',5,'type="time"')}
  </div>
  <label>Notas para el viajero<textarea name="notes" rows="2" maxlength="700">${esc(m.notes)}</textarea></label>
  <p>${revision?'Si modificas el e-ticket se sustituirá el QR anterior. ':''}El PDF se descargará sin enviar correos ni mensajes.</p>`,
  async data=>{
-  const pdf=await import('./ticket-pdf.js?v=1');
+  const pdf=await import('./ticket-pdf.js?v=office1');
   await pdf.ready();
   const saved=await api('issueTicket',{...query,manual:Object.fromEntries(data),revision});
   try{await pdf.download(saved)}
@@ -442,6 +549,7 @@ async function ticketDialog(ref,line,downloadOnly){
  },revision?'Guardar y descargar PDF':'Emitir y descargar PDF');
 }
 function editBooking(ref){
+ if(ref.startsWith('OF-'))return officeDetail(db.office.find(b=>b.reference===ref));
  const b=db.bookings.find(x=>x.reference===ref);
  const cancelled=b.status==='cancelled', c=b.cancellation;
  dialog(ref,'Reserva · '+env,`<div class="notice">${cancelled?'Reserva cancelada'+(c?' · '+recordDate(c.cancelled_at)+' · '+esc(c.actor)+(c.reason?'<br>'+esc(c.reason):''):''):'La cancelación libera las plazas de toda la reserva. Después podrás gestionar la devolución.'}</div>
@@ -509,13 +617,16 @@ function csv(){
 let operationVersion='',checking=false;
 async function refresh(){db=await api('snapshot');operationVersion='';shell();render()}
 async function checkOperations(){
- if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','payments','clients'].includes(active))return;
+ if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','office','payments','clients'].includes(active))return;
  const initial=db;
  checking=true;
  try{
   const result=await api('operations',{version:operationVersion});
-  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','payments','clients'].includes(active))return;
+  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','office','payments','clients'].includes(active))return;
   operationVersion=result.version;
+  const officeChanged=JSON.stringify(db.office)!==JSON.stringify(result.office);
+  db.office=result.office;
+  if(active==='office'&&officeChanged)redrawOffice();
   const changed=JSON.stringify(db.bookings)!==JSON.stringify(result.bookings);
   const transactions=JSON.stringify(db.payments.rows)!==JSON.stringify(result.rows);
   const newest=result.bookings[0]?.reference;
@@ -531,6 +642,9 @@ async function handle(str){
  const [action,a,b,c]=str.split(':');
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
+ if(action==='officeNew')return officeEditor();
+ if(action==='officeCancel')return cancelOffice(a);
+ if(action==='ticket'&&a.startsWith('OF-'))return officeEditor(a);
  if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf');
  if(action==='deliver')return deliveryDialog(a,Number(b),c);
  if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');

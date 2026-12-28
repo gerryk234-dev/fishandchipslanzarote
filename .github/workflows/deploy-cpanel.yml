@@ -97,7 +97,7 @@ jobs:
           mkdir -p "$bundle/admin" "$bundle/src"
           cp build.mjs package.json "$bundle/"
           cp -R src/{content,data,lib} "$bundle/src/"
-          cp admin/{index.php,ledger.php,refunds.php,tickets.php,delivery.php,delivery.mjs,ticket-pdf.js,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
+          cp admin/{index.php,ledger.php,refunds.php,tickets.php,office.php,delivery.php,delivery.mjs,ticket-pdf.js,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
           cp node_modules/pdfmake/build/pdfmake.min.js "$bundle/admin/pdfmake.cjs"
           cp node_modules/pdfmake/build/vfs_fonts.js "$bundle/admin/fonts.cjs"
           cp src/assets/brand/logo-header.png "$bundle/admin/logo-header.png"

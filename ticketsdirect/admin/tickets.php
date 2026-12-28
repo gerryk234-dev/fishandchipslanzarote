@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/delivery.php';
+require_once __DIR__.'/office.php';
 // Issuance is explicit. A ticket identifies a single line of a confirmed purchase.
 function ticket_schema(PDO $db): void {
     $suffix=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci':'';
@@ -10,6 +11,7 @@ function ticket_schema(PDO $db): void {
         issued_at BIGINT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(reference,line_no)
     )".$suffix);
     delivery_schema($db,$suffix);
+    office_schema($db,$suffix);
 }
 function ticket_query(PDO $db,string $sql,array $args=[]): PDOStatement {
     $stmt=$db->prepare($sql);
@@ -53,6 +55,7 @@ function ticket_amounts(array $items,int $line,int $total,int $paid): array {
 }
 function ticket_action(PDO $db,array $req,string $actor): array {
     $ref=$req['ref']??null;$line=$req['line']??null;
+    if(is_string($ref)&&str_starts_with($ref,'OF-'))return office_action($db,$req,$actor);
     ticket_check(is_string($ref)&&is_int($line)&&$line>=0,'Selecciona una excursión válida.');
     $save=$req['action']==='issueTicket';
     if($save)$db->beginTransaction();
@@ -104,12 +107,14 @@ function ticket_action(PDO $db,array $req,string $actor): array {
 }
 // Only show the details required to compare a scanned PDF. No identity, booking reference or contact data.
 function ticket_status(PDO $db,string $token): ?array {
-    $row=ticket_query($db,"SELECT t.document,t.revision,b.status,p.state FROM td_tickets t JOIN bookings b ON t.reference=b.reference
-        JOIN td_payments p ON t.reference=p.reference WHERE t.token=?",[$token])->fetch(PDO::FETCH_ASSOC);
+    $row=ticket_query($db,"SELECT t.document,t.revision,b.status,p.state,o.reference AS office,o.cancelled_at
+        FROM td_tickets t LEFT JOIN bookings b ON t.reference=b.reference LEFT JOIN td_payments p ON t.reference=p.reference
+        LEFT JOIN td_office o ON t.reference=o.reference WHERE t.token=?",[$token])->fetch(PDO::FETCH_ASSOC);
     if(!$row)return null;
     $doc=json_decode($row['document'],true,32,JSON_THROW_ON_ERROR);
     $units=implode(' · ',array_map(fn($p)=>$p['qty'].' × '.$p['label'],$doc['rates']));
-    return ['active'=>$row['status']==='confirmed'&&$row['state']==='paid','revision'=>$row['revision'],'units'=>$units]
+    $active=$row['office']?!$row['cancelled_at']:($row['status']==='confirmed'&&$row['state']==='paid');
+    return ['active'=>$active,'revision'=>$row['revision'],'units'=>$units]
         +array_intersect_key($doc,array_flip(['number','tour','departure','demo']));
 }
 function ticket_verify(string $dir,$token): void {

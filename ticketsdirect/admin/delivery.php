@@ -93,7 +93,7 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
     $live=defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE;
     ticket_check($live===!$d['demo']&&(!$live||($origin==='https://excursionsticketsdirect.com'&&defined('TD_ADMIN_ONLINE')&&TD_ADMIN_ONLINE)),'El billete no pertenece a este entorno.');
     $key=[$d['number'],$rev,$channel];
-    $lang=ticket_query($db,'SELECT lang FROM bookings WHERE reference=?',[$d['reference']])->fetchColumn();
+    $lang=$d['lang']??ticket_query($db,'SELECT lang FROM bookings WHERE reference=?',[$d['reference']])->fetchColumn();
     $history=ticket_query($db,'SELECT attempt,actor,created,state,destination FROM td_deliveries WHERE number=? AND revision=? AND channel=? ORDER BY attempt DESC',$key)->fetchAll(PDO::FETCH_ASSOC);
     $draft=delivery_text($d,(string)$lang,$channel)+[
         'filename'=>$d['number'].'-v'.$rev.'.pdf','recipient'=>$channel==='email'?$d['email']:$d['phone'],
@@ -141,8 +141,10 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
 function delivery_file(PDO $db,string $secret):?array {
     $row=ticket_query($db,"SELECT d.attachment,d.number,d.revision FROM td_deliveries d
         JOIN td_tickets t ON t.number=d.number AND t.revision=d.revision
-        JOIN bookings b ON t.reference=b.reference JOIN td_payments p ON p.reference=t.reference
-        WHERE d.link_hash=? AND d.channel='whatsapp' AND d.expires>? AND b.status='confirmed' AND p.state='paid'
+        LEFT JOIN bookings b ON t.reference=b.reference LEFT JOIN td_payments p ON p.reference=t.reference
+        LEFT JOIN td_office o ON t.reference=o.reference
+        WHERE d.link_hash=? AND d.channel='whatsapp' AND d.expires>?
+        AND ((o.reference IS NOT NULL AND o.cancelled_at IS NULL) OR (o.reference IS NULL AND b.status='confirmed' AND p.state='paid'))
         AND d.state=?", [hash('sha256',$secret),time(),defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE?'prepared':'demo'])->fetch(PDO::FETCH_ASSOC);
     return $row?:null;
 }
