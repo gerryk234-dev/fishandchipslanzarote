@@ -198,7 +198,7 @@ async function officeEditor(existing){
  <div class="ticket-summary ticket-totals" aria-live="polite">${['Subtotal','Total','Pendiente'].map(label=>`<div><small>${label}</small><strong></strong></div>`).join('')}</div>
  <label>Notas para el viajero<textarea maxlength="700" name="notes" rows="3">${esc(values.notes)}</textarea></label>
  <small>* Campos obligatorios. Podrás enviar el PDF después de emitirlo.</small></section>`,async data=>{
-  const pdf=await import('./ticket-pdf.js?v=office1');
+  const pdf=await import('./ticket-pdf.js?v=coast1');
   await pdf.ready();
   const fields=Object.fromEntries(data);
   fields.rates=$$('#ofRates .of-rate').map(row=>({label:row.querySelector('[name=label]').value,qty:Number(row.querySelector('[name=qty]').value),price:row.querySelector('[name=price]').value}));
@@ -516,7 +516,7 @@ async function ticketDialog(ref,line,downloadOnly){
   ticket=await api('ticket',query);
   if(downloadOnly){
    if(!ticket.token)throw Error('Todavía no se ha emitido este e-ticket.');
-   const pdf=await import('./ticket-pdf.js?v=office1');
+   const pdf=await import('./ticket-pdf.js?v=coast1');
    notify('Preparando PDF…');await pdf.download(ticket);notify('PDF preparado');
    return;
   }
@@ -540,7 +540,7 @@ async function ticketDialog(ref,line,downloadOnly){
  <label>Notas para el viajero<textarea name="notes" rows="2" maxlength="700">${esc(m.notes)}</textarea></label>
  <p>${revision?'Si modificas el e-ticket se sustituirá el QR anterior. ':''}El PDF se descargará sin enviar correos ni mensajes.</p>`,
  async data=>{
-  const pdf=await import('./ticket-pdf.js?v=office1');
+  const pdf=await import('./ticket-pdf.js?v=coast1');
   await pdf.ready();
   const saved=await api('issueTicket',{...query,manual:Object.fromEntries(data),revision});
   try{await pdf.download(saved)}

@@ -21,6 +21,57 @@ export function ready(){
 }
 const navy='#302585',blue='#1168a6',muted='#505d76',pale='#f1f5fb';
 const euro=n=>(n/100).toFixed(2).replace('.',',')+' €';
+// A4 width less the two 34 pt margins. Keep the ticket ID as selectable text.
+const coastline=`<svg xmlns="http://www.w3.org/2000/svg" width="527" height="80" viewBox="0 0 527 80">
+ <defs>
+  <linearGradient id="sky">
+   <stop stop-color="#241960"/><stop offset=".46" stop-color="#35288d"/>
+   <stop offset=".81" stop-color="#4851b7"/><stop offset="1" stop-color="#354195"/>
+  </linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0.2" y2="1">
+   <stop stop-color="#26c8db"/><stop offset="1" stop-color="#1664b5"/>
+  </linearGradient>
+  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="#fff660"/><stop offset="1" stop-color="#ffad41"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#sky)" d="M12 0H342V80H12Q0 80 0 68V12Q0 0 12 0"/>
+ <path fill="#261d6d" d="M342 0H515Q527 0 527 12V68Q527 80 515 80H342Z"/>
+ <circle cx="266" cy="43" r="36" fill="#ffffff" opacity=".045"/>
+ <circle cx="266" cy="43" r="28" fill="#ffffff" opacity=".08"/>
+ <circle cx="266" cy="43" r="21" fill="url(#sun)"/>
+ <path fill="#8675cb" d="M168 66L200 53L216 50L230 40L238 38L242 40L252 41L258 46L277 52L289 60V68Z"/>
+ <path fill="#dc8393" d="M237 38L243 39L252 40L259 45L277 52L260 49L249 44L245 44Z"/>
+ <path fill="#5548a5" d="M342 38L327 42L312 50L303 51L293 55L277 58L342 61Z"/>
+ <path fill="#32277c" d="M342 47L328 48L314 55L300 58H342Z"/>
+ <path fill="url(#water)" d="M181 58H342V80H122Z"/>
+ <path fill="#95f0e2" d="M195 58H342L315 59L285 58.6L239 61Z"/>
+ <path fill="#ffef9f" d="M245 59H281L257 60L274 61L248 62L268 63L258 64L276 65L250 66L264 67L256 69L261 70L240 71Z"/>
+ <path fill="#42358f" d="M91 80Q178 70 204 48L218 42L230 43L238 49L251 55L264 59L241 60L231 71L179 80Z"/>
+ <path fill="#7563be" d="M218 42L230 43L238 49L251 55L264 59L244 57L230 50Z"/>
+ <path fill="#251d6c" d="M12 80Q0 80 0 68V61C63 76 120 79 174 60L192 51L202 50L212 54L222 57L228 63L245 68L254 69L217 72L203 76L178 80Z"/>
+ <path fill="#1256a2" d="M153 80Q242 76 268 71Q300 65 342 69V80Z"/>
+ <path fill="#56d8e0" d="M178 80Q225 75 269 70Q313 65 342 68Q305 67 268 72L219 79Z"/>
+ <path fill="#2a2585" d="M201 80Q245 78 290 73Q326 68 342 72V80Z"/>
+ <path fill="#fff" d="M295 37L295 57L282 58Q289 52 295 37 M297 42L306 57H297Z"/>
+ <path fill="#211860" d="M280 60L307 59L303 63H285Z"/>
+ <path fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round" d="M213 25Q217 24 220 28Q221 24 226 23 M229 18Q232 18 234 20Q235 17 238 17 M295 23Q299 22 302 26Q303 22 308 21"/>
+ <path stroke="#bbb7f2" stroke-width=".85" stroke-dasharray="2.5 3" d="M342 9V71"/>
+ <circle cx="342" r="5" fill="#fff"/><circle cx="342" cy="80" r="5" fill="#fff"/>
+</svg>`;
+function ticketHeader(logo,number,revision,demo){
+ return [
+  {svg:coastline,width:527,margin:[0,0,0,-80]},
+  {columns:[
+   {width:342,stack:[{image:logo,width:163,margin:[17,18,0,0]}]},
+   {width:185,alignment:'center',stack:[
+    {text:'E-TICKET',bold:true,fontSize:17,characterSpacing:2,color:'#fff342',margin:[0,17,0,4]},
+    {text:number+'  ·  v'+revision,fontSize:9.5,bold:true,color:'#ffffff'}
+   ]}
+  ],margin:[0,0,0,demo?19:24]},
+  ...(demo?[{text:'DEMO   ·   NOT VALID FOR TRAVEL   /   PRUEBA SIN VALIDEZ',bold:true,fontSize:9,color:'#aa351b',alignment:'center',margin:[0,7,0,4]}]:[])
+ ];
+}
 export function definition({document:d,revision,token},logo,origin=location.origin){
  const m=d.manual,url=origin+'/admin/?ticket='+token;
  const cell=(label,value)=>({stack:[{text:label,fontSize:8,color:muted,margin:[0,0,0,2]},{text:String(value||'—'),bold:true}]});
@@ -38,11 +89,7 @@ export function definition({document:d,revision,token},logo,origin=location.orig
   defaultStyle:{font:'Roboto',fontSize:10,lineHeight:1.13,color:'#1b2342'},
   footer:(p,n)=>({text:(d.demo?'DEMO   •   ':'')+d.number+'   /   v'+revision+'     ·     Tickets Direct Lanzarote     ·     '+p+' / '+n,alignment:'center',fontSize:8,color:muted}),
   content:[
-   band([[{image:logo,width:148,margin:[4,3,0,3]},{stack:[
-    {text:'E-TICKET',bold:true,fontSize:15,color:'#fff23b',margin:[0,4,0,2]},
-    {text:d.number+'  ·  v'+revision,bold:true,color:'white'}
-   ],alignment:'right',margin:[0,0,6,0]}]],['*','*'],navy),
-   ...(d.demo?[{text:'DEMO   ·   NOT VALID FOR TRAVEL   /   PRUEBA SIN VALIDEZ',bold:true,color:'#aa351b',alignment:'center',margin:[0,5,0,4]}]:[]),
+   ...ticketHeader(logo,d.number,revision,d.demo),
    {columns:[{width:'*',stack:[
      {text:d.tour,bold:true,color:navy,fontSize:17,margin:[0,6,0,4]},
      {text:d.package,color:muted,margin:[0,0,0,9]},
