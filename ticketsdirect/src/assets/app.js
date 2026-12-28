@@ -375,7 +375,6 @@
   if (bk) {
     const t = JSON.parse(bk.dataset.i18n);
     const pkgSel = $('select[name="pkg"]', bk);
-    const dateSel = $('select[name="date"]', bk);
     const total = $(".bk-total", bk);
     const wa = $("[data-wa]", bk);
     const payment = JSON.parse(bk.dataset.payment || "null");
@@ -387,8 +386,147 @@
     const paxBox = () => $(`.bk-pax[data-pkg="${pkgIndex()}"]`, bk);
     let chargePolicy = null;
     let avail = null;
-    let departures = new Map();
+    // Each date maps to the actual departures for the current package.
+    const calendar = $("[data-calendar]", bk);
+    const dateSummary = $("[data-date-summary]", bk);
+    const times = $("[data-times]", bk);
+    const copy = ES
+      ? ["Mes anterior", "Mes siguiente", "Disponible", "No disponible", "Elige un horario"]
+      : TD.lang === "de"
+        ? ["Vorheriger Monat", "Nächster Monat", "Verfügbar", "Nicht verfügbar", "Uhrzeit wählen"]
+        : ["Previous month", "Next month", "Available", "Unavailable", "Choose a time"];
+    const byDay = new Map();
+    const monthName = new Intl.DateTimeFormat(locale, {month:"long", year:"numeric"});
+    const dayName = new Intl.DateTimeFormat(locale, {dateStyle:"full"});
+    const weekday = new Intl.DateTimeFormat(locale, {weekday:"short"});
+    const pad = n => String(n).padStart(2, "0");
+    let months = [], monthIndex = 0, selectedDay = "", departure = null, today = "";
+
+    const renderCalendar = () => {
+      calendar.replaceChildren();
+      if (!months.length) {
+        calendar.textContent = t.noDates;
+        return;
+      }
+      const month = months[monthIndex];
+      const [year, number] = month.split("-").map(Number);
+      const firstDay = new Date(year, number - 1, 1, 12);
+      const count = new Date(year, number, 0).getDate();
+      const offset = (firstDay.getDay() + 6) % 7;
+      calendar.innerHTML = `<div class="cal-bar">
+        <button type="button" data-month="-1" aria-label="${copy[0]}" ${monthIndex === 0 ? "disabled" : ""}></button>
+        <strong aria-live="polite">${monthName.format(firstDay)}</strong>
+        <button type="button" data-month="1" aria-label="${copy[1]}" ${monthIndex === months.length-1 ? "disabled" : ""}></button>
+        </div><div class="cal-days"></div>
+        <div class="cal-key"><span>${copy[2]}</span><span>${copy[3]}</span></div>`;
+      const grid = $(".cal-days", calendar);
+      for (let i=0; i<7; i++) {
+        const label = document.createElement("span");
+        label.textContent = weekday.format(new Date(2024, 0, i+1, 12)).replace(".", "").slice(0, 2);
+        label.setAttribute("aria-hidden", "true");
+        grid.append(label);
+      }
+      for (let n=1; n<=count; n++) {
+        const iso = month + "-" + pad(n);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = n;
+        b.dataset.day = iso;
+        b.disabled = !byDay.has(iso);
+        b.setAttribute("aria-label", dayName.format(new Date(year, number-1, n, 12)));
+        if (!b.disabled) b.setAttribute("aria-pressed", String(iso === selectedDay));
+        if (today === iso) b.setAttribute("aria-current", "date");
+        if (n === 1) b.style.gridColumnStart = offset + 1;
+        b.tabIndex = -1;
+        grid.append(b);
+      }
+      ($('[aria-pressed="true"]', grid) || $("button:enabled", grid)).tabIndex = 0;
+    };
+
+    const selectDay = iso => {
+      const slots = byDay.get(iso) || [];
+      selectedDay = iso;
+      departure = slots.length === 1 ? slots[0] : null;
+      dateSummary.textContent = departure?.label || fmtDate(iso);
+      times.replaceChildren();
+      times.hidden = slots.length < 2;
+      if (!times.hidden) {
+        const title = document.createElement("strong");
+        title.textContent = copy[4];
+        times.append(title);
+        for (const slot of slots) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = slot.start + (slot.end ? "–" + slot.end : "");
+          b.setAttribute("aria-pressed", "false");
+          b.onclick = () => {
+            departure = slot;
+            dateSummary.textContent = slot.label;
+            for (const option of $$("button", times)) option.setAttribute("aria-pressed", String(option === b));
+            update();
+          };
+          times.append(b);
+        }
+      }
+      for (const b of $$("[data-day]:enabled",calendar)) {
+        b.setAttribute("aria-pressed", String(b.dataset.day === iso));
+        b.tabIndex = b.dataset.day === iso ? 0 : -1;
+      }
+      update();
+    };
+    calendar.onclick = e => {
+      const b = e.target.closest("button:enabled");
+      if (!b) return;
+      if (b.dataset.month) {
+        monthIndex += Number(b.dataset.month);
+        selectDay("");
+        renderCalendar();
+        const next = $('[data-month="' + b.dataset.month + '"]', calendar);
+        (next.disabled ? $("[data-day]:enabled", calendar) : next).focus({preventScroll:true});
+      } else if (b.dataset.day !== selectedDay) selectDay(b.dataset.day);
+    };
+    calendar.onkeydown = e => {
+      const current = e.target.dataset.day;
+      if (!current) return;
+      const arrows = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7};
+      const step = arrows[e.key];
+      const buttons = $$("[data-day]:enabled", calendar);
+      let target;
+      if (step) {
+        const goal = Number(current.slice(-2)) + step;
+        target = (step < 0 ? [...buttons].reverse() : buttons).find(b => (Number(b.textContent)-goal)*step >= 0);
+      } else if (e.key === "Home") target = buttons[0];
+      else if (e.key === "End") target = buttons.at(-1);
+      else return;
+      e.preventDefault();
+      if (target) {
+        e.target.tabIndex = -1;
+        target.tabIndex = 0;
+        target.focus();
+      }
+    };
+
     bk.classList.add("ready");
+
+    // Keep the entire widget reachable when it is taller than the viewport.
+    const bookBox = bk.closest(".book-box");
+    if (bookBox && window.ResizeObserver) {
+      new ResizeObserver(() => {
+        bookBox.style.setProperty("--booking-height", bookBox.offsetHeight + "px");
+      }).observe(bookBox);
+    }
+    const help = $("#td-chat-open");
+    if (help) {
+      const guardControls = () => {
+        const rect = help.getBoundingClientRect();
+        const booking = bk.getBoundingClientRect();
+        help.toggleAttribute("data-overlap", rect.left < booking.right && rect.top < booking.bottom && rect.bottom > booking.top);
+      };
+      window.addEventListener("scroll", guardControls, { passive:true });
+      window.addEventListener("resize", guardControls);
+      if (window.ResizeObserver) new ResizeObserver(guardControls).observe(bk);
+      guardControls();
+    }
 
     const fillDates = () => {
       if (!avail) return;
@@ -398,30 +536,31 @@
       const local = Object.fromEntries(fields.map(({ type, value }) => [type, value]));
       const start = new Date(Date.UTC(+local.year, +local.month - 1, +local.day));
       const days = avail.cutoff?.unit === "days" ? Number(avail.cutoff.period) : 0;
-      const today = start.toISOString().slice(0, 10);
+      today = start.toISOString().slice(0, 10);
       start.setUTCDate(start.getUTCDate() + days);
       const earliest = start.toISOString().slice(0, 10);
       const now = `${local.hour}:${local.minute}`;
-      departures = new Map();
-      dateSel.replaceChildren();
+      byDay.clear();
       for (const day of dates) {
         if (day.date < earliest || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
         const label = new Date(`${day.date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
         const slots = day.times.length ? day.times : [{ start: null, end: null, seatsLeft: null }];
         for (const slot of slots) {
           if (slot.seatsLeft === 0 || (day.date === today && slot.start && slot.start <= now)) continue;
-          const value = slot.start ? `${day.date}T${slot.start}` : day.date;
           const text = slot.start ? `${label} · ${slot.start}${slot.end ? `–${slot.end}` : ""}` : label;
-          departures.set(value, { ...day, remaining: slot.remaining ?? day.remaining, start: slot.start, end: slot.end, seatsLeft: slot.seatsLeft ?? day.seatsLeft });
-          dateSel.add(new Option(text, value));
+          const seatsLeft = slot.seatsLeft ?? day.seatsLeft;
+          if (seatsLeft != null && seatsLeft < Number(paxBox().dataset.min)) continue;
+          if (!byDay.has(day.date)) byDay.set(day.date, []);
+          byDay.get(day.date).push({ ...day, label:text, remaining: slot.remaining ?? day.remaining, start: slot.start, end: slot.end, seatsLeft });
         }
       }
-      dateSel.prepend(new Option(departures.size ? t.pickDate : t.noDates, "", true, true));
-      dateSel.disabled = !departures.size;
+      months = [...new Set([...byDay.keys()].map(date => date.slice(0,7)))].sort();
+      monthIndex = 0;
+      selectDay("");
+      renderCalendar();
     };
 
     const quote = () => {
-      const departure = departures.get(dateSel.value);
       const box = paxBox();
       const rows = $$(".bk-row", box).map((row) => {
         const { category, label, original, min, required, groups } = row.dataset;
@@ -450,9 +589,9 @@
         const disabled = !departure || !units || over || belowMin;
         addBtn.classList.toggle("disabled", disabled);
         addBtn.setAttribute("aria-disabled", String(disabled));
-        addBtn.title = over ? t.soldOut : belowMin ? t.min : !departure ? (dateSel.disabled ? t.noDates : t.pickFirst) : "";
+        addBtn.title = over ? t.soldOut : belowMin ? t.min : !departure ? (selectedDay ? copy[4] : byDay.size ? t.pickFirst : t.noDates) : "";
       }
-      const date = departure ? dateSel.selectedOptions[0].textContent : "";
+      const date = departure ? departure.label : "";
       const opt = box.dataset.name;
       const name = bk.dataset.name;
       const parts = pax.map((row) => `${row.qty} × ${row.label}`).join(", ");
@@ -466,13 +605,13 @@
     addBtn?.addEventListener("click", (e) => {
       e.preventDefault();
       const { departure, box, units, over, belowMin, pax } = quote();
-      if (!departure || !units) return toast(dateSel.disabled ? t.noDates : t.pickFirst);
+      if (!departure || !units) return toast(selectedDay ? copy[4] : byDay.size ? t.pickFirst : t.noDates);
       if (over) return toast(t.soldOut);
       if (belowMin) return toast(t.min);
       const item = {
         id: bk.dataset.trip, slug: bk.dataset.slug, name: bk.dataset.name, url: bk.dataset.url,
         unit: bk.dataset.unit || "", payment, pkgId: box.dataset.id, pkgName: box.dataset.name,
-        date: departure.date, time: departure.start, dateLabel: dateSel.selectedOptions[0].textContent, pax,
+        date: departure.date, time: departure.start, dateLabel: departure.label, pax,
       };
       const cart = cartRead();
       cart.push({ ...item, addedAt: Date.now() });
@@ -494,7 +633,6 @@
       fillDates();
       update();
     });
-    dateSel.addEventListener("change", update);
     fetch("/api/book.php?trip="+encodeURIComponent(bk.dataset.trip),{cache:"no-store"})
       .then(async r=>{if(!r.ok||!r.headers.get("content-type")?.includes("application/json"))throw Error("schedule");return r})
       .catch(()=>fetch(`${TD.avail || "/data/availability/"}${bk.dataset.trip}.json`))
@@ -506,7 +644,7 @@
         update();
       })
       .catch(() => {
-        dateSel.replaceChildren(new Option(t.noDates, ""));
+        calendar.textContent = t.noDates;
         update();
       });
     update();

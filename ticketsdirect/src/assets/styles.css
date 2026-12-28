@@ -520,6 +520,40 @@ html:has(.g-viewer[open]) { overflow: hidden; }
 .bk-step output { min-width: 1.5em; text-align: center; font-weight: 700; }
 .bk-total { margin: 0; font-weight: 600; font-size: .95rem; }
 .bk .btn.block { margin-top: 0; }
+/* Departure calendar */
+.bk { grid-template-columns: minmax(0, 1fr); }
+.bk-dates { gap: 7px; }
+.cal-caption, .cal-bar, .cal-key { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cal-caption [data-date-summary] { color: var(--navy); text-align: right; font-size: .77rem; }
+[data-calendar] { border-radius: 15px; border: 1px solid var(--line); padding: 9px; background: #fff; }
+.cal-bar { margin-bottom: 6px; }
+.cal-bar strong { font: 750 1.03rem/1.2 var(--ff-display); color: var(--navy); }
+.cal-bar strong::first-letter { text-transform: uppercase; }
+.bk-dates button { font: 650 .88rem/1 var(--ff-body); font-variant-numeric: tabular-nums; background: #eaf3ff; border: none; border-radius: 9px; padding: 0; color: var(--navy); min-height: 36px; cursor: pointer; touch-action: manipulation; }
+.cal-bar button { display: grid; place-items: center; width: 36px; background: var(--sand); border-radius: 50%; }
+.cal-bar button::before { content: ""; height: 9px; width: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateX(2px) rotate(135deg); }
+.cal-bar button[data-month="1"]::before { transform: translateX(-2px) rotate(-45deg); }
+.cal-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; text-align: center; }
+.cal-days span { text-transform: uppercase; font-size: .65rem; line-height: 24px; letter-spacing: .04em; }
+.bk-dates button:disabled { background: transparent; color: #a4a9bc; font-weight: 450; cursor: default; }
+@media (hover: hover) {
+  .bk-dates button:enabled:hover { background: var(--yellow); color: var(--navy-2); }
+}
+.bk-dates button[aria-pressed="true"] { background: var(--navy); color: #fff; box-shadow: inset 0 -3px var(--yellow); }
+.bk-dates button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.cal-key { justify-content: center; flex-wrap: wrap; gap: 3px 15px; padding-top: 9px; font-size: .69rem; font-weight: 500; }
+.cal-key span { display: inline-flex; gap: 5px; align-items: center; }
+.cal-key span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: #eaf3ff; border: 1px solid #9dbff0; }
+.cal-key span + span::before { background: #fff; border-color: #b6bbce; }
+.bk-dates [data-times]:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 6px; }
+.bk-dates [data-times] strong { grid-column: 1 / -1; font-weight: 600; }
+@media (max-width: 420px) {
+  [data-calendar] { padding: 7px; }
+  .cal-days { gap: 3px; }
+  .cal-days button { min-height: 39px; }
+}
+.book-box:has(.bk-dates) { top: min(84px, calc(100dvh - var(--booking-height, 0px) - 16px)); }
+body:has(.bk-dates) .chat-fab[data-overlap] { visibility: hidden; }
 .points td { vertical-align: top; }
 
 /* ===== Home page, rails, reels and motion ===== */

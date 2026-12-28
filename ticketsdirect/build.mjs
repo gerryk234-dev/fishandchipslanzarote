@@ -1340,7 +1340,11 @@ function tourPage(lang, t) {
     <p class="bb-meta">${icon("clock")}${esc(d)}</p>
     <form class="bk" id="book" data-trip="${t.id}" data-slug="${esc(t.slug)}" data-url="${esc(url(lang, "tour", t.slug))}" data-payment="${esc(JSON.stringify(t.payment))}" data-unit="${esc(unitLabel(lang, t) || "")}" data-name="${esc(t.name[lang])}" data-i18n="${esc(JSON.stringify({ ...L.bk, min: lang === "es" ? "Comprueba el mínimo de viajeros de esta opción" : lang === "de" ? "Mindestteilnehmerzahl dieser Option prüfen" : "Check the minimum travellers for this option" }))}">
       ${pkgTable.length > 1 ? `<label class="bk-field"><span>${L.bk.option}</span><select name="pkg">${pkgTable.map((p, i) => `<option value="${i}" data-id="${p.id ?? ""}">${esc(p.name)}</option>`).join("")}</select></label>` : ""}
-      <label class="bk-field bk-live"><span>${L.bk.date}</span><select name="date" disabled><option>${L.bk.checking}</option></select></label>
+      <div class="bk-field bk-live bk-dates" role="group" aria-label="${L.bk.date}">
+        <div class="cal-caption"><span>${L.bk.date}</span><span data-date-summary aria-live="polite"></span></div>
+        <div data-calendar>${L.bk.checking}</div>
+        <div data-times hidden></div>
+      </div>
       ${pkgTable.map((p, i) => `<div class="bk-pax" data-pkg="${i}" data-id="${p.id}" data-name="${esc(p.name)}" data-min="${p.minTravellers || 0}"${i ? " hidden" : ""}>${p.description ? `<p>${esc(p.description)}</p>` : ""}${p.categories.filter((x) => x.price != null && x.price >= 0).map((x, j) => `<div class="bk-row" data-price="${x.price}" data-original="${x.price}" data-category="${x.id ?? ""}" data-label="${esc(x.label)}" data-min="${x.min || 0}" data-max="${x.max ?? 30}" data-required="${x.required ? "1" : "0"}" data-groups="${esc(JSON.stringify(x.groups || []))}"><span>${esc(paxLabel(lang, x.label))}${x.ages ? ` <small>(${esc(x.ages)})</small>` : ""}</span><b>${price(lang, x.price)}</b><span class="bk-step bk-live"><button type="button" data-d="-1" aria-label="−">−</button><output>${j === 0 ? Math.min(x.max ?? 30, Math.max(x.min || 1, p.minTravellers || 1)) : 0}</output><button type="button" data-d="1" aria-label="+">+</button></span></div>`).join("")}</div>`).join("")}
       <p class="bk-total bk-live" aria-live="polite"></p>
       <a class="btn block disabled" data-book href="${bookingUrl(lang)}" aria-disabled="true" rel="noopener">${L.bk.add}</a>
