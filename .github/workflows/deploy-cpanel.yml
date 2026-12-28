@@ -96,7 +96,7 @@ jobs:
           mkdir -p "$bundle/admin" "$bundle/src"
           cp build.mjs package.json "$bundle/"
           cp -R src/{content,data,lib} "$bundle/src/"
-          cp admin/{index.php,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
+          cp admin/{index.php,ledger.php,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
           # Never overwrite server-managed catalogue edits, accounts or uploaded photographs.
           test ! -e "$bundle/src/data/management.json"
           printf '%s' '{"action":"snapshot"}' | node admin/catalogue.mjs > "$bundle/admin/snapshot.json"
@@ -111,6 +111,8 @@ jobs:
           put admin/reports.css -o admin/reports.css
           put admin/world.json -o admin/world.json
           put admin/admin.js -o admin/admin.js
+          put api/lib.php -o api/lib.php
+          put api/payments.php -o api/payments.php
           put api/book.php -o api/book.php
           put admin/online.php -o admin/index.php
           put admin/online.php -o admin/import-report.php

@@ -6,10 +6,13 @@ header('Cache-Control: no-store, private');
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-if(($_SERVER['HTTP_HOST']??'')!=='realistic-navy-boar.192-250-229-19.cpanel.site'||($_SERVER['HTTPS']??'')!=='on'){
+$host=$_SERVER['HTTP_HOST']??'';
+$live=$host==='excursionsticketsdirect.com'&&getenv('TD_ADMIN_LIVE')==='yes';
+if((!$live&&$host!=='realistic-navy-boar.192-250-229-19.cpanel.site')||($_SERVER['HTTPS']??'')!=='on'){
     http_response_code(403);exit;
 }
 define('TD_ADMIN_ONLINE',true);
+define('TD_ADMIN_LIVE',$live);
 $root=dirname(__DIR__,2).'/.td-panel';
 $dir=$root.'/local/datos';
 umask(0077);

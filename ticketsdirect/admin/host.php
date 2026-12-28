@@ -13,11 +13,17 @@ function preview_methods($dir){
     return $cfg+['charge'=>'deposit','stripe'=>'demo','paypal'=>'demo'];
 }
 function admin_payments($dir): array {
-    $cfg=preview_methods($dir);$methods=[];
+    if(TD_ADMIN_LIVE){
+        ledger_db($dir);
+        $profile=pay_settings();
+        $cfg=['charge'=>$profile['charge'],'stripe'=>$profile['stripe']['mode'],'paypal'=>$profile['paypal']['mode']];
+    }else $cfg=preview_methods($dir);
+    $methods=[];
     foreach(['stripe','paypal'] as $gateway)$methods[$gateway]=['mode'=>$cfg[$gateway],'available'=>false,'bound'=>false,'test'=>false];
-    return ['methods'=>$methods,'charge'=>$cfg['charge'],'rows'=>[],'date'=>null];
+    return ['methods'=>$methods,'charge'=>$cfg['charge'],'rows'=>ledger_payments($dir),'date'=>null];
 }
 function online_config(string $dir,array $req): void {
+    if(TD_ADMIN_LIVE)fail('La configuración de producción se gestiona en el alojamiento.',403);
     $cfg=preview_methods($dir);
     $name=$req['gateway']??'';
     $mode=$req['mode']??'';

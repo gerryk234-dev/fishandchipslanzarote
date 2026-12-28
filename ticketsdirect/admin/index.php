@@ -14,8 +14,9 @@ if(!in_array($path,['/admin/','/admin/api'],true)){http_response_code(404);exit;
 $base=dirname(__DIR__);
 $dir=$base.'/local/datos';
 $account=$dir.'/cuenta.json';
+$live=$online&&defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE;
 $local=is_file($base.'/LEEME-LOCAL.md');
-$origin=$online?'https://realistic-navy-boar.192-250-229-19.cpanel.site':'http://'.getenv('TD_HOST');
+$origin=$online?'https://'.$_SERVER['HTTP_HOST']:'http://'.getenv('TD_HOST');
 $identity=is_file($account)?json_decode(file_get_contents($account),true):null;
 if(!is_array($identity)||($identity['role']??'')!=='superadmin'||empty($identity['username'])||empty($identity['hash'])){
     http_response_code(503);exit('El acceso de administración aún no está configurado.');
@@ -31,34 +32,6 @@ function reply($data,$status=200){
     echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
 }
 function fail($msg,$status=422){reply(['error'=>$msg],$status);}
-function bookings($dir,$req){
-    $file=$dir.'/reservas.sqlite';
-    $write=$req['action']==='booking';
-    if(!is_file($file)&&!$write)return [];
-    $db=new PDO('sqlite:'.$file,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
-    $db->exec("CREATE TABLE IF NOT EXISTS admin_notes (reference TEXT PRIMARY KEY, note TEXT, revision INTEGER NOT NULL)");
-    if($write){
-        $status=$req['status']??'';
-        $ref=$req['ref']??'';
-        $note=$req['note']??'';
-        if(!in_array($status,['pending','confirmed','cancelled'],true)||!is_string($note)||mb_strlen($note)>3000||!is_string($ref))fail('Revisa el estado o la nota.');
-        $db->beginTransaction();
-        $check=$db->prepare('SELECT b.status,b.source,COALESCE(n.revision,0) rev FROM bookings b LEFT JOIN admin_notes n USING(reference) WHERE b.reference=?');
-        $check->execute([$ref]);$row=$check->fetch();
-        if(!$row||(int)$row['rev']!==($req['revision']??null)||$row['status']!==($req['before']??null)){
-            $db->rollBack();fail('La reserva ha cambiado. Recarga el panel.',409);
-        }
-        if(str_contains($row['source']??'','-')&&$status!==$row['status']&&$status!=='cancelled'){
-            $db->rollBack();fail('Las reservas de pasarela solo se confirman al verificar el cobro.');
-        }
-        $db->prepare("UPDATE bookings SET status=?,confirmed_at=CASE WHEN ?='confirmed' THEN COALESCE(confirmed_at,CURRENT_TIMESTAMP) ELSE NULL END WHERE reference=?")->execute([$status,$status,$ref]);
-        $db->prepare("INSERT INTO admin_notes(reference,note,revision) VALUES(?,?,1) ON CONFLICT(reference) DO UPDATE SET note=excluded.note,revision=revision+1")->execute([$ref,$note]);
-        $db->commit();return ['saved'=>true];
-    }
-    $rows=$db->query("SELECT b.reference,b.status,b.source,b.customer_name,b.customer_email,b.customer_phone,b.lang,b.hotel,b.pickup,b.notes,b.total,b.deposit,b.items_json,b.created_at,n.note,COALESCE(n.revision,0) revision FROM bookings b LEFT JOIN admin_notes n USING(reference) ORDER BY b.id DESC")->fetchAll();
-    foreach($rows as &$r){$r['items']=json_decode($r['items_json'],true);unset($r['items_json']);}
-    return $rows;
-}
 if($path==='/admin/api'){
     if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_ORIGIN']??'')!==$origin||
        !hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_TD_PANEL']??'')||(!isset($_FILES['photo'])&&!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json')))fail('Recarga el panel para continuar.',403);
@@ -109,9 +82,15 @@ if($path==='/admin/api'){
         session_destroy();reply(['ok'=>true]);
     }
     if($action==='logout'){session_destroy();reply(['ok'=>true]);}
-    $_SESSION['access']=time();
+    if($action!=='operations')$_SESSION['access']=time();
     session_write_close();
     try{
+        require_once __DIR__.'/ledger.php';
+        if($action==='operations'){
+            $data=['bookings'=>bookings($dir,$req),'rows'=>ledger_payments($dir)];
+            $version=hash('sha256',json_encode($data,JSON_THROW_ON_ERROR));
+            reply(($req['version']??'')===$version?['unchanged'=>true]:$data+['version'=>$version]);
+        }
         if($action==='snapshot'){
             $snapshot=$dir.'/estadisticas.json';
             $stats=is_file($snapshot)?json_decode(file_get_contents($snapshot),true,16):null;
@@ -132,7 +111,7 @@ if($path==='/admin/api'){
         if(proc_close($proc)!==0||!$out){
             if($online&&$action==='snapshot'&&is_file($base.'/admin/snapshot.json')){
                 $fallback=json_decode(file_get_contents($base.'/admin/snapshot.json'),true);
-                $fallback['payments']=admin_payments($dir);$fallback['bookings']=[];
+                $fallback['payments']=admin_payments($dir);$fallback['bookings']=bookings($dir,$req);
                 $fallback['readonly']=true;$fallback['reports']=$stats;reply($fallback);
             }
             throw new RuntimeException();
@@ -155,8 +134,8 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=reports2"></script></head>
-<body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
+<script type="module" src="/admin/admin.js?v=bookings1"></script></head>
+<body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">
  <section class="scenic"><div class="brand"><img src="/assets/brand/logo-round-96.webp" alt="">Tickets Direct</div>

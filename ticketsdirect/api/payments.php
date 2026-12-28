@@ -2,6 +2,9 @@
 declare(strict_types=1);
 require_once __DIR__.'/gateways.php';
 require_once __DIR__.'/quote.php';
+function pay_demo_allowed(): bool {
+    return pay_local()||(function_exists('pay_public_preview')&&pay_public_preview());
+}
 function pay_query(PDO $db,string $sql,array $args=[]): PDOStatement {
     $s=$db->prepare($sql);$s->execute($args);return $s;
 }
@@ -147,14 +150,15 @@ function pay_start(PDO $db,array $in,array $cfg,string $client): array {
             if($old['mode']!==$mode||$old['gateway']!==$gateway||(int)$old['amount']!==$amount||$old['payload']!==$encoded)throw new InvalidArgumentException('attempt_used');
             return $old;
         }
-        $ref='TD-'.gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(6)));
+        if($mode==='demo'&&!pay_demo_allowed())throw new RuntimeException('disabled');
+        $ref=($mode==='demo'?'DEMO-':'TD-').gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(6)));
         pay_query($db,"INSERT INTO td_payments (reference,client_hash,gateway,mode,state,lang,amount,total,expires,started,payload) VALUES(?,?,?,?,'creating',?,?,?,?,?,?)",
             [$ref,$client,$gateway,$mode,$lang,$amount,$total,time()+2100,time(),$encoded]);
         $p=pay_get($db,$ref);pay_reserve($db,$p,$slots);return $p;
     });
     if($p['state']!=='creating')return $p;
     try{
-        [$remote,$url]=pay_open($p);
+        [$remote,$url]=$mode==='demo'&&pay_demo_allowed()?['demo_'.$p['reference'],'']:pay_open($p);
     }catch(Throwable $e){
         // No approval URL has reached the buyer. Release the hold if this attempt never opened.
         pay_query($db,"UPDATE td_payments SET state='failed' WHERE reference=? AND state='creating'",[$p['reference']]);
@@ -193,7 +197,7 @@ function pay_check(PDO $db,array $p,bool $cancel=false): array {
     $ref=$p['reference'];$mode=$p['mode'];
     if(!in_array($p['state'],['open','capturing','expired'],true)||!$p['remote_id'])return $p;
     if($mode==='demo'){
-        if(!pay_local())throw new RuntimeException('disabled');
+        if(!pay_demo_allowed())throw new RuntimeException('disabled');
         if(!$cancel)return $p;
     }else{
         $key=pay_credentials($p['gateway'],$mode);

@@ -25,3 +25,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   INDEX idx_status (status),
   INDEX idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_notes (
+  reference VARCHAR(32) PRIMARY KEY,
+  note TEXT NOT NULL,
+  revision INT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

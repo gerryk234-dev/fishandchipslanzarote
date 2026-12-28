@@ -13,8 +13,15 @@ function td_config() {
 function td_db() {
   static $pdo = null;
   if ($pdo) return $pdo;
-  if(function_exists('pay_local')&&pay_local()){
-    $pdo=new PDO('sqlite:'.pay_dir().'/reservas.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+  $preview=function_exists('pay_public_preview')&&pay_public_preview();
+  if($preview||(function_exists('pay_local')&&pay_local())){
+    $directory=$preview?dirname(__DIR__,2).'/.td-panel/local/datos':pay_dir();
+    if($preview){
+      umask(0077);
+      if(!is_file($directory.'/cuenta.json')||realpath($directory)!==$directory)throw new RuntimeException('preview_storage');
+    }
+    $pdo=new PDO('sqlite:'.$directory.'/reservas.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $pdo->exec("PRAGMA busy_timeout=5000");
     $pdo->exec("CREATE TABLE IF NOT EXISTS bookings (
       id INTEGER PRIMARY KEY,reference TEXT NOT NULL UNIQUE,status TEXT,lang TEXT,customer_name TEXT,customer_email TEXT,
       customer_phone TEXT,hotel TEXT,pickup TEXT,notes TEXT,total NUMERIC,deposit NUMERIC,currency TEXT,items_json TEXT,

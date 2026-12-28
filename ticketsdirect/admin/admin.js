@@ -1,7 +1,7 @@
 import {mountReports} from './reports.js?v=2';
 import {icons} from './icons.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const env=document.body.dataset.env, online=document.body.dataset.online==='1';
+const env=document.body.dataset.env, online=document.body.dataset.online==='1', live=document.body.dataset.live==='1';
 const endpoint=online?'/admin/?api=1':'/admin/api';
 const esc=v=>String(v??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]));
 const icon=k=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]}</svg>`;
@@ -89,10 +89,10 @@ function home(){
  const alerts=list.filter(t=>selling(t)!=='open');
  const dates=Array.from({length:7},(_,i)=>plus(db.today,i));
  const counts=dates.map(d=>list.filter(t=>available(t,d)).length),max=Math.max(...counts,1);
- const stats=[['Pendientes anteriores',pending.length,'Tickets','bookings/pending','Revisar reservas'],['Importe confirmado',money(confirmed.reduce((s,b)=>s+Number(b.total),0)),'Wallet','bookings/confirmed','Valor de las reservas'],['Excursiones con fechas',list.length-alerts.length,'Ship','trip/open','De '+list.length+' en catálogo'],['Con salida hoy',counts[0],'CalendarDays','calendar','Hora de Canarias']];
+ const stats=[['Reservas confirmadas',confirmed.length,'Tickets','bookings/confirmed','Ver reservas'],[live?'Importe confirmado':'Importe de prueba',money(confirmed.reduce((s,b)=>s+Number(b.total),0)),'Wallet','bookings/confirmed','Valor de las reservas'],['Excursiones con fechas',list.length-alerts.length,'Ship','trip/open','De '+list.length+' en catálogo'],['Con salida hoy',counts[0],'CalendarDays','calendar','Hora de Canarias']];
  return heading('Resumen',fmt(db.today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · Lanzarote',button('Nueva excursión','edit:trip:new','Plus','primary'))+
  `<section id="reports" aria-label="Informes del sitio"></section>
- <div class="heading opsHeading"><div><h2>Operaciones · ${esc(env)}</h2><p>${online?'Catálogo de la web temporal. Las simulaciones no generan reservas reales.':'Indicadores de prueba de esta copia.'}</p></div></div>
+ <div class="heading opsHeading"><div><h2>Operaciones · ${esc(env)}</h2><p>${live?'Ventas del motor de reservas.':'Reservas de prueba guardadas en esta web. Sin cobros ni emisión de billetes reales.'}</p></div></div>
  <div class="stats">${stats.map(([label,value,i,k,info])=>`<a href="#${k}" class="card stat"><span>${label}</span><b>${esc(value)}</b><small>${info}</small><i>${icon(i)}</i></a>`).join('')}</div>
  <div class="dashboard"><section class="card"><div class="pad">${cardHead('Salidas de la semana','calendar','Calendario')}
  <p>Excursiones distintas con salida por día</p>
@@ -122,12 +122,14 @@ function tripList(){
  }).join(''));
 }
 function bookings(){
- return heading('Reservas','Reservas confirmadas tras el pago y registros anteriores de esta copia.',button('Exportar CSV','csv','Download'))+
+ return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',button('Exportar CSV','csv','Download'))+
  `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
 }
 const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
 function bookingList(rows){
- return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}</td><td>${esc(b.items[0]?.dateLabel)}</td><td>${money(b.total)}</td><td>${tag(stateNames[b.status],b.status)}</td></tr>`).join(''));
+ return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}<small class="payid">${esc(b.source?.includes('demo')?'Simulación':b.source)}</small></td>
+ <td>${b.items.map(t=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.reduce((n,p)=>n+Number(p.qty),0)} plazas</small>`).join('')}</td>
+ <td>${money(b.total)}<small class="payid">${b.status==='confirmed'?'Saldo '+money(Math.max(0,b.total-b.deposit)):''}</small></td><td>${tag(stateNames[b.status],b.status)}</td></tr>`).join(''));
 }
 function clients(){
  const map=new Map();
@@ -253,10 +255,11 @@ async function edit(kind,id,start){
 function editBooking(ref){
  const b=db.bookings.find(x=>x.reference===ref);
  dialog(ref,'Reserva · '+env,`<div class="notice">Cancelar una reserva libera su cupo. No genera un reembolso.</div>
- <h3>${esc(b.customer_name)}</h3><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
+ <h3>${esc(b.customer_name)}</h3><p>Registrada el ${esc(b.created_at)} UTC · ${esc(b.source)}</p><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
  ${b.items.map(i=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small></div>`).join('')}
  ${b.source?.includes('-')?tag(b.source.includes('demo')?'Simulación · sin cargo':'Pasarela · '+b.source,'pending'):''}
- <h3>Total ${money(b.total)} · ${b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
+ <h3>Total ${money(b.total)} · ${b.source?.includes('demo')?'Pago simulado':b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
+ ${b.status==='confirmed'?'<p>Saldo en destino <strong>'+money(Math.max(0,b.total-b.deposit))+'</strong></p>':''}
  <label>Estado<select name="status">${choices(Object.entries(stateNames).filter(([k])=>!b.source?.includes("-")||k===b.status||k==="cancelled"),b.status)}</select></label><label>Nota interna<textarea name="note" rows="4" maxlength="3000">${esc(b.note)}</textarea></label>`,
  async data=>{
   if(data.get('status')==='cancelled'&&b.status!=='cancelled'&&!confirm('¿Marcar esta reserva como cancelada?'))throw Error('No se ha cancelado.');
@@ -298,7 +301,27 @@ function csv(){
  const raw=values.map(row=>row.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+raw],{type:'text/csv;charset=utf-8'}));a.download='reservas-'+db.today+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-async function refresh(){db=await api('snapshot');shell();render()}
+let operationVersion='',checking=false;
+async function refresh(){db=await api('snapshot');operationVersion='';shell();render()}
+async function checkOperations(){
+ if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','payments','clients'].includes(active))return;
+ const initial=db;
+ checking=true;
+ try{
+  const result=await api('operations',{version:operationVersion});
+  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','payments','clients'].includes(active))return;
+  operationVersion=result.version;
+  const changed=JSON.stringify(db.bookings)!==JSON.stringify(result.bookings);
+  const transactions=JSON.stringify(db.payments.rows)!==JSON.stringify(result.rows);
+  const newest=result.bookings[0]?.reference;
+  const added=changed&&newest&&!db.bookings.some(b=>b.reference===newest);
+  db.bookings=result.bookings;db.payments.rows=result.rows;
+  if(active==='bookings'&&changed)$('#query').oninput();
+  else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&transactions)render();
+  if(added)notify('Nueva reserva · '+newest);
+ }catch{notify('No se han podido actualizar las reservas. Se volverá a intentar.')}
+ finally{checking=false}
+}
 async function handle(str){
  const [action,a,b,c]=str.split(':');
  if(action==='edit')return edit(a,b,c);
@@ -355,7 +378,8 @@ if(modal){
    if(e.key==='Enter'&&e.target.id==='find')$('#results button')?.click();
  });
  try{
-   db=await api('snapshot');shell();route();window.onhashchange=route;
+   db=await api('snapshot');shell();route();window.onhashchange=()=>{route();checkOperations()};
+   setInterval(checkOperations,15000);window.addEventListener('focus',checkOperations);document.addEventListener('visibilitychange',checkOperations);
  }catch(err){$('#view').textContent=err.message}
 }
 
@@ -379,17 +403,17 @@ function upload(){
 function paymentsPage(){
  const {charge,methods,rows,date}=db.payments;
  const labels={open:'En curso',creating:'Iniciando',capturing:'Verificando',paid:'Verificado',cancelled:'Cancelado',expired:'Caducado',review:'Revisar',failed:'Fallido'};
- return heading('Pagos','Cobro automático en euros · '+env,(online?'':button('Exportar configuración','paymentProfile','Download'))+button('Importe a cobrar','charge','SlidersHorizontal'))+
- `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>La reserva se confirma al verificar el pago. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${tag('Cobros reales bloqueados','pending')}</div>
+ return heading('Pagos','Cobro automático en euros · '+env,live?'':(online?'':button('Exportar configuración','paymentProfile','Download'))+button('Importe a cobrar','charge','SlidersHorizontal'))+
+ `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>La reserva se confirma al verificar el pago. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${live?tag('Dominio definitivo'):tag('Cobros reales bloqueados','pending')}</div>
  <div class="gateways">${Object.entries(methods).map(([name,m])=>`<section class="card pad">
  <div class="cardhead"><div class="provider ${name}">${providerName[name]}</div>${tag(paymentLabels[m.mode],m.mode==='test'?'open':'')}</div>
  <h3>${name==='stripe'?'Tarjeta bancaria':'Cuenta PayPal'}</h3>
  <p>${name==='stripe'?'Stripe Checkout · Visa y Mastercard':'PayPal Checkout · Pago con cuenta'}</p>
  <div class="source"><strong>${icon('Globe')} excursionsticketsdirect.com</strong>
- <p>${online?'Web temporal · Pagos simulados':m.bound?'Referencia de WordPress verificada el '+fmt(date,{dateStyle:'long'})+'.':m.available?'Referencia de WordPress desvinculada.':'Sin referencia de WordPress.'}</p>
- <p>${online?'Las cuentas reales se gestionan en el dominio definitivo.':m.test?'Pruebas verificadas el '+fmt(m.checked)+'.':'Sin credenciales de pruebas.'}</p></div>
- ${button('Configurar '+providerName[name],'gateway:'+name,'Settings')}</section>`).join('')}</div>
- <div class="card pad">${cardHead('Movimientos de pago','bookings','Reservas')}<p>${online?'Las simulaciones de esta web son privadas de cada navegador y no generan reservas reales.':'Últimas 500 operaciones. Una cancelación de reserva no reembolsa el dinero.'}</p>
+ <p>${live?'Perfil privado de producción':online?'Web temporal · Pagos simulados':m.bound?'Referencia de WordPress verificada el '+fmt(date,{dateStyle:'long'})+'.':m.available?'Referencia de WordPress desvinculada.':'Sin referencia de WordPress.'}</p>
+ <p>${live?'Configuración gestionada en el servidor.':online?'Las cuentas reales se gestionan en el dominio definitivo.':m.test?'Pruebas verificadas el '+fmt(m.checked)+'.':'Sin credenciales de pruebas.'}</p></div>
+ ${live?'':button('Configurar '+providerName[name],'gateway:'+name,'Settings')}</section>`).join('')}</div>
+ <div class="card pad">${cardHead('Movimientos de pago','bookings','Reservas')}<p>${online&&!live?'Pruebas guardadas en esta web. Pulsa la referencia para abrir la reserva confirmada.':'Últimas 500 operaciones. Una cancelación de reserva no reembolsa el dinero.'}</p>
  ${!rows.length?empty('Todavía no hay operaciones.'):table(['Referencia','Fecha','Pasarela','Importe','Estado',''],rows.map(r=>`<tr>
  <td>${r.booking_status?button(r.reference,'booking:'+r.reference,'','plain'):esc(r.reference)}<small class="payid">${esc(r.payment_id||r.remote_id||'')}</small></td>
  <td>${new Date(r.started*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Atlantic/Canary'})}</td>

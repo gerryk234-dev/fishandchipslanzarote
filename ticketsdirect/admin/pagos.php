@@ -12,13 +12,7 @@ function admin_payments($dir): array {
         $methods[$gateway]=['mode'=>$m['mode'],'bound'=>$present&&($m['linked']??true),'available'=>$present,
             'test'=>!empty($m['test']),'checked'=>$m['checked']??null,'webhook'=>!empty($m['hook'])];
     }
-    $rows=[];
-    if(is_file($dir.'/reservas.sqlite')){
-        $db=new PDO('sqlite:'.$dir.'/reservas.sqlite');
-        pay_schema($db);pay_clean($db);
-        $rows=$db->query("SELECT p.reference,p.gateway,p.mode,p.state,p.amount,p.total,p.started,p.remote_id,p.payment_id,b.status AS booking_status
-          FROM td_payments p LEFT JOIN bookings b ON p.reference=b.reference ORDER BY started DESC LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
-    }
+    $rows=ledger_payments($dir);
     return ['methods'=>$methods,'charge'=>$cfg['charge'],'rows'=>$rows,'date'=>$pins['checked']??null];
 }
 function admin_save_method(array $req): void {

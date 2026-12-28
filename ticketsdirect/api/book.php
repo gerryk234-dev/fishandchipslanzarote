@@ -5,39 +5,10 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/payments.php';
 function pay_json($body){echo json_encode($body,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);exit;}
-// The public staging domain uses disposable sessions only. Never open a database or gateway here.
+// Staging uses the private test ledger and never contacts a payment provider.
 const TD_PREVIEW_HOST='realistic-navy-boar.192-250-229-19.cpanel.site';
 function pay_public_preview(): bool {
     return ($_SERVER['HTTP_HOST']??'')===TD_PREVIEW_HOST && ($_SERVER['HTTPS']??'')==='on';
-}
-function pay_preview_action(array $input,array $cfg,string $client): array {
-    if(!pay_public_preview())throw new RuntimeException('preview_disabled');
-    session_name('TDPreview');
-    session_set_cookie_params(['path'=>'/api/','secure'=>true,'httponly'=>true,'samesite'=>'Strict']);
-    if(!session_start(['use_strict_mode'=>1,'use_only_cookies'=>1]))throw new RuntimeException('session');
-    $action=$input['action'];
-    $p=$_SESSION['preview'][$client]??null;
-    if($action==='start'){
-        $input['customer']=['name'=>'Demo','email'=>'demo@example.invalid','phone'=>'000000000'];
-        [$gateway,$mode,$lang,$total,$amount,$payload]=pay_prepare($input,$cfg);
-        td_check($mode==='demo');
-        $encoded=json_encode(['items'=>$payload['items']],JSON_THROW_ON_ERROR);
-        if($p&&($gateway!==$p['gateway']||$amount!==$p['amount']||$encoded!==$p['payload']))throw new InvalidArgumentException('attempt_used');
-        if(!$p){
-            $p=compact('gateway','mode','total','amount')+['reference'=>'DEMO-'.strtoupper(bin2hex(random_bytes(6))),
-                'state'=>'open','expires'=>time()+2100,'payload'=>$encoded,'checkout_url'=>''];
-        }
-    }
-    if(!$p)td_fail(404,'not_found');
-    if($p['state']==='open'){
-        if($p['expires']<=time())$p['state']='expired';
-        elseif($action==='simulate')$p['state']='paid';
-        elseif($action==='cancel'&&($input['returnOrder']??$p['reference'])===$p['reference'])$p['state']='cancelled';
-    }
-    $_SESSION['preview'][$client]=$p;
-    $_SESSION['preview']=array_slice($_SESSION['preview'],-5,null,true);
-    session_write_close();
-    return pay_public($p);
 }
 try{
     $preview=pay_public_preview();
@@ -58,7 +29,7 @@ try{
             if(!is_file($file))td_fail(404,'trip');
             $trip=json_decode(file_get_contents($file),true,64,JSON_THROW_ON_ERROR);
             $db=null;
-            if(!$preview&&(!pay_local()||is_file(pay_dir().'/reservas.sqlite'))){
+            if($preview||!pay_local()||is_file(pay_dir().'/reservas.sqlite')){
                 $db=td_db();pay_schema($db);
             }
             $trip['charge']=$cfg['charge'];
@@ -104,14 +75,17 @@ try{
     if(!in_array($action,['start','status','cancel','simulate'],true))td_fail(400,'payment_required');
     if(!preg_match('/^[a-f0-9]{64}$/D',$input['attempt']??''))td_fail(400,'attempt');
     $client=hash('sha256',$input['attempt']);
-    if($preview)pay_json(pay_preview_action($input,$cfg,$client));
+    if($preview){
+        // Keep only sample details, regardless of the contents sent by a browser.
+        $input['customer']=['name'=>'Viajero de prueba','email'=>'demo@example.invalid','phone'=>'000000000'];
+    }
     $db=td_db();pay_schema($db);
     if($action==='start')pay_json(pay_public(pay_start($db,$input,$cfg,$client)));
     $p=pay_query($db,'SELECT * FROM td_payments WHERE client_hash=?',[$client])->fetch(PDO::FETCH_ASSOC);
-    if(!$p)td_fail(404,'not_found');
+    if(!$p||($preview&&$p['mode']!=='demo'))td_fail(404,'not_found');
     if($action==='cancel'&&isset($input['returnOrder'])&&$input['returnOrder']!==$p['reference'])$action='status';
     if($action==='simulate'){
-        if(!pay_local()||$p['mode']!=='demo'||$cfg[$p['gateway']]['mode']!=='demo')td_fail(403,'demo_disabled');
+        if(!pay_demo_allowed()||$p['mode']!=='demo'||$cfg[$p['gateway']]['mode']!=='demo')td_fail(403,'demo_disabled');
         pay_clean($db);$p=pay_get($db,$p['reference']);
         if($p['state']==='open')$p=pay_finish($db,$p['reference'],'demo-'.bin2hex(random_bytes(10)));
     }else{
