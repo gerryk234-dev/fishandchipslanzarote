@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.1.0",
+    "pdfmake": "0.2.23",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

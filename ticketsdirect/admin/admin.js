@@ -125,7 +125,7 @@ function bookings(){
  return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',(filter==='cancelled'?button('Todas las reservas','go:bookings','Tickets'):button('Cancelaciones y devoluciones','go:bookings/cancelled','Wallet'))+button('Exportar CSV','csv','Download'))+
  `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
 }
-const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
+const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...Object.values(b.tickets||{}).map(t=>t.number),...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
 function redrawBookings(){
  const items=matching();
  $('#count').textContent=items.length+' reservas';
@@ -133,7 +133,7 @@ function redrawBookings(){
 }
 function bookingList(rows){
  return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}<small class="payid">${esc(b.source?.includes('demo')?'Simulación':b.source)}</small></td>
- <td>${b.items.map(t=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.map(p=>esc(p.qty+' × '+p.label)).join(' · ')}</small>`).join('')}</td>
+ <td>${b.items.map((t,i)=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.map(p=>esc(p.qty+' × '+p.label)).join(' · ')}</small>${ticketButton(b,i)}`).join('')}</td>
  <td>${money(b.total)}<small class="payid">${b.status==='confirmed'?'Saldo '+money(Math.max(0,b.total-b.deposit)):''}</small></td><td>${tag(stateNames[b.status],b.status)}${refundBadge(b)}</td></tr>`).join(''));
 }
 function clients(){
@@ -325,12 +325,63 @@ function refundDialog(ref,verify){
    return {reopenBooking:ref,message:(demo?'Simulación · ':'')+refundStates[result.state]};
  },action);
 }
+function ticketButton(b,line,detail=false){
+ const t=b.tickets?.[line];
+ if(b.status==='cancelled')return t?'<p>'+tag('E-ticket anulado','cancelled')+' '+esc(t.number)+'</p>':'';
+ if(b.status!=='confirmed'||!b.source?.includes('-'))return '';
+ const action=b.reference+':'+line;
+ return '<div class="ticket-actions">'+(t?
+   button('Descargar PDF','ticketPdf:'+action,'Download')+button('Editar e-ticket','ticket:'+action,'','plain'):
+   button('Crear e-ticket','ticket:'+action,'Tickets',detail?'primary':''))+'</div>'+
+   (t&&detail?'<small>'+esc(t.number)+' · v'+esc(t.revision)+' · '+recordDate(t.issued_at)+' · '+esc(t.actor)+'</small>':'');
+}
+async function ticketDialog(ref,line,downloadOnly){
+ if(!downloadOnly&&dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
+ const query={ref,line};
+ let ticket;
+ busy=true;
+ try{
+  ticket=await api('ticket',query);
+  if(downloadOnly){
+   if(!ticket.token)throw Error('Todavía no se ha emitido este e-ticket.');
+   const pdf=await import('./ticket-pdf.js?v=1');
+   notify('Preparando PDF…');await pdf.download(ticket);notify('PDF preparado');
+   return;
+  }
+ }finally{busy=false}
+ const {document:d,revision}=ticket,m=d.manual;
+ if(modal.open)modal.close();
+ const input=(key,label,max,attrs='')=>`<label>${label}<input name="${key}" maxlength="${max}" value="${esc(m[key])}" ${attrs}></label>`;
+ dialog(revision?'Editar e-ticket':'Crear e-ticket',ref,`
+ <section class="ticket-summary">
+  ${tag(d.demo?'Simulación · Sin validez':'Reserva confirmada',d.demo?'pending':'confirmed')}
+  <h3>${esc(d.tour)}</h3><p>${esc(d.departure)} · ${esc(d.package)}</p>
+  <div class="ticket-client"><strong>${esc(d.customer)}</strong><p>${esc(d.email)} · ${esc(d.phone)}</p></div>
+  <p>${d.rates.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</p>
+  <div class="ticket-totals">${[['Total',d.total],['Pagado',d.paid],['Pendiente',d.total-d.paid]].map(([label,value])=>`<div><small>${label}</small><strong>${money(value/100)}</strong></div>`).join('')}</div>
+ </section>
+ <div class="ticket-fields">
+ ${input('locator','Localizador del proveedor',70,'required pattern=".*\\S.*"')}${input('language','Idioma de la excursión',45)}
+ ${input('hotel','Hotel y habitación',200)}${input('country','País',80)}
+ ${input('point','Punto de recogida',240)}${input('time','Hora de recogida',5,'type="time"')}
+ </div>
+ <label>Notas para el viajero<textarea name="notes" rows="2" maxlength="700">${esc(m.notes)}</textarea></label>
+ <p>${revision?'Si modificas el e-ticket se sustituirá el QR anterior. ':''}El PDF se descargará sin enviar correos ni mensajes.</p>`,
+ async data=>{
+  const pdf=await import('./ticket-pdf.js?v=1');
+  await pdf.ready();
+  const saved=await api('issueTicket',{...query,manual:Object.fromEntries(data),revision});
+  try{await pdf.download(saved)}
+  catch{return {reopenBooking:ref,message:'E-ticket guardado. Vuelve a pulsar Descargar PDF.'}}
+  return {reopenBooking:ref,message:'E-ticket guardado · PDF preparado'};
+ },revision?'Guardar y descargar PDF':'Emitir y descargar PDF');
+}
 function editBooking(ref){
  const b=db.bookings.find(x=>x.reference===ref);
  const cancelled=b.status==='cancelled', c=b.cancellation;
  dialog(ref,'Reserva · '+env,`<div class="notice">${cancelled?'Reserva cancelada'+(c?' · '+recordDate(c.cancelled_at)+' · '+esc(c.actor)+(c.reason?'<br>'+esc(c.reason):''):''):'La cancelación libera las plazas de toda la reserva. Después podrás gestionar la devolución.'}</div>
  <h3>${esc(b.customer_name)}</h3><p>Registrada el ${esc(b.created_at)} UTC · ${esc(b.source)}</p><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
- ${b.items.map(i=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small></div>`).join('')}
+ ${b.items.map((i,n)=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small>${ticketButton(b,n,true)}</div>`).join('')}
  ${b.source?.includes('-')?tag(b.source.includes('demo')?'Simulación · sin cargo':'Pasarela · '+b.source,'pending'):''}
  <h3>Total ${money(b.total)} · ${b.source?.includes('demo')?'Pago simulado':b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
  ${b.status==='confirmed'?'<p>Saldo en destino <strong>'+money(Math.max(0,b.total-b.deposit))+'</strong></p>':''}
@@ -340,7 +391,7 @@ function editBooking(ref){
  async data=>{
   const cancel=data.get('status')==='cancelled'&&!cancelled;
   if(cancel&&!String(data.get('reason')).trim())throw Error('Indica el motivo de la cancelación.');
-  if(cancel&&!confirm('¿Cancelar todas las excursiones de '+ref+' y liberar las plazas? El dinero se devuelve en un paso aparte.'))throw Error('No se ha cancelado.');
+  if(cancel&&!confirm('¿Cancelar todas las excursiones de '+ref+' y liberar las plazas? Se anularán sus e-tickets. El dinero se devuelve en un paso aparte.'))throw Error('No se ha cancelado.');
   await api('booking',{ref,revision:b.revision,before:b.status,...Object.fromEntries(data)});
   if(cancel)return {reopenBooking:ref,message:'Reserva cancelada · Plazas liberadas'};
  });
@@ -415,6 +466,7 @@ async function handle(str){
  const [action,a,b,c]=str.split(':');
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
+ if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf');
  if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');
  if(action==='menu')document.body.classList.toggle('show');
  if(action==='close')closeModal();

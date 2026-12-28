@@ -40,6 +40,7 @@ jobs:
         env:
           DEPLOY_PREVIEW: "1"
         run: |
+          npm ci --omit=dev --ignore-scripts --no-fund --no-audit
           node build.mjs
           node scripts/check-seo.mjs
           rm -f -- dist/api/README.md dist/api/schema.sql dist/api/config.sample.php
@@ -96,7 +97,7 @@ jobs:
           mkdir -p "$bundle/admin" "$bundle/src"
           cp build.mjs package.json "$bundle/"
           cp -R src/{content,data,lib} "$bundle/src/"
-          cp admin/{index.php,ledger.php,refunds.php,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
+          cp admin/{index.php,ledger.php,refunds.php,tickets.php,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
           # Never overwrite server-managed catalogue edits, accounts or uploaded photographs.
           test ! -e "$bundle/src/data/management.json"
           printf '%s' '{"action":"snapshot"}' | node admin/catalogue.mjs > "$bundle/admin/snapshot.json"
@@ -110,6 +111,10 @@ jobs:
           put admin/reports.js -o admin/reports.js
           put admin/reports.css -o admin/reports.css
           put admin/world.json -o admin/world.json
+          put node_modules/pdfmake/build/pdfmake.min.js -o admin/pdfmake.min.js
+          put node_modules/pdfmake/build/vfs_fonts.js -o admin/vfs_fonts.js
+          put node_modules/pdfmake/LICENSE -o admin/pdfmake-license.txt
+          put admin/ticket-pdf.js -o admin/ticket-pdf.js
           put admin/admin.js -o admin/admin.js
           put api/lib.php -o api/lib.php
           put api/payments.php -o api/payments.php

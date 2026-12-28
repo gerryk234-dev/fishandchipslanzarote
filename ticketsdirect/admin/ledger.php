@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/refunds.php';
-// Only the authenticated panel loads this module. Never mix live sales with a test ledger.
-function ledger_db(string $dir): ?PDO {
+require_once __DIR__.'/tickets.php';
+// QR lookups must not initialise or modify storage.
+function ledger_db(string $dir,bool $init=true): ?PDO {
     if(defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE){
         $root=rtrim($_SERVER['DOCUMENT_ROOT'],'/');
         $api=is_file($root.'/_td-release/api/book.php')?$root.'/_td-release/api':$root.'/api';
@@ -10,7 +11,9 @@ function ledger_db(string $dir): ?PDO {
         require_once $api.'/payments.php';
         $db=td_db();
         if($db->getAttribute(PDO::ATTR_DRIVER_NAME)!=='mysql')throw new RuntimeException('Unexpected live store');
+        if(!$init)return $db;
         pay_schema($db);
+        ticket_schema($db);
         refund_schema($db);
         return $db;
     }
@@ -18,6 +21,8 @@ function ledger_db(string $dir): ?PDO {
     if(!is_file($file))return null;
     $db=new PDO('sqlite:'.$file,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout=5000');
+    if(!$init)return $db;
+    ticket_schema($db);
     $db->exec("CREATE TABLE IF NOT EXISTS admin_notes (reference TEXT PRIMARY KEY, note TEXT, revision INTEGER NOT NULL)");
     refund_schema($db);
     return $db;
@@ -73,5 +78,6 @@ function bookings($dir,$req,string $actor='Sistema'){
     foreach($rows as &$r){$r['items']=json_decode($r['items_json'],true);unset($r['items_json']);}
     unset($r);
     refund_attach($db,$rows);
+    ticket_attach($db,$rows);
     return $rows;
 }

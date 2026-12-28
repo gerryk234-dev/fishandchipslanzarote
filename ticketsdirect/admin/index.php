@@ -7,12 +7,23 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
 if($path==='/admin'){header('Location: /admin/');exit;}
+if(!$online&&in_array($path,['/admin/pdfmake.min.js','/admin/vfs_fonts.js'],true)){
+    header('Content-Type: text/javascript; charset=utf-8');
+    readfile(dirname(__DIR__).'/node_modules/pdfmake/build/'.basename($path));exit;
+}
+if($path==='/admin/ticket-pdf.js'){
+    header('Content-Type: text/javascript; charset=utf-8');readfile(__DIR__.'/ticket-pdf.js');exit;
+}
 foreach(['admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript','reports.js'=>'text/javascript','reports.css'=>'text/css','world.json'=>'application/json'] as $name=>$mime){
     if($path==='/admin/'.$name){header("Content-Type: $mime; charset=utf-8");readfile(__DIR__.'/'.$name);exit;}
 }
 if(!in_array($path,['/admin/','/admin/api'],true)){http_response_code(404);exit;}
 $base=dirname(__DIR__);
 $dir=$base.'/local/datos';
+if($path==='/admin/'&&isset($_GET['ticket'])){
+    require_once __DIR__.'/ledger.php';
+    ticket_verify($dir,$_GET['ticket']);
+}
 $account=$dir.'/cuenta.json';
 $live=$online&&defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE;
 $local=is_file($base.'/LEEME-LOCAL.md');
@@ -99,6 +110,12 @@ if($path==='/admin/api'){
         if($online&&in_array($action,['gateway','charge','recheck'],true))online_config($dir,$req);
         if(!$online&&in_array($action,['snapshot','gateway','charge','recheck'],true))require __DIR__.'/pagos.php';
         if($action==='booking')reply(bookings($dir,$req,$identity['username']));
+        if(in_array($action,['ticket','issueTicket'],true)){
+            $db=ledger_db($dir);
+            if(!$db)fail('No hay reservas registradas.');
+            try{reply(ticket_action($db,$req,$identity['username']));}
+            catch(DomainException $e){fail($e->getMessage(),409);}
+        }
         if(in_array($action,['refund','refundStatus'],true)){
             $db=ledger_db($dir);
             if(!$db)fail('No hay reservas registradas.');
@@ -139,9 +156,9 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
-<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=refunds1">
+<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=tickets1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=refunds1"></script></head>
+<script type="module" src="/admin/admin.js?v=tickets1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

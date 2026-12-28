@@ -1,0 +1,50 @@
+<?php
+declare(strict_types=1);
+// No credentials, real bookings or payment requests.
+if(PHP_SAPI!=='cli')exit(1);
+require __DIR__.'/../admin/ledger.php';
+require __DIR__.'/../dist/api/payments.php';
+function check_ticket(bool $ok):void{if(!$ok)throw new RuntimeException('Ticket test failed at '.debug_backtrace()[0]['line']);}
+function rejects_ticket(callable $fn):void{
+    try{$fn();}catch(DomainException $ex){return;}
+    throw new RuntimeException('Expected ticket action to fail');
+}
+$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+pay_schema($db);
+ticket_schema($db);
+$db->exec('CREATE TABLE bookings(reference TEXT PRIMARY KEY, status, customer_name,customer_email,customer_phone,hotel,pickup,lang,total,deposit,currency,items_json,source)');
+$item=['name'=>'Prueba','pkgName'=>'Ruta','dateLabel'=>'2030-07-07','pax'=>[['label'=>'Adult','qty'=>2,'price'=>15.55]],'payment'=>['type'=>'percent','value'=>25]];
+$items=[$item,array_replace($item,['payment'=>['type'=>'per-traveller','value'=>5]])];
+check_ticket(ticket_amounts($items,0,6220,6220)['paid']===3110);
+rejects_ticket(fn()=>ticket_amounts($items,0,6220,2000));
+ticket_query($db,"INSERT INTO bookings VALUES('DEMO-1','confirmed','Prueba','test@example.invalid','0','','','es',62.2,17.78,'EUR',?,'stripe-demo')",[json_encode($items)]);
+ticket_query($db,"INSERT INTO td_payments(reference,client_hash,gateway,mode,state,amount,total,expires,started,payload,lang,payment_id)
+    VALUES('DEMO-1','fixture','stripe','demo','paid',1778,6220,1,1,'{}','es','test')");
+$go=fn($changes=[])=>ticket_action($db,$changes+['ref'=>'DEMO-1','action'=>'issueTicket','line'=>0,'revision'=>0,'manual'=>['locator'=>'ABC']], 'Equipo');
+check_ticket(!$go(['action'=>'ticket'])['token']);
+rejects_ticket(fn()=>$go(['manual'=>['locator'=>' ']]));
+rejects_ticket(fn()=>$go(['manual'=>['locator'=>'ABC','time'=>'25:30']]));
+rejects_ticket(fn()=>$go(['line'=>2]));
+$one=$go(['total'=>999,'customer'=>'bad']);
+$two=$go(['line'=>1]);
+check_ticket($one['document']['paid']===778&&$two['document']['paid']===1000);
+check_ticket($one['document']['total']===3110&&$one['document']['customer']==='Prueba'&&$one['document']['demo']);
+check_ticket($one['document']['number']!==$two['document']['number']);
+rejects_ticket(fn()=>$go());
+check_ticket($go(['revision'=>1])['token']===$one['token']);
+$edit=$go(['manual'=>['locator'=>'ABC2'],'revision'=>1]);
+check_ticket($edit['document']['number']===$one['document']['number']&&$edit['revision']===2);
+check_ticket(!ticket_status($db,$one['token']));
+$status=ticket_status($db,$edit['token']);
+check_ticket($status['active']&&$status['units']==='2 × Adult'&&!isset($status['email'])&&!isset($status['reference']));
+$rows=[['reference'=>'DEMO-1']];ticket_attach($db,$rows);
+check_ticket(count($rows[0]['tickets'])===2&&!isset($rows[0]['tickets'][0]['token']));
+$db->exec("UPDATE td_payments SET state='review'");
+rejects_ticket(fn()=>$go(['action'=>'ticket']));
+$db->exec("UPDATE td_payments SET state='paid'");
+foreach(['pending','cancelled'] as $state){
+    $db->exec("UPDATE bookings SET status='$state'");
+    rejects_ticket(fn()=>$go(['revision'=>2]));
+    check_ticket(!ticket_status($db,$two['token'])['active']&&!ticket_status($db,$edit['token'])['active']);
+}
+echo "OK: two trips, advance, full payment, validation, duplicate, revision, QR, privacy, cancellation.\n";

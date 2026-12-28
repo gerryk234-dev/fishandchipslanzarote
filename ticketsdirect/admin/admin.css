@@ -127,3 +127,16 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
 .refund-log p{margin:6px 0}
 .refund-log small{display:block;color:var(--muted)}
 @media(max-width:540px){.refund-amounts{grid-template-columns:1fr}.refund-amounts div{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px}.refund-amounts strong{font-size:16px;margin:0}.refund-box{padding:12px}.refund-box button{width:100%}}
+.ticket-actions{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.ticket-actions button{font-size:13px;min-height:34px;padding:6px 10px}
+.ticket-summary{background:#f4f8f8;border:1px solid #dfeaea;border-radius:14px;padding:17px;margin:16px 0 0;overflow-wrap:anywhere}
+.ticket-summary h3{margin:10px 0 2px}
+.ticket-client{border-top:1px dashed #cbdcde;margin:12px 0;padding-top:12px}
+.ticket-totals,.ticket-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ticket-totals{margin-top:14px}
+.ticket-totals div{display:grid;gap:2px;color:var(--deep)}
+.ticket-totals div:last-child{color:var(--lava)}
+.ticket-fields{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 15px}
+.ticket-fields label{margin-bottom:0}
+.ticket-fields input{min-width:0}
+@media(max-width:520px){.ticket-fields{grid-template-columns:1fr}.ticket-summary{padding:13px}.ticket-totals{gap:4px}.ticket-totals small{font-size:12px}.ticket-totals strong{font-size:14px}#form:has(.ticket-summary) .modalfoot{gap:6px}}
