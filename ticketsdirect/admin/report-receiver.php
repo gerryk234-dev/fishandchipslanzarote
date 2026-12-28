@@ -32,4 +32,4 @@ $last=is_file($file)?json_decode(file_get_contents($file),true):[];
 if(($last['created']??0)>$data['created']){http_response_code(409);exit;}
 if(file_put_contents($file.'.tmp',$body,LOCK_EX)!==strlen($body)||!rename($file.'.tmp',$file)){http_response_code(503);exit;}
 header('Content-Type: text/plain');
-echo 'stored';
+exit('stored');
