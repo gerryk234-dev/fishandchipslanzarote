@@ -122,7 +122,7 @@ function tripList(){
  }).join(''));
 }
 function bookings(){
- return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',button('Exportar CSV','csv','Download'))+
+ return heading('Reservas',live?'Las reservas se confirman al verificar el cobro.':'Reservas de prueba guardadas tras el pago simulado o de prueba. Se actualizan automáticamente.',(filter==='cancelled'?button('Todas las reservas','go:bookings','Tickets'):button('Cancelaciones y devoluciones','go:bookings/cancelled','Wallet'))+button('Exportar CSV','csv','Download'))+
  `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
 }
 const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
@@ -134,7 +134,7 @@ function redrawBookings(){
 function bookingList(rows){
  return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}<small class="payid">${esc(b.source?.includes('demo')?'Simulación':b.source)}</small></td>
  <td>${b.items.map(t=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.map(p=>esc(p.qty+' × '+p.label)).join(' · ')}</small>`).join('')}</td>
- <td>${money(b.total)}<small class="payid">${b.status==='confirmed'?'Saldo '+money(Math.max(0,b.total-b.deposit)):''}</small></td><td>${tag(stateNames[b.status],b.status)}</td></tr>`).join(''));
+ <td>${money(b.total)}<small class="payid">${b.status==='confirmed'?'Saldo '+money(Math.max(0,b.total-b.deposit)):''}</small></td><td>${tag(stateNames[b.status],b.status)}${refundBadge(b)}</td></tr>`).join(''));
 }
 function clients(){
  const map=new Map();
@@ -215,8 +215,10 @@ function dialog(title,subtitle,body,save,submit='Guardar cambios'){
    const old=btn.innerHTML;
    try{
     busy=true;btn.disabled=true;btn.textContent='Guardando…';$('#modal [role=alert]').textContent='';
-    await save(new FormData(f));
-    dirty=false;modal.close();await refresh();notify('Cambios guardados en '+env);
+    const response=await save(new FormData(f));
+    dirty=false;modal.close();await refresh();
+    if(response?.reopenBooking)editBooking(response.reopenBooking);
+    notify(response?.message||'Cambios guardados en '+env);
    }catch(err){report(err)}finally{busy=false;btn.disabled=false;btn.innerHTML=old}
  };
 }
@@ -257,19 +259,101 @@ async function edit(kind,id,start){
  },id==='new'?'Crear y guardar':'Guardar cambios');
  showTab(tabs.includes(start)?start:tabs[0]);
 }
+function refundLabel(r){
+ if(!r)return '';
+ if(r.pending)return r.history[0].state==='review'?'Revisar devolución':'Devolución pendiente';
+ if(r.returned===r.paid)return 'Devuelto';
+ if(r.history[0]?.state==='failed')return 'Devolución fallida';
+ return r.returned?'Devolución parcial':'Sin devolver';
+}
+function refundBadge(b){
+ const r=b?.refund;
+ if(!r)return '';
+ const tone=r.pending||r.history[0]?.state==='failed'?'pending':r.returned?'confirmed':'';
+ return '<div class="refund-badge">'+tag(refundLabel(r),tone)+(r.returned?'<small>'+money(r.returned/100)+'</small>':'')+'</div>';
+}
+const refundStates={processing:'En curso',pending:'Pendiente',review:'Por verificar',succeeded:'Devuelto',failed:'Fallido'};
+const recordDate=stamp=>new Date(stamp*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Atlantic/Canary'});
+function refundPanel(b){
+ const r=b.refund;
+ if(!r)return '<p class="notice">Sin pago verificado en este motor. No se puede tramitar una devolución desde esta ficha.</p>';
+ const pending=r.history.find(row=>['processing','pending','review'].includes(row.state));
+ const action=r.mode==='demo'?'Simular devolución':r.mode==='test'?'Devolver en pruebas':'Devolver dinero';
+ return `<section class="refund-box">
+ <div class="cardhead"><h3>Devoluciones · ${providerName[r.gateway]}</h3>${tag(paymentLabels[r.mode])}</div>
+ <div class="refund-amounts">${[['Cobrado',r.paid],['Devuelto',r.returned],['Disponible',r.available]].map(([label,v])=>`<div><small>${label}</small><strong>${money(v/100)}</strong></div>`).join('')}</div>
+ ${!r.enabled?'<p>La pasarela no está habilitada en este entorno.</p>':pending?
+ `<p>Hay una devolución de ${money(r.pending/100)} sin confirmar. Comprueba su estado antes de solicitar otra.</p>${button('Comprobar devolución','refundStatus:'+b.reference,'RefreshCw')}`:
+ r.available?button(action,'refund:'+b.reference,'Wallet','primary'):tag('Importe íntegro devuelto','confirmed')}
+ ${r.history.map(h=>`<div class="refund-log">${tag(refundStates[h.state],h.state==='succeeded'?'confirmed':'pending')} <strong>${money(h.amount/100)}</strong>
+ <p>${esc(h.reason)}</p><small>${recordDate(h.created)} · ${esc(h.actor)} · Hora canaria</small>
+ <small>${esc(h.id)}${h.provider_id?' · '+esc(h.provider_id):''}</small></div>`).join('')}
+ </section>`;
+}
+function refundDialog(ref,verify){
+ const b=db.bookings.find(item=>item.reference===ref),r=b?.refund;
+ if(!r?.enabled||b.status!=='cancelled')return;
+ if(dirty&&!confirm('¿Descartar los cambios de la nota interna?'))return;
+ const issue=r.history.find(h=>['processing','pending','review'].includes(h.state));
+ if(verify?!issue:r.pending||!r.available)return;
+ modal.close();
+ const max=(r.available/100).toFixed(2),demo=r.mode==='demo',real=r.mode==='live';
+ const provider=providerName[r.gateway];
+ const action=verify?'Comprobar estado':demo?'Simular devolución':real?'Confirmar devolución':'Devolver en pruebas';
+ dialog(verify?'Verificar devolución':'Devolver dinero',ref+' · '+provider+' · '+paymentLabels[r.mode],
+ `<h3>${esc(b.customer_name)}</h3><p>${b.items.map(t=>esc(t.name)+' · '+esc(t.dateLabel)).join('<br>')}</p>
+ <div class="notice">${real?'El importe volverá al método de pago original.':'Prueba sin movimiento de dinero real.'} ${verify?'Solo se consultará el estado de la operación.':'Saldo disponible para devolver <strong>'+money(r.available/100)+'</strong>.'}</div>
+ ${verify?`<p>${esc(issue.id)} · ${money(issue.amount/100)}</p>${!issue.provider_id&&!demo?`<label>Identificador de devolución de ${provider}<input name="provider" required maxlength="160" autocomplete="off"></label>`:''}`:
+ `<label>Importe a devolver (€)<input name="amount" inputmode="decimal" required maxlength="10" value="${max.replace('.',',')}"></label>
+ <small>Deja el saldo completo o escribe un importe menor para una devolución parcial.</small>
+ <label>Motivo de la devolución<textarea name="reason" rows="3" maxlength="500" required></textarea></label>
+ <label class="check"><input type="checkbox" required name="confirmed">He revisado la reserva y el importe.</label>`}`,
+ async data=>{
+   let result;
+   if(verify)result=await api('refundStatus',{ref,id:issue.id,provider:data.get('provider')});
+   else{
+     const value=String(data.get('amount')).trim().replace(',','.');
+     if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(value))throw Error('Indica un importe con un máximo de dos decimales.');
+     const [units,decimals='']=value.split('.');
+     const amount=Number(units)*100+Number(decimals.padEnd(2,'0'));
+     if(amount<1||amount>r.available)throw Error('El importe debe estar entre 0,01 € y '+money(r.available/100)+'.');
+     const reason=String(data.get('reason')).trim();
+     if(!reason||!data.has('confirmed'))throw Error('Indica el motivo y confirma el importe.');
+     if(!confirm((real?'¿Devolver ':demo?'¿Simular la devolución de ':'¿Devolver en pruebas ')+money(amount/100)+' por '+provider+' para '+ref+'?'))throw Error('Operación descartada.');
+     result=await api('refund',{ref,amount,reason,confirmed:true,version:r.history.length});
+   }
+   return {reopenBooking:ref,message:(demo?'Simulación · ':'')+refundStates[result.state]};
+ },action);
+}
 function editBooking(ref){
  const b=db.bookings.find(x=>x.reference===ref);
- dialog(ref,'Reserva · '+env,`<div class="notice">Cancelar una reserva libera su cupo. No genera un reembolso.</div>
+ const cancelled=b.status==='cancelled', c=b.cancellation;
+ dialog(ref,'Reserva · '+env,`<div class="notice">${cancelled?'Reserva cancelada'+(c?' · '+recordDate(c.cancelled_at)+' · '+esc(c.actor)+(c.reason?'<br>'+esc(c.reason):''):''):'La cancelación libera las plazas de toda la reserva. Después podrás gestionar la devolución.'}</div>
  <h3>${esc(b.customer_name)}</h3><p>Registrada el ${esc(b.created_at)} UTC · ${esc(b.source)}</p><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
  ${b.items.map(i=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small></div>`).join('')}
  ${b.source?.includes('-')?tag(b.source.includes('demo')?'Simulación · sin cargo':'Pasarela · '+b.source,'pending'):''}
  <h3>Total ${money(b.total)} · ${b.source?.includes('demo')?'Pago simulado':b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
  ${b.status==='confirmed'?'<p>Saldo en destino <strong>'+money(Math.max(0,b.total-b.deposit))+'</strong></p>':''}
- <label>Estado<select name="status">${choices(Object.entries(stateNames).filter(([k])=>!b.source?.includes("-")||k===b.status||k==="cancelled"),b.status)}</select></label><label>Nota interna<textarea name="note" rows="4" maxlength="3000">${esc(b.note)}</textarea></label>`,
+ ${cancelled?refundPanel(b)+'<input type="hidden" name="status" value="cancelled">':`<label>Estado<select name="status">${choices(Object.entries(stateNames).filter(([k])=>!b.source?.includes("-")||k===b.status||k==="cancelled"),b.status)}</select></label>
+ <label id="cancelReason" hidden>Motivo de la cancelación<textarea name="reason" rows="2" maxlength="500"></textarea></label>`}
+ <label>Nota interna<textarea name="note" rows="3" maxlength="3000">${esc(b.note)}</textarea></label>`,
  async data=>{
-  if(data.get('status')==='cancelled'&&b.status!=='cancelled'&&!confirm('¿Marcar esta reserva como cancelada?'))throw Error('No se ha cancelado.');
+  const cancel=data.get('status')==='cancelled'&&!cancelled;
+  if(cancel&&!String(data.get('reason')).trim())throw Error('Indica el motivo de la cancelación.');
+  if(cancel&&!confirm('¿Cancelar todas las excursiones de '+ref+' y liberar las plazas? El dinero se devuelve en un paso aparte.'))throw Error('No se ha cancelado.');
   await api('booking',{ref,revision:b.revision,before:b.status,...Object.fromEntries(data)});
+  if(cancel)return {reopenBooking:ref,message:'Reserva cancelada · Plazas liberadas'};
  });
+ if(!cancelled){
+   const status=$('#form select[name=status]');
+   status.onchange=()=>{
+     const cancel=status.value==='cancelled';
+     $('#cancelReason').hidden=!cancel;
+     $('#cancelReason textarea').required=cancel;
+     $('#form button[type=submit]').textContent=cancel?'Cancelar reserva':'Guardar cambios';
+   };
+ }
+ $('#form .modalfoot [data-action=close]').textContent='Cerrar';
 }
 function editDay(slug,pkg){
  const list=db.trips.filter(t=>!t.paused&&t.packages.some(p=>!p.blocked));
@@ -302,7 +386,7 @@ function editDay(slug,pkg){
 }
 function csv(){
  const rows=matching();if(!rows.length)return notify('No hay reservas que exportar.');
- const values=[['Referencia','Estado','Cliente','Correo','Fecha','Total EUR','Anticipo EUR'],...rows.map(b=>[b.reference,stateNames[b.status],b.customer_name,b.customer_email,b.items.map(i=>i.date).join(', '),b.total,b.deposit])];
+ const values=[['Referencia','Estado','Cliente','Correo','Fecha','Total EUR','Anticipo EUR','Devuelto EUR','Pendiente de devolución EUR','Estado de devolución','Motivo de cancelación'],...rows.map(b=>[b.reference,stateNames[b.status],b.customer_name,b.customer_email,b.items.map(i=>i.date).join(', '),b.total,b.deposit,(b.refund?.returned||0)/100,(b.refund?.pending||0)/100,refundLabel(b.refund),b.cancellation?.reason||''])];
  const raw=values.map(row=>row.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+raw],{type:'text/csv;charset=utf-8'}));a.download='reservas-'+db.today+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -322,7 +406,7 @@ async function checkOperations(){
   const added=changed&&newest&&!db.bookings.some(b=>b.reference===newest);
   db.bookings=result.bookings;db.payments.rows=result.rows;
   if(active==='bookings'&&changed)redrawBookings();
-  else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&transactions)render();
+  else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&(transactions||changed))render();
   if(added)notify('Nueva reserva · '+newest);
  }catch{notify('No se han podido actualizar las reservas. Se volverá a intentar.')}
  finally{checking=false}
@@ -331,6 +415,7 @@ async function handle(str){
  const [action,a,b,c]=str.split(':');
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
+ if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');
  if(action==='menu')document.body.classList.toggle('show');
  if(action==='close')closeModal();
  if(action==='go')go(a);
@@ -407,6 +492,7 @@ function upload(){
 
 function paymentsPage(){
  const {charge,methods,rows,date}=db.payments;
+ const cancelled=new Map(db.bookings.filter(b=>b.status==='cancelled').map(b=>[b.reference,b]));
  const labels={open:'En curso',creating:'Iniciando',capturing:'Verificando',paid:'Verificado',cancelled:'Cancelado',expired:'Caducado',review:'Revisar',failed:'Fallido'};
  return heading('Pagos','Cobro automático en euros · '+env,live?'':(online?'':button('Exportar configuración','paymentProfile','Download'))+button('Importe a cobrar','charge','SlidersHorizontal'))+
  `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>La reserva se confirma al verificar el pago. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${live?tag('Dominio definitivo'):tag('Cobros reales bloqueados','pending')}</div>
@@ -418,13 +504,13 @@ function paymentsPage(){
  <p>${live?'Perfil privado de producción':online?'Web temporal · Pagos simulados':m.bound?'Referencia de WordPress verificada el '+fmt(date,{dateStyle:'long'})+'.':m.available?'Referencia de WordPress desvinculada.':'Sin referencia de WordPress.'}</p>
  <p>${live?'Configuración gestionada en el servidor.':online?'Las cuentas reales se gestionan en el dominio definitivo.':m.test?'Pruebas verificadas el '+fmt(m.checked)+'.':'Sin credenciales de pruebas.'}</p></div>
  ${live?'':button('Configurar '+providerName[name],'gateway:'+name,'Settings')}</section>`).join('')}</div>
- <div class="card pad">${cardHead('Movimientos de pago','bookings','Reservas')}<p>${online&&!live?'Pruebas guardadas en esta web. Pulsa la referencia para abrir la reserva confirmada.':'Últimas 500 operaciones. Una cancelación de reserva no reembolsa el dinero.'}</p>
+ <div class="card pad">${cardHead('Movimientos de pago','bookings/cancelled','Cancelaciones y devoluciones')}<p>${online&&!live?'Pruebas guardadas en esta web. Pulsa la referencia para abrir la reserva confirmada.':'Últimas 500 operaciones. Una cancelación de reserva no reembolsa el dinero.'}</p>
  ${!rows.length?empty('Todavía no hay operaciones.'):table(['Referencia','Fecha','Pasarela','Importe','Estado',''],rows.map(r=>`<tr>
  <td>${r.booking_status?button(r.reference,'booking:'+r.reference,'','plain'):esc(r.reference)}<small class="payid">${esc(r.payment_id||r.remote_id||'')}</small></td>
  <td>${new Date(r.started*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Atlantic/Canary'})}</td>
  <td>${providerName[r.gateway]}<br>${tag(paymentLabels[r.mode])}</td>
  <td>${money(r.amount/100)}<br><small>de ${money(r.total/100)}</small></td>
- <td>${tag(r.state==='paid'&&r.mode==='demo'?'Simulado':labels[r.state],r.state==='paid'?'open':'pending')}${r.booking_status==='cancelled'?'<br>Reserva cancelada':''}</td>
+ <td>${tag(r.state==='paid'&&r.mode==='demo'?'Simulado':labels[r.state],r.state==='paid'?'open':'pending')}${r.booking_status==='cancelled'?'<br>Reserva cancelada'+refundBadge(cancelled.get(r.reference)):''}</td>
  <td>${r.mode==='test'&&!['cancelled','paid'].includes(r.state)?button('Verificar','recheck:'+r.reference,'RefreshCw'):''}</td></tr>`).join(''))}
  </div>`;
 }
