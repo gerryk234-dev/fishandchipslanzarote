@@ -126,9 +126,14 @@ function bookings(){
  `<section class="card">${searchBar('Referencia, viajero, email o excursión',`<select id="filter" aria-label="Estado">${choices([['','Todos los estados'],...Object.entries(stateNames)],filter)}</select>`)}<div id="list"></div></section>`;
 }
 const matching=()=>db.bookings.filter(b=>(!filter||b.status===filter)&&includes([b.customer_name,b.reference,b.customer_email,b.customer_phone,...b.items.map(t=>t.name+' '+t.date)].join(' '),query));
+function redrawBookings(){
+ const items=matching();
+ $('#count').textContent=items.length+' reservas';
+ $('#list').innerHTML=bookingList(items);
+}
 function bookingList(rows){
  return !rows.length?empty('No hay reservas que mostrar.'):table(['Referencia','Cliente','Salida','Importe','Estado'],rows.map(b=>`<tr><td>${button(b.reference,'booking:'+b.reference,'','plain')}</td><td>${esc(b.customer_name)}<small class="payid">${esc(b.source?.includes('demo')?'Simulación':b.source)}</small></td>
- <td>${b.items.map(t=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.reduce((n,p)=>n+Number(p.qty),0)} plazas</small>`).join('')}</td>
+ <td>${b.items.map(t=>`<strong>${esc(t.name)}</strong><small class="payid">${esc(t.dateLabel)} · ${t.pax.map(p=>esc(p.qty+' × '+p.label)).join(' · ')}</small>`).join('')}</td>
  <td>${money(b.total)}<small class="payid">${b.status==='confirmed'?'Saldo '+money(Math.max(0,b.total-b.deposit)):''}</small></td><td>${tag(stateNames[b.status],b.status)}</td></tr>`).join(''));
 }
 function clients(){
@@ -177,7 +182,7 @@ function wire(){
  if(list){
    const redraw=()=>{
     if(['trip','rates'].includes(active))list.innerHTML=tripList();
-    else if(active==='bookings'){const items=matching();$('#count').textContent=items.length+' reservas';list.innerHTML=bookingList(items)}
+    else if(active==='bookings')redrawBookings();
     else list.innerHTML=sectionList();
    };
    $('#query').oninput=e=>{query=e.target.value;redraw()};
@@ -316,7 +321,7 @@ async function checkOperations(){
   const newest=result.bookings[0]?.reference;
   const added=changed&&newest&&!db.bookings.some(b=>b.reference===newest);
   db.bookings=result.bookings;db.payments.rows=result.rows;
-  if(active==='bookings'&&changed)$('#query').oninput();
+  if(active==='bookings'&&changed)redrawBookings();
   else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&transactions)render();
   if(added)notify('Nueva reserva · '+newest);
  }catch{notify('No se han podido actualizar las reservas. Se volverá a intentar.')}
