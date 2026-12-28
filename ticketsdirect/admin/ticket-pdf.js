@@ -1,4 +1,4 @@
-// Local, lazy-loaded dependencies. No buyer data leaves the panel.
+// The browser download and the server attachment share the same template.
 let assets;
 function loadScript(name){
  return new Promise((resolve,reject)=>{
@@ -21,8 +21,8 @@ export function ready(){
 }
 const navy='#302585',blue='#1168a6',muted='#505d76',pale='#f1f5fb';
 const euro=n=>(n/100).toFixed(2).replace('.',',')+' €';
-function definition({document:d,revision,token},logo){
- const m=d.manual,url=location.origin+'/admin/?ticket='+token;
+export function definition({document:d,revision,token},logo,origin=location.origin){
+ const m=d.manual,url=origin+'/admin/?ticket='+token;
  const cell=(label,value)=>({stack:[{text:label,fontSize:8,color:muted,margin:[0,0,0,2]},{text:String(value||'—'),bold:true}]});
  const band=(body,widths=['*','*'],fillColor=pale)=>({
   table:{widths,body,dontBreakRows:true},margin:[0,0,0,2],

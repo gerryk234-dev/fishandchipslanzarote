@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/delivery.php';
 // Issuance is explicit. A ticket identifies a single line of a confirmed purchase.
 function ticket_schema(PDO $db): void {
     $suffix=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci':'';
@@ -8,6 +9,7 @@ function ticket_schema(PDO $db): void {
         token CHAR(48) UNIQUE NOT NULL, revision INTEGER NOT NULL, actor VARCHAR(100) NOT NULL,
         issued_at BIGINT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(reference,line_no)
     )".$suffix);
+    delivery_schema($db,$suffix);
 }
 function ticket_query(PDO $db,string $sql,array $args=[]): PDOStatement {
     $stmt=$db->prepare($sql);
@@ -20,6 +22,7 @@ function ticket_attach(PDO $db,array &$rows): void {
     foreach($db->query('SELECT reference,line_no,number,revision,actor,issued_at FROM td_tickets') as $ticket){
         $byRef[$ticket['reference']][$ticket['line_no']]=$ticket;
     }
+    delivery_attach($db,$byRef);
     foreach($rows as &$row)$row['tickets']=$byRef[$row['reference']]??[];
 }
 function ticket_check(bool $ok,string $message): void {

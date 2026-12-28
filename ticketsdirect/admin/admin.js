@@ -216,7 +216,9 @@ function dialog(title,subtitle,body,save,submit='Guardar cambios'){
    try{
     busy=true;btn.disabled=true;btn.textContent='Guardando…';$('#modal [role=alert]').textContent='';
     const response=await save(new FormData(f));
-    dirty=false;modal.close();await refresh();
+    dirty=false;modal.close();
+    if(response?.showResult)return response.showResult();
+    await refresh();
     if(response?.reopenBooking)editBooking(response.reopenBooking);
     notify(response?.message||'Cambios guardados en '+env);
    }catch(err){report(err)}finally{busy=false;btn.disabled=false;btn.innerHTML=old}
@@ -325,15 +327,78 @@ function refundDialog(ref,verify){
    return {reopenBooking:ref,message:(demo?'Simulación · ':'')+refundStates[result.state]};
  },action);
 }
+const deliveryStates={demo:'Simulación',sending:'Pendiente de comprobación',failed:'Error de envío',accepted:'Aceptado por el servidor de correo',prepared:'Mensaje preparado'};
+function deliverySummary(t){
+ return Object.entries(t.deliveries||{}).map(([channel,x])=>
+  `<p class="delivery-log"><strong>${channel==='email'?'Email':'WhatsApp'}</strong> · ${esc(deliveryStates[x.state])} · ${recordDate(x.created)} · ${esc(x.actor)}</p>`).join('');
+}
+function deliveryResult(ref,mail,result,draft,to){
+ const demo=result.state==='demo';
+ const title=demo?'Simulación completada':deliveryStates[result.state];
+ const text=demo?'No se ha enviado nada al cliente.':mail?
+  result.state==='accepted'?'El servidor ha aceptado el correo. La recepción en destino está pendiente de confirmación.':'El servidor no ha aceptado el correo. Revisa la configuración antes de reenviar.':
+  'Abre el chat, comprueba el destinatario y pulsa Enviar en WhatsApp.';
+ modal.innerHTML=`<section id="form"><div class="modalhead"><div><small>${mail?'Email':'WhatsApp'} · ${esc(ref)}</small><h2>${esc(title)}</h2></div>${button('Cerrar','close','','plain')}</div>
+  <div class="contents delivery-body"><div class="notice">${esc(text)}</div>
+  <strong>${esc(to)}</strong><p>${esc(draft.filename)}</p>
+  ${mail?(demo?button('Descargar correo de prueba (.eml)','saveMail','Download'):''):
+   `<p class="delivery-text">${esc(result.message)}</p>
+   ${result.chat?`<a class="button chat-link" href="${esc(result.chat)}" rel="noopener noreferrer" target="_blank">Abrir WhatsApp</a>`:''}
+   <a class="button" href="${esc(result.url)}" download>Comprobar PDF</a>
+   <p>Enlace privado durante 7 días. Si el billete cambia o se cancela, el enlace se invalida.</p>`}
+   <div role="alert"></div></div>
+  <div class="modalfoot">${button('Volver a la reserva','booking:'+ref,'Tickets','primary')}</div></section>`;
+ if(result.eml)$('[data-action=saveMail]').onclick=()=>{
+  const bytes=Uint8Array.from(atob(result.eml),c=>c.charCodeAt(0));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bytes],{type:'message/rfc822'}));a.download=draft.filename.replace(/\.pdf$/,'.eml');
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ };
+ modal.showModal();
+}
+async function deliveryDialog(ref,line,channel){
+ const b=db.bookings.find(item=>item.reference===ref),t=b?.tickets?.[line];
+ if(!t||b.status!=='confirmed')return;
+ if(dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
+ const query={ref,line,channel,revision:Number(t.revision)};
+ let draft;
+ busy=true;
+ try{draft=await api('deliveryDraft',query)}finally{busy=false}
+ const mail=channel==='email',name=mail?'email':'WhatsApp',again=draft.history.length>0;
+ if(modal.open)modal.close();
+ const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(again?'Reenviar email':'Enviar email'):'Preparar WhatsApp';
+ dialog('E-ticket por '+name,ref,`
+ <section class="delivery-body">
+ <div class="ticket-summary">${tag(draft.demo?'Simulación · Sin envío real':'E-ticket · v'+query.revision,draft.demo?'pending':'confirmed')}
+  <h3>${esc(b.customer_name)}</h3><p>${esc(b.items[line].name)}</p><p>${esc(draft.filename)}</p></div>
+ <label>${mail?'Email del destinatario':'WhatsApp con prefijo internacional'}
+ <input type="${mail?'email':'tel'}" name="recipient" maxlength="${mail?254:35}" value="${esc(draft.recipient)}" required autocomplete="off"></label>
+ <small>Los cambios del destinatario solo se aplican a este envío.</small>
+ <h3>${mail?esc(draft.subject):'Mensaje para WhatsApp'}</h3>
+ <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><strong>+ Enlace privado al PDF</strong>'}</p>
+ <p>${mail?'El correo incluye el PDF adjunto.':'Comprueba el número del cliente. El envío se confirma en el chat de WhatsApp.'}</p>
+ ${again?`<details class="delivery-history" open><summary>Historial de esta versión · ${draft.history.length}</summary>${draft.history.map(x=>`<p>${esc(deliveryStates[x.state])} · ${esc(x.destination)}<br><small>${recordDate(x.created)} · ${esc(x.actor)}</small></p>`).join('')}</details>`:''}
+ <label class="check"><input type="checkbox" name="confirmed" required>He revisado el destinatario y el e-ticket${again?' y quiero repetir la operación':''}.</label>
+ </section>`,async data=>{
+  const recipient=data.get('recipient').trim();
+  const result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),attempt:draft.attempt});
+  t.deliveries??={};
+  t.deliveries[channel]={state:result.state,created:result.created,actor:result.actor};
+  return {showResult:()=>deliveryResult(ref,mail,result,draft,recipient)};
+ },submit);
+ $('#form [name=recipient]').addEventListener('input',()=>{$('#form [name=confirmed]').checked=false});
+}
 function ticketButton(b,line,detail=false){
  const t=b.tickets?.[line];
  if(b.status==='cancelled')return t?'<p>'+tag('E-ticket anulado','cancelled')+' '+esc(t.number)+'</p>':'';
  if(b.status!=='confirmed'||!b.source?.includes('-'))return '';
  const action=b.reference+':'+line;
  return '<div class="ticket-actions">'+(t?
-   button('Descargar PDF','ticketPdf:'+action,'Download')+button('Editar e-ticket','ticket:'+action,'','plain'):
+   button('Descargar PDF','ticketPdf:'+action,'Download')+
+   button('Email','deliver:'+action+':email','','send-email')+button('WhatsApp','deliver:'+action+':whatsapp','','send-chat')+
+   button('Editar e-ticket','ticket:'+action,'','plain'):
    button('Crear e-ticket','ticket:'+action,'Tickets',detail?'primary':''))+'</div>'+
-   (t&&detail?'<small>'+esc(t.number)+' · v'+esc(t.revision)+' · '+recordDate(t.issued_at)+' · '+esc(t.actor)+'</small>':'');
+   (t&&detail?'<small>'+esc(t.number)+' · v'+esc(t.revision)+' · '+recordDate(t.issued_at)+' · '+esc(t.actor)+'</small>'+deliverySummary(t):'');
 }
 async function ticketDialog(ref,line,downloadOnly){
  if(!downloadOnly&&dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
@@ -467,6 +532,7 @@ async function handle(str){
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
  if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf');
+ if(action==='deliver')return deliveryDialog(a,Number(b),c);
  if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');
  if(action==='menu')document.body.classList.toggle('show');
  if(action==='close')closeModal();

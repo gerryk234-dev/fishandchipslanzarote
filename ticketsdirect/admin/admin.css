@@ -140,3 +140,15 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
 .ticket-fields label{margin-bottom:0}
 .ticket-fields input{min-width:0}
 @media(max-width:520px){.ticket-fields{grid-template-columns:1fr}.ticket-summary{padding:13px}.ticket-totals{gap:4px}.ticket-totals small{font-size:12px}.ticket-totals strong{font-size:14px}#form:has(.ticket-summary) .modalfoot{gap:6px}}
+.ticket-actions .send-email{background:var(--soft);border-color:#c4dde1;color:var(--deep)}
+.ticket-actions .send-chat,.delivery-body .chat-link{background:#e2f5e9;color:#125436;border-color:#badfca}
+.ticket-actions .send-email:hover,.ticket-actions .send-chat:hover,.delivery-body .chat-link:hover{border-color:currentColor}
+.delivery-body,.delivery-log{overflow-wrap:anywhere}
+.delivery-body .check input{flex-shrink:0}
+.delivery-body label:has(input[name=recipient]){margin-bottom:5px}
+.delivery-body .button,.delivery-body button{margin:12px 8px 0 0}
+.delivery-text{white-space:pre-line;background:#f4f8f8;color:var(--deep);padding:16px;border-radius:12px;margin:12px 0}
+.delivery-history{padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px;margin-top:12px}
+.delivery-history summary{cursor:pointer;color:var(--deep);font-weight:600}
+.delivery-history p{padding:6px 0;border-top:1px solid var(--line)}
+.delivery-log{font-size:13px}
