@@ -45,6 +45,7 @@ $sent=$send();
 check_ticket($sent['state']==='demo');
 $eml=base64_decode($sent['eml']);
 check_ticket(str_contains($eml,'Content-Disposition: attachment')&&str_contains($eml,'JVBERi0')&&str_contains($eml,$draft['filename']));
+check_ticket(str_contains($eml,chunk_split($sent['pdf']))&&str_starts_with(base64_decode($sent['pdf'],true),'%PDF-'));
 rejects_ticket(fn()=>$send());
 check_ticket($send(['action'=>'deliveryDraft'])['history'][0]['state']==='demo');
 $wa=['channel'=>'whatsapp','recipient'=>'00 34 600 000 000'];

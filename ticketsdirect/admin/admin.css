@@ -177,3 +177,13 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
  .of-editor .ticket-totals{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
  #form:has(.of-editor) .modalfoot{gap:6px}
 }
+.pdf-row{padding:18px 22px;display:grid;grid-template-columns:minmax(210px,1fr) minmax(190px,1.3fr) auto;gap:18px;align-items:center;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pdf-row strong,.pdf-row small{display:block}
+.pdf-row strong{font-size:15px;color:var(--deep);margin-top:4px}
+.pdf-row p{margin:3px 0}
+.pdf-row .plain{padding:4px 0;min-height:0;font-size:13px;text-align:left;color:var(--teal);white-space:normal}
+.pdf-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.pdf-actions button{min-height:42px}
+.pdf-actions button.primary{padding:8px 13px}
+@media(max-width:1220px){.pdf-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pdf-actions{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:640px){.pdf-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:16px}.pdf-actions{margin-top:6px}.pdf-actions button.primary{flex:1}.delivery-body .ticket-summary button{width:100%}}

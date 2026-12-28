@@ -30,7 +30,7 @@ if($('#login'))$('#login').onsubmit=async e=>{
 if($('#login'))$('#login button').disabled=false;
 const nav=[
  ['Inicio','home','LayoutDashboard'],
- ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
+ ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets','tickets','Download'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
  ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
  ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
@@ -76,7 +76,7 @@ function render(){
  document.body.classList.remove('show');$('#results').hidden=true;$('#find').value='';
  document.title=title(active)+' · Tickets Direct · '+env;
  $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
- const page=({home,trip:trips,rates:trips,bookings,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
+ const page=({home,trip:trips,rates:trips,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
  if(active==='home')mountReports($('#reports'),db.reports,env);
 }
@@ -288,6 +288,7 @@ function wire(){
    const redraw=()=>{
     if(['trip','rates'].includes(active))list.innerHTML=tripList();
     else if(active==='bookings')redrawBookings();
+    else if(active==='tickets')redrawTickets();
     else if(active==='office')redrawOffice();
     else list.innerHTML=sectionList();
    };
@@ -438,7 +439,43 @@ function deliverySummary(t){
  return Object.entries(t.deliveries||{}).map(([channel,x])=>
   `<p class="delivery-log"><strong>${channel==='email'?'Email':'WhatsApp'}</strong> · ${esc(deliveryStates[x.state])} · ${recordDate(x.created)} · ${esc(x.actor)}</p>`).join('');
 }
-function deliveryResult(ref,mail,result,draft,to){
+function ticketLibrary(){
+ return heading('E-tickets','Descarga la versión vigente de cada billete sin volver a enviarlo.',button('E-ticket de oficina','officeNew','Tickets','primary'))+
+ `<section class="card">${searchBar('Número, referencia, viajero o excursión',`<select id="filter" aria-label="Filtrar billetes">${choices([['','Todos los billetes'],['web','Web'],['office','Oficina'],['available','Disponibles'],['cancelled','Anulados']],filter)}</select>`)}<div id="list"></div></section>`;
+}
+function redrawTickets(){
+ const entries=[];
+ for(const b of [...db.bookings,...db.office]){
+  const source=b.office?'office':'web',status=b.status==='confirmed'?'available':'cancelled';
+  if(filter&&filter!==source&&filter!==status)continue;
+  for(const [line,t] of Object.entries(b.tickets||{})){
+   const item=b.items[line],reference=b.receipt||b.reference;
+   if(!item||!includes([t.number,reference,b.customer_name,b.customer_email,item.name,item.dateLabel,b.locator].join(' '),query))continue;
+   entries.push({b,t,line,item,reference,available:status==='available'});
+  }
+ }
+ entries.sort((a,b)=>b.t.issued_at-a.t.issued_at);
+ $('#count').textContent=entries.length+(entries.length===1?' e-ticket':' e-tickets');
+ $('#list').innerHTML=entries.length?entries.map(({b,t,line,item,reference,available})=>{
+  const id=b.reference+':'+line;
+  return `<article class="pdf-row">
+   <div><small>${b.office?'Oficina':'Web'} · ${recordDate(t.issued_at)} · v${Number(t.revision)}</small>
+    <strong>${esc(t.number)}</strong>${button(reference,'booking:'+b.reference,'','plain')}</div>
+   <div><strong>${esc(b.customer_name)}</strong><p>${esc(item.name)}</p><small>${esc(item.dateLabel)}</small></div>
+   <div class="pdf-actions">${available?
+    button('Descargar PDF','ticketPdf:'+id+':'+t.revision,'Download','primary')+button('Email','deliver:'+id+':email'):
+    tag('Anulado','cancelled')}</div>
+  </article>`;
+ }).join(''):empty(query||filter?'No hay billetes que coincidan.':'Los billetes aparecerán aquí al emitirlos desde Reservas o E-tickets de oficina.');
+}
+function saveAttachment(encoded,type,filename){
+ const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type}));a.download=filename;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function deliveryResult(query,mail,result,draft,to,download){
+ const {ref,line,revision}=query;
  const demo=result.state==='demo';
  const title=demo?'Simulación completada':deliveryStates[result.state];
  const text=demo?'No se ha enviado nada al cliente.':mail?
@@ -447,20 +484,28 @@ function deliveryResult(ref,mail,result,draft,to){
  modal.innerHTML=`<section id="form"><div class="modalhead"><div><small>${mail?'Email':'WhatsApp'} · ${esc(ref)}</small><h2>${esc(title)}</h2></div>${button('Cerrar','close','','plain')}</div>
   <div class="contents delivery-body"><div class="notice">${esc(text)}</div>
   <strong>${esc(to)}</strong><p>${esc(draft.filename)}</p>
-  ${mail?(demo?button('Descargar correo de prueba (.eml)','saveMail','Download'):''):
+  ${mail?button('Descargar PDF','savePdf','Download','primary')+(demo?button('Descargar correo de prueba (.eml)','saveMail','Download'):''):
    `<p class="delivery-text">${esc(result.message)}</p>
    ${result.chat?`<a class="button chat-link" href="${esc(result.chat)}" rel="noopener noreferrer" target="_blank">Abrir WhatsApp</a>`:''}
    <a class="button" href="${esc(result.url)}" download>Comprobar PDF</a>
    <p>Enlace privado durante 7 días. Si el billete cambia o se cancela, el enlace se invalida.</p>`}
    <div role="alert"></div></div>
   <div class="modalfoot">${button(ref.startsWith('OF-')?'Volver al e-ticket':'Volver a la reserva','booking:'+ref,'Tickets','primary')}</div></section>`;
- if(result.eml)$('[data-action=saveMail]').onclick=()=>{
-  const bytes=Uint8Array.from(atob(result.eml),c=>c.charCodeAt(0));
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([bytes],{type:'message/rfc822'}));a.download=draft.filename.replace(/\.pdf$/,'.eml');
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
- };
+ if(result.eml)$('[data-action=saveMail]').onclick=()=>saveAttachment(result.eml,'message/rfc822',draft.filename.replace(/\.pdf$/,'.eml'));
  modal.showModal();
+ if(mail){
+  const save=()=>saveAttachment(result.pdf,'application/pdf',draft.filename);
+  const btn=$('[data-action=savePdf]');
+  btn.onclick=async()=>{
+   btn.disabled=true;
+   try{
+    const current=await api('ticket',{ref,line});
+    if(current.revision!==revision)throw Error('El e-ticket ha cambiado. Abre la versión vigente desde E-tickets.');
+    save();
+   }catch(error){report(error)}finally{btn.disabled=false}
+  };
+  if(download)save();
+ }
 }
 async function deliveryDialog(ref,line,channel){
  const b=(ref.startsWith('OF-')?db.office:db.bookings).find(item=>item.reference===ref),t=b?.tickets?.[line];
@@ -477,7 +522,8 @@ async function deliveryDialog(ref,line,channel){
  dialog('E-ticket por '+name,ref,`
  <section class="delivery-body">
  <div class="ticket-summary">${tag(draft.demo?'Simulación · Sin envío real':'E-ticket · v'+query.revision,draft.demo?'pending':'confirmed')}
-  <h3>${esc(b.customer_name)}</h3><p>${esc(b.items[line].name)}</p><p>${esc(draft.filename)}</p></div>
+  <h3>${esc(b.customer_name)}</h3><p>${esc(b.items[line].name)}</p><p>${esc(draft.filename)}</p>
+  ${button('Descargar PDF','ticketPdf:'+ref+':'+line+':'+query.revision,'Download')}</div>
  <label>${mail?'Email del destinatario':'WhatsApp con prefijo internacional'}
  <input type="${mail?'email':'tel'}" name="recipient" maxlength="${mail?254:35}" value="${esc(draft.recipient)}" required autocomplete="off"></label>
  <small>Los cambios del destinatario solo se aplican a este envío.</small>
@@ -485,13 +531,14 @@ async function deliveryDialog(ref,line,channel){
  <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><strong>+ Enlace privado al PDF</strong>'}</p>
  <p>${mail?'El correo incluye el PDF adjunto.':'Comprueba el número del cliente. El envío se confirma en el chat de WhatsApp.'}</p>
  ${again?`<details class="delivery-history" open><summary>Historial de esta versión · ${draft.history.length}</summary>${draft.history.map(x=>`<p>${esc(deliveryStates[x.state])} · ${esc(x.destination)}<br><small>${recordDate(x.created)} · ${esc(x.actor)}</small></p>`).join('')}</details>`:''}
+ ${mail?'<label class="check"><input type="checkbox" name="download">Descargar también el PDF al enviar</label>':''}
  <label class="check"><input type="checkbox" name="confirmed" required>He revisado el destinatario y el e-ticket${again?' y quiero repetir la operación':''}.</label>
  </section>`,async data=>{
   const recipient=data.get('recipient').trim();
   const result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),attempt:draft.attempt});
   t.deliveries??={};
   t.deliveries[channel]={state:result.state,created:result.created,actor:result.actor};
-  return {showResult:()=>deliveryResult(ref,mail,result,draft,recipient)};
+  return {showResult:()=>deliveryResult(query,mail,result,draft,recipient,data.has('download'))};
  },submit);
  $('#form [name=recipient]').addEventListener('input',()=>{$('#form [name=confirmed]').checked=false});
 }
@@ -507,7 +554,7 @@ function ticketButton(b,line,detail=false){
    button('Crear e-ticket','ticket:'+action,'Tickets',detail?'primary':''))+'</div>'+
    (t&&detail?'<small>'+esc(t.number)+' · v'+esc(t.revision)+' · '+recordDate(t.issued_at)+' · '+esc(t.actor)+'</small>'+deliverySummary(t):'');
 }
-async function ticketDialog(ref,line,downloadOnly){
+async function ticketDialog(ref,line,downloadOnly,revisionShown){
  if(!downloadOnly&&dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
  const query={ref,line};
  let ticket;
@@ -516,6 +563,7 @@ async function ticketDialog(ref,line,downloadOnly){
   ticket=await api('ticket',query);
   if(downloadOnly){
    if(!ticket.token)throw Error('Todavía no se ha emitido este e-ticket.');
+   if(revisionShown&&ticket.revision!==Number(revisionShown))throw Error('El e-ticket ha cambiado. Abre la versión vigente desde E-tickets.');
    const pdf=await import('./ticket-pdf.js?v=coast1');
    notify('Preparando PDF…');await pdf.download(ticket);notify('PDF preparado');
    return;
@@ -617,12 +665,12 @@ function csv(){
 let operationVersion='',checking=false;
 async function refresh(){db=await api('snapshot');operationVersion='';shell();render()}
 async function checkOperations(){
- if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','office','payments','clients'].includes(active))return;
+ if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','tickets','office','payments','clients'].includes(active))return;
  const initial=db;
  checking=true;
  try{
   const result=await api('operations',{version:operationVersion});
-  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','office','payments','clients'].includes(active))return;
+  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','tickets','office','payments','clients'].includes(active))return;
   operationVersion=result.version;
   const officeChanged=JSON.stringify(db.office)!==JSON.stringify(result.office);
   db.office=result.office;
@@ -633,6 +681,7 @@ async function checkOperations(){
   const added=changed&&newest&&!db.bookings.some(b=>b.reference===newest);
   db.bookings=result.bookings;db.payments.rows=result.rows;
   if(active==='bookings'&&changed)redrawBookings();
+  else if(active==='tickets'&&(changed||officeChanged))redrawTickets();
   else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&(transactions||changed))render();
   if(added)notify('Nueva reserva · '+newest);
  }catch{notify('No se han podido actualizar las reservas. Se volverá a intentar.')}
@@ -645,7 +694,7 @@ async function handle(str){
  if(action==='officeNew')return officeEditor();
  if(action==='officeCancel')return cancelOffice(a);
  if(action==='ticket'&&a.startsWith('OF-'))return officeEditor(a);
- if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf');
+ if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf',c);
  if(action==='deliver')return deliveryDialog(a,Number(b),c);
  if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');
  if(action==='menu')document.body.classList.toggle('show');

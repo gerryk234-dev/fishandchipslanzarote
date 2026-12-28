@@ -131,12 +131,12 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
         $message=$draft['text']."\n".$url;
         return ['state'=>$state,'created'=>$now,'actor'=>$actor,'url'=>$url,'message'=>$message,'chat'=>$live?'https://wa.me/'.substr($to,1).'?text='.rawurlencode($message):null];
     }
-    if(!$live)return ['state'=>'demo','created'=>$now,'actor'=>$actor,'eml'=>base64_encode("To: $to\r\nSubject: ".$mime['subject']."\r\n".$mime['headers']."\r\n\r\n".$mime['body'])];
+    if(!$live)return ['state'=>'demo','created'=>$now,'actor'=>$actor,'pdf'=>$pdf,'eml'=>base64_encode("To: $to\r\nSubject: ".$mime['subject']."\r\n".$mime['headers']."\r\n\r\n".$mime['body'])];
     // A mail handoff is not a delivery receipt. An interrupted handoff stays blocked for review.
     $ok=@mail($to,$mime['subject'],$mime['body'],$mime['headers']);
     $state=$ok?'accepted':'failed';
     ticket_query($db,'UPDATE td_deliveries SET state=? WHERE number=? AND revision=? AND channel=? AND attempt=?',array_merge([$state],$key));
-    return ['state'=>$state,'created'=>$now,'actor'=>$actor];
+    return ['state'=>$state,'created'=>$now,'actor'=>$actor,'pdf'=>$pdf];
 }
 function delivery_file(PDO $db,string $secret):?array {
     $row=ticket_query($db,"SELECT d.attachment,d.number,d.revision FROM td_deliveries d
