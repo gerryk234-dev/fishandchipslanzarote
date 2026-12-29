@@ -4,6 +4,25 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {changeSEO,seoRoutes} from '../src/lib/seo.mjs';
 import {auditSEO} from '../admin/seo.mjs';
+import {archives} from '../src/lib/archives.mjs';
+import {formatDuration} from '../src/lib/catalog.mjs';
+import {seoPages} from '../src/content/seo-pages.mjs';
+test('Las duraciones públicas respetan los minutos, límites y packs de días',()=>{
+ const trips=[0.5,1,2,4,7,null].map((hours,id)=>({id,hours,taxonomies:{duration:[327],difficulty:[]},languages:[],duration:{unit:id===5?'days':'hours'}}));
+ const groups=archives({terms:{activities:[],location:[]},trips});
+ const ids=id=>Array.from(groups.find(a=>a.field==='duration'&&a.id===id).ids);
+ assert.deepEqual(ids(327),[0,1]);
+ assert.deepEqual(ids(325),[1,2,3]);
+ assert.deepEqual(ids(326),[3,4]);
+ assert.equal(formatDuration('es',{duration:{period:0,minutes:20,unit:'hours'}}),'20 min');
+});
+test('Los valores editoriales son únicos por página y cumplen los límites del panel',()=>{
+ const entries=Object.values(seoPages);
+ for(const i of [0,1])assert.equal(new Set(entries.map(row=>row[i])).size,entries.length);
+ for(const [path,[title,description]] of Object.entries(seoPages)){
+   assert(title.length<=65 && description.length>=70 && description.length<=165,path);
+ }
+});
 const a='/trip/first/',b='/trip/second/';
 const inv={pages:['/',a,b,'/es/trip/first/'].map(id=>({id,path:id,lang:id.startsWith('/es/')?'es':'en',listed:true}))};
 test('Rechaza colisiones, servicios, rutas externas y enlaces de otro idioma',()=>{

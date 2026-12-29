@@ -2,7 +2,14 @@
 export function archives(raw) {
   const group = (field, id, en, es, title, titulo, description) => ({
     field, id, path: { en, es }, name: { en: title, es: titulo }, description,
-    ids: new Set(raw.trips.filter(t => (t.taxonomies[field] ?? t[field]).includes(id)).map(t => t.id)),
+    ids: new Set(raw.trips.filter(t => {
+      if(field !== "duration") return (t.taxonomies[field] ?? t[field]).includes(id);
+      // The public bands share their boundary values. Use the actual duration
+      // after catalogue edits, not a stale imported duration term.
+      const h=t.hours;
+      if(!Number.isFinite(h) || h<=0 || h>24 || t.duration?.unit==="days") return false;
+      return id===327 ? h<=1 : id===325 ? h>=1 && h<=4 : id===326 && h>=4;
+    }).map(t => t.id)),
   });
   const result = raw.terms.activities.map(t => group("activities", t.id, t.path.en, t.path.es,
     t.name.en.replace("Sightseing", "Sightseeing").replace("Actvities", "Activities"),

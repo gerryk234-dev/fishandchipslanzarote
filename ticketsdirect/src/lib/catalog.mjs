@@ -21,7 +21,14 @@ export function loadCatalog(dataDir) {
   const profiles = read("offices.json").offices, pk = read("pickups.json");
   const raw = read("catalog.json");
   // Correct imported text before applying any editor overrides.
+  // These imported two-day packages were labelled as two hours. They have
+  // separate outings, so no single number of continuous hours applies.
+  const twoDayPacks = new Set([5759,5761,5668,5766,5780,5793,5789,5971,6027,6039]);
   for(const trip of raw.trips){
+    if(twoDayPacks.has(trip.id) && trip.hours===2 && trip.duration?.unit==='hours'){
+      trip.duration={period:2,unit:'days'};
+      trip.hours=null;
+    }
     if(trip.slug==="la-graciosa-express"&&trip.name.es==="La Graciosa Ticket de Ferry Ida y Vuelto")trip.name.es="Ferry a La Graciosa de ida y vuelta";
     if(trip.slug==="aqualava-playa-blanca")for(const key of Object.keys(trip.name))if(typeof trip.name[key]==="string")trip.name[key]=trip.name[key].replace(/Waterpar\b/g,"Waterpark");
     if(trip.seo?.en?.description?.startsWith("xperience "))trip.seo.en.description="E"+trip.seo.en.description;
@@ -204,6 +211,7 @@ export function formatPrice(lang, n) {
 
 export function formatDuration(lang, t) {
   const d = t.duration;
+  if(d?.period===0 && d.minutes>0) return formatDuration(lang,{duration:{period:d.minutes,unit:'minutes'}});
   if (!d || !d.period) return "Flexible";
   const n = d.period;
   const u = String(d.unit || "hours").toLowerCase();

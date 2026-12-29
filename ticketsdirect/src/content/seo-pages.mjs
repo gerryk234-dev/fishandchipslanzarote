@@ -1,7 +1,9 @@
 import {secondBatch,secondSections} from './seo-pages-2.mjs';
+import {remainingPages} from './seo-pages-3.mjs';
 // Editorial defaults for individual landing pages. Keep the legacy IDs as lookup keys.
 export const seoPages = {
  ...secondBatch,
+ ...remainingPages,
  '/trip/la-graciosa-express/':['La Graciosa Return Ferry Tickets from Órzola','Travelling to Órzola independently? Book the ferry to Caleta de Sebo and back. The crossing to La Graciosa takes around 25 minutes each way.'],
  '/es/trip/la-graciosa-express/':['Ferry de Órzola a La Graciosa · Billetes de ida y vuelta','Si llegas por tu cuenta al puerto de Órzola, elige el ferry a Caleta de Sebo. La travesía a La Graciosa dura unos 25 minutos por trayecto.'],
  '/trip/la-graciosa-express-transfer-ferry/':['La Graciosa Ferry with Resort Transfers in Lanzarote','Need a lift to the ferry? Check the pick-up points in Lanzarote and combine your transfer with the crossing to La Graciosa for a day on the island.'],
