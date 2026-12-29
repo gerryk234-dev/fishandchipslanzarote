@@ -14,7 +14,14 @@ const panel=data=>JSON.parse(execFileSync(process.execPath,['admin/catalogue.mjs
 const db=panel({action:'snapshot'});
 let checks=0,links=0;
 for(const [kind,terms] of [['resorts',C.areas],['places',C.placePages]]){
-  assert.deepEqual(db.sections[kind].map(x=>x.id).sort(),sorted(terms));
+  // The editorial hierarchy also contains island groups without public archives.
+  const sections=db.sections[kind];
+  assert.deepEqual(sections.filter(x=>x.wp).map(x=>x.id).sort(),sorted(terms));
+  for(const entry of sections.filter(x=>!x.wp)){
+    assert.equal(kind,'resorts');
+    assert(db.sections.cities.some(c=>c.id===entry.city));
+    assert.equal(entry.hint,'Zona de clasificación');
+  }
   assert.equal(new Set(terms.map(x=>x.slug)).size,terms.length);
 }
 const areas=archives(raw).filter(a=>a.field==='pickups');
