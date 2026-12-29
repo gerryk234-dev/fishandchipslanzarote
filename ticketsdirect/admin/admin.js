@@ -435,9 +435,15 @@ function refundDialog(ref,verify){
  },action);
 }
 const deliveryStates={demo:'Simulación',sending:'Pendiente de comprobación',failed:'Error de envío',accepted:'Aceptado por el servidor de correo',prepared:'Mensaje preparado'};
+function isTrial(b,t){
+ return !live&&b.office&&b.receipt==='PRUEBA-ENVIO'&&Number(t.revision)===1;
+}
+function trialButtons(id){
+ return button('Probar email','trial:'+id+':email','','send-email')+button('Probar WhatsApp','trial:'+id+':whatsapp','','send-chat');
+}
 function deliverySummary(t){
  return Object.entries(t.deliveries||{}).map(([channel,x])=>
-  `<p class="delivery-log"><strong>${channel==='email'?'Email':'WhatsApp'}</strong> · ${esc(deliveryStates[x.state])} · ${recordDate(x.created)} · ${esc(x.actor)}</p>`).join('');
+  `<p class="delivery-log"><strong>${({email:'Email',whatsapp:'WhatsApp',test_email:'Prueba de email',test_wa:'Prueba de WhatsApp'})[channel]}</strong> · ${esc(deliveryStates[x.state])} · ${recordDate(x.created)} · ${esc(x.actor)}</p>`).join('');
 }
 function ticketLibrary(){
  return heading('E-tickets','Descarga la versión vigente de cada billete sin volver a enviarlo.',button('E-ticket de oficina','officeNew','Tickets','primary'))+
@@ -462,8 +468,8 @@ function redrawTickets(){
    <div><small>${b.office?'Oficina':'Web'} · ${recordDate(t.issued_at)} · v${Number(t.revision)}</small>
     <strong>${esc(t.number)}</strong>${button(reference,'booking:'+b.reference,'','plain')}</div>
    <div><strong>${esc(b.customer_name)}</strong><p>${esc(item.name)}</p><small>${esc(item.dateLabel)}</small></div>
-   <div class="pdf-actions">${available?
-    button('Descargar PDF','ticketPdf:'+id+':'+t.revision,'Download','primary')+button('Email','deliver:'+id+':email'):
+   <div class="pdf-actions ticket-actions">${available?
+    button('Descargar PDF','ticketPdf:'+id+':'+t.revision,'Download','primary')+(isTrial(b,t)?trialButtons(id):button('Email','deliver:'+id+':email')):
     tag('Anulado','cancelled')}</div>
   </article>`;
  }).join(''):empty(query||filter?'No hay billetes que coincidan.':'Los billetes aparecerán aquí al emitirlos desde Reservas o E-tickets de oficina.');
@@ -489,6 +495,8 @@ function deliveryResult(query,mail,result,draft,to,download){
    ${result.chat?`<a class="button chat-link" href="${esc(result.chat)}" rel="noopener noreferrer" target="_blank">Abrir WhatsApp</a>`:''}
    <a class="button" href="${esc(result.url)}" download>Comprobar PDF</a>
    <p>Enlace privado durante 7 días. Si el billete cambia o se cancela, el enlace se invalida.</p>`}
+   ${result.gmail?`<p>Si el correo no llega, puedes abrir Gmail y pulsar Enviar. El borrador incluye un enlace privado al PDF válido durante 7 días.</p>
+   <a class="button" href="${esc(result.gmail)}" rel="noopener noreferrer" target="_blank">Abrir Gmail con el enlace</a>`:''}
    <div role="alert"></div></div>
   <div class="modalfoot">${button(ref.startsWith('OF-')?'Volver al e-ticket':'Volver a la reserva','booking:'+ref,'Tickets','primary')}</div></section>`;
  if(result.eml)$('[data-action=saveMail]').onclick=()=>saveAttachment(result.eml,'message/rfc822',draft.filename.replace(/\.pdf$/,'.eml'));
@@ -507,37 +515,37 @@ function deliveryResult(query,mail,result,draft,to,download){
   if(download)save();
  }
 }
-async function deliveryDialog(ref,line,channel){
+async function deliveryDialog(ref,line,channel,personalTest=false){
  const b=(ref.startsWith('OF-')?db.office:db.bookings).find(item=>item.reference===ref),t=b?.tickets?.[line];
  if(!t||b.status!=='confirmed')return;
  if(dirty&&!confirm('¿Descartar los cambios sin guardar de la reserva?'))return;
- const query={ref,line,channel,revision:Number(t.revision)};
+ const query={ref,line,channel,personalTest,revision:Number(t.revision)};
  let draft;
  busy=true;
  try{draft=await api('deliveryDraft',query)}finally{busy=false}
  const mail=channel==='email',name=mail?'email':'WhatsApp',again=draft.history.length>0;
  if(modal.open)modal.close();
  if(draft.demo&&!mail&&/^0+$/.test(draft.recipient))draft.recipient='+447700900123';
- const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(again?'Reenviar email':'Enviar email'):'Preparar WhatsApp';
- dialog('E-ticket por '+name,ref,`
+ const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(draft.realTest?'Enviar prueba real':again?'Reenviar email':'Enviar email'):'Preparar WhatsApp';
+ dialog((personalTest?'Prueba por ':'E-ticket por ')+name,personalTest?b.receipt:ref,`
  <section class="delivery-body">
- <div class="ticket-summary">${tag(draft.demo?'Simulación · Sin envío real':'E-ticket · v'+query.revision,draft.demo?'pending':'confirmed')}
+ <div class="ticket-summary">${tag(draft.demo?'Simulación · Sin envío real':draft.realTest?'Prueba real · Destino fijo':'E-ticket · v'+query.revision,draft.demo?'pending':'confirmed')}
   <h3>${esc(b.customer_name)}</h3><p>${esc(b.items[line].name)}</p><p>${esc(draft.filename)}</p>
   ${button('Descargar PDF','ticketPdf:'+ref+':'+line+':'+query.revision,'Download')}</div>
  <label>${mail?'Email del destinatario':'WhatsApp con prefijo internacional'}
- <input type="${mail?'email':'tel'}" name="recipient" maxlength="${mail?254:35}" value="${esc(draft.recipient)}" required autocomplete="off"></label>
- <small>Los cambios del destinatario solo se aplican a este envío.</small>
+ <input type="${mail?'email':'tel'}" name="recipient" maxlength="${mail?254:35}" value="${esc(draft.recipient)}" ${personalTest?'readonly':'required'} autocomplete="off"></label>
+ <small>${personalTest?(draft.realTest?'Solo se usará tu destino de prueba. El billete carece de validez.':'Destino ficticio. No se enviará ningún mensaje.'):'Los cambios del destinatario solo se aplican a este envío.'}</small>
  <h3>${mail?esc(draft.subject):'Mensaje para WhatsApp'}</h3>
  <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><strong>+ Enlace privado al PDF</strong>'}</p>
- <p>${mail?'El correo incluye el PDF adjunto.':'Comprueba el número del cliente. El envío se confirma en el chat de WhatsApp.'}</p>
+ <p>${mail?'El correo incluye el PDF adjunto.':draft.demo?'Se generará un mensaje de ejemplo.':'El envío se confirma en el chat de WhatsApp.'}</p>
  ${again?`<details class="delivery-history" open><summary>Historial de esta versión · ${draft.history.length}</summary>${draft.history.map(x=>`<p>${esc(deliveryStates[x.state])} · ${esc(x.destination)}<br><small>${recordDate(x.created)} · ${esc(x.actor)}</small></p>`).join('')}</details>`:''}
  ${mail?'<label class="check"><input type="checkbox" name="download">Descargar también el PDF al enviar</label>':''}
  <label class="check"><input type="checkbox" name="confirmed" required>He revisado el destinatario y el e-ticket${again?' y quiero repetir la operación':''}.</label>
  </section>`,async data=>{
   const recipient=data.get('recipient').trim();
-  const result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),attempt:draft.attempt});
+  const result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),confirmTest:draft.realTest===true&&data.has('confirmed'),attempt:draft.attempt});
   t.deliveries??={};
-  t.deliveries[channel]={state:result.state,created:result.created,actor:result.actor};
+  t.deliveries[personalTest?(mail?'test_email':'test_wa'):channel]={state:result.state,created:result.created,actor:result.actor};
   return {showResult:()=>deliveryResult(query,mail,result,draft,recipient,data.has('download'))};
  },submit);
  $('#form [name=recipient]').addEventListener('input',()=>{$('#form [name=confirmed]').checked=false});
@@ -549,7 +557,7 @@ function ticketButton(b,line,detail=false){
  const action=b.reference+':'+line;
  return '<div class="ticket-actions">'+(t?
    button('Descargar PDF','ticketPdf:'+action,'Download')+
-   button('Email','deliver:'+action+':email','','send-email')+button('WhatsApp','deliver:'+action+':whatsapp','','send-chat')+
+   (isTrial(b,t)?trialButtons(action):button('Email','deliver:'+action+':email','','send-email')+button('WhatsApp','deliver:'+action+':whatsapp','','send-chat'))+
    button('Editar e-ticket','ticket:'+action,'','plain'):
    button('Crear e-ticket','ticket:'+action,'Tickets',detail?'primary':''))+'</div>'+
    (t&&detail?'<small>'+esc(t.number)+' · v'+esc(t.revision)+' · '+recordDate(t.issued_at)+' · '+esc(t.actor)+'</small>'+deliverySummary(t):'');
@@ -695,7 +703,7 @@ async function handle(str){
  if(action==='officeCancel')return cancelOffice(a);
  if(action==='ticket'&&a.startsWith('OF-'))return officeEditor(a);
  if(action==='ticket'||action==='ticketPdf')return ticketDialog(a,Number(b),action==='ticketPdf',c);
- if(action==='deliver')return deliveryDialog(a,Number(b),c);
+ if(action==='deliver'||action==='trial')return deliveryDialog(a,Number(b),c,action==='trial');
  if(action==='refund'||action==='refundStatus')return refundDialog(a,action==='refundStatus');
  if(action==='menu')document.body.classList.toggle('show');
  if(action==='close')closeModal();

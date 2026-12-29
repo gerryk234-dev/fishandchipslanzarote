@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+// Run with php -d disable_functions=mail scripts/check-personal.php
+if(PHP_SAPI!=='cli'||function_exists('mail'))exit(1);
+const TD_ADMIN_LIVE=false;
+define('TD_ADMIN_ONLINE',!in_array('local',$argv,true));
+$_SERVER['HTTPS']='on';
+$_SERVER['HTTP_HOST']='realistic-navy-boar.192-250-229-19.cpanel.site';
+$origin=TD_ADMIN_ONLINE?'https://'.$_SERVER['HTTP_HOST']:'http://127.0.0.1:4378';
+ini_set('sendmail_from','sender@example.invalid');
+require __DIR__.'/../admin/ledger.php';
+require __DIR__.'/../dist/api/payments.php';
+function panel_node():string{return getenv('TD_NODE')?:'node';}
+function expect_trial(bool $ok):void{
+    if(!$ok)throw new RuntimeException('Failed at line '.debug_backtrace()[0]['line']);
+}
+function trial_reject(callable $fn):void{
+    try{$fn();}catch(DomainException $ex){return;}
+    throw new RuntimeException('Missing rejection at line '.debug_backtrace()[0]['line']);
+}
+$calls=0;
+$disabled=in_array('disabled',$argv,true);
+if(!$disabled){
+    function mail($to,$subject,$body,$headers){
+        global $calls;
+        expect_trial($to==='trial@example.invalid'&&str_contains($body,'application/pdf')&&str_contains($headers,'multipart/mixed'));
+        return ++$calls===1;
+    }
+}
+$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db->exec('CREATE TABLE bookings(reference TEXT PRIMARY KEY,status TEXT)');
+pay_schema($db);
+ticket_schema($db);
+$ref='OF-'.bin2hex(random_bytes(12));
+$setup=['ref'=>$ref,'email'=>'trial@example.invalid','whatsapp'=>'+447700900111'];
+$fixture=['action'=>'officeSave','ref'=>$ref,'revision'=>0,'data'=>['customer'=>'QA','reference'=>'PRUEBA-ENVIO',
+    'tour'=>'Salida manual','issued'=>'2026-12-28','day'=>'2027-02-01','lang'=>'es',
+    'rates'=>[['label'=>'Adulto','qty'=>1,'price'=>'15']]]];
+$t=office_action($db,$fixture,'QA');
+if(TD_ADMIN_ONLINE){
+    expect_trial(delivery_setup($db,$setup,'QA')['ok']);
+    trial_reject(fn()=>delivery_setup($db,['email'=>'other@example.invalid']+$setup,'QA'));
+}else trial_reject(fn()=>delivery_setup($db,$setup,'QA'));
+$act=fn($changes=[],$actor='QA')=>delivery_action($db,$changes+['action'=>'deliverTicket','ref'=>$ref,'line'=>0,'revision'=>1,
+    'channel'=>'email','attempt'=>1,'confirmed'=>true,'personalTest'=>true,'confirmTest'=>true,
+    'recipient'=>TD_ADMIN_ONLINE?$setup['email']:'qa@example.invalid'],$actor,$origin);
+$draft=$act(['action'=>'deliveryDraft']);
+expect_trial($draft['realTest']===TD_ADMIN_ONLINE&&$draft['demo']!==TD_ADMIN_ONLINE);
+expect_trial($act(['personalTest'=>false,'action'=>'deliveryDraft'])['demo']);
+trial_reject(fn()=>$act(['recipient'=>'other@example.invalid']));
+trial_reject(fn()=>$act(['confirmed'=>false]));
+if(TD_ADMIN_ONLINE){
+    trial_reject(fn()=>$act(['confirmTest'=>false]));
+    trial_reject(fn()=>$act([],'Otro'));
+    $_SERVER['HTTPS']='off';
+    trial_reject(fn()=>$act());
+    $_SERVER['HTTPS']='on';
+}
+expect_trial($calls===0);
+$first=$act();
+trial_reject(fn()=>$act());
+$phone=TD_ADMIN_ONLINE?$setup['whatsapp']:'+447700900123';
+trial_reject(fn()=>$act(['channel'=>'whatsapp','recipient'=>'+447700900555']));
+$wa=$act(['channel'=>'whatsapp','recipient'=>$phone]);
+$key=explode('download=',$wa['url'])[1];
+expect_trial(delivery_file($db,$key)['number']===$t['document']['number']);
+if(TD_ADMIN_ONLINE){
+    expect_trial($first['state']===($disabled?'failed':'accepted'));
+    expect_trial($act(['attempt'=>2])['state']==='failed'&&$calls===($disabled?0:2));
+    expect_trial(str_starts_with($wa['chat'],'https://wa.me/447700900111?text=')&&str_contains(rawurldecode($wa['chat']),$wa['url']));
+    parse_str(parse_url($first['gmail'],PHP_URL_QUERY),$query);
+    $link=explode('download=',$query['body'])[1];
+    expect_trial($query['to']===$setup['email']&&delivery_file($db,$link)['attachment']===$first['pdf']);
+    $db->exec("UPDATE td_deliveries SET expires=0 WHERE channel='test_email'");
+    expect_trial(!delivery_file($db,$link));
+}else expect_trial(!$wa['chat']&&isset($first['eml'])&&!isset($first['gmail'])&&$calls===0);
+office_action($db,['action'=>'officeCancel','ref'=>$ref,'revision'=>1,'reason'=>'QA'],'QA');
+expect_trial(!delivery_file($db,$key));
+trial_reject(fn()=>$act(['attempt'=>3]));
+echo 'PASS private trial '.(TD_ADMIN_ONLINE?($disabled?'no mail':'mock'):'local').PHP_EOL;
