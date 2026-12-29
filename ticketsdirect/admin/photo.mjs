@@ -1,0 +1,12 @@
+import sharp from 'sharp';
+import fs from 'node:fs';
+import {randomUUID} from 'node:crypto';
+const id=randomUUID();
+const alt=fs.readFileSync(0,'utf8');
+const src=sharp(process.argv[2],{limitInputPixels:40000000}).rotate();
+const folder='src/assets/img/panel';
+fs.mkdirSync(folder,{recursive:true});
+const {width,height}=await src.clone().resize(1800,1500,{fit:'inside',withoutEnlargement:true}).webp({quality:86}).toFile(folder+'/'+id+'.webp');
+await src.clone().resize(560,460,{fit:'inside',withoutEnlargement:true}).webp({quality:80}).toFile(folder+'/'+id+'-s.webp');
+fs.writeFileSync('local/datos/'+id+'.json',JSON.stringify({alt,width,height}));
+process.stdout.write(id);

@@ -1,0 +1,2048 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "dist",
+  "trailingSlash": true,
+  "functions": {
+    "api/chat.js": {
+      "includeFiles": "src/data/**",
+      "maxDuration": 60
+    }
+  },
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/activities-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/activities/",
+      "destination": "/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/all-tours/",
+      "destination": "/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/author-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/author/difundete/",
+      "destination": "/guides/",
+      "permanent": true
+    },
+    {
+      "source": "/blog/",
+      "destination": "/guides/",
+      "permanent": true
+    },
+    {
+      "source": "/category-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/category/canary-islands-guide/",
+      "destination": "/guides/",
+      "permanent": true
+    },
+    {
+      "source": "/category/la-graciosa/",
+      "destination": "/la-graciosa-day-trip-from-lanzarote-ferry-catamaran-guide/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/",
+      "destination": "/guides/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/adventure-tours-in-lanzarote/",
+      "destination": "/trip-types/buggies-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/adventure-tours-in-lanzarote/buggies-in-lanzarote/",
+      "destination": "/trip-types/buggies-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/adventure-tours-in-lanzarote/jet-ski/",
+      "destination": "/jet-ski-lanzarote-best-rentals-prices-where-to-book/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/bus-tours/",
+      "destination": "/timanfaya-national-park-tour-best-ways-to-visit-the-volcanoes-in-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/ferries-and-boats-to-explore-the-canary-islands/",
+      "destination": "/trip-types/express-ferries/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/ferries-and-boats-to-explore-the-canary-islands/boat-trips-to-la-graciosa/",
+      "destination": "/trip-types/express-ferries/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/guided-tours/",
+      "destination": "/trip-types/lanzarote-bus-tours/",
+      "permanent": true
+    },
+    {
+      "source": "/category/what-to-do-in-lanzarote/papagayo-beaches/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/checkout/",
+      "destination": "/book/",
+      "permanent": true
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contact-us/",
+      "permanent": true
+    },
+    {
+      "source": "/cookies-policy/",
+      "destination": "/cookie-policy/",
+      "permanent": true
+    },
+    {
+      "source": "/destination-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/destination/",
+      "destination": "/destinations/",
+      "permanent": true
+    },
+    {
+      "source": "/destinations/lanzarote-es/haria-1000-palm-trees-lanzarote-es/",
+      "destination": "/destinations/lanzarote/haria-1000-palm-trees-lanzarote-es/",
+      "permanent": true
+    },
+    {
+      "source": "/destinations/papagayo-beaches-2/",
+      "destination": "/destinations/lanzarote/papagayo-beaches-2/",
+      "permanent": true
+    },
+    {
+      "source": "/difficulty-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/es/actividades/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/es/all-tours/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/es/author/difundete/",
+      "destination": "/es/guias/",
+      "permanent": true
+    },
+    {
+      "source": "/es/blog/",
+      "destination": "/es/guias/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/buggies-en-lanzarote/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/excursiones-de-aventura-en-lanzarote/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/guia-de-las-islas-canarias/",
+      "destination": "/es/guias/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/la-graciosa/",
+      "destination": "/es/excursion-de-un-dia-a-la-graciosa-desde-lanzarote-guia-de-ferry-y-catamaran/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/moto-acuatica/",
+      "destination": "/es/jet-ski-lanzarote-mejores-alquileres-precios-y-donde-reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/playas-de-papagayo/",
+      "destination": "/es/playas-de-papagayo-lanzarote-como-visitarlas-mejores-excursiones-y-paseos-en-barco/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/",
+      "destination": "/es/guias/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/excursiones-de-aventura-en-lanzarote/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/excursiones-de-aventura-en-lanzarote/buggies-en-lanzarote/",
+      "destination": "/es/trip-types/aventuras-y-safaris/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/excursiones-de-aventura-en-lanzarote/moto-acuatica/",
+      "destination": "/es/jet-ski-lanzarote-mejores-alquileres-precios-y-donde-reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/ferries-y-barcos-para-explorar-las-islas-canarias/",
+      "destination": "/es/trip-types/ferrys-expres/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/ferries-y-barcos-para-explorar-las-islas-canarias/excursiones-en-barco-a-la-graciosa/",
+      "destination": "/es/trip-types/ferrys-expres/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/playas-de-papagayo/",
+      "destination": "/es/playas-de-papagayo-lanzarote-como-visitarlas-mejores-excursiones-y-paseos-en-barco/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/recorridos-en-autobus/",
+      "destination": "/es/excursion-al-parque-nacional-de-timanfaya-las-mejores-formas-de-visitar-los-volcanes-de-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/viajes-en-barco/",
+      "destination": "/es/playas-de-papagayo-lanzarote-como-visitarlas-mejores-excursiones-y-paseos-en-barco/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/que-hacer-en-lanzarote/visitas-guiadas/",
+      "destination": "/es/trip-types/lanzarote-bus-tours-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/recorridos-en-autobus/",
+      "destination": "/es/excursion-al-parque-nacional-de-timanfaya-las-mejores-formas-de-visitar-los-volcanes-de-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/category/visitas-guiadas/",
+      "destination": "/es/trip-types/lanzarote-bus-tours-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/contacto/",
+      "destination": "/es/pongase-en-contacto-con/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/costa-teguise/",
+      "destination": "/es/destinations/lanzarote-es/costa-teguise/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/fuerteventura-es/dunas-corralejo/",
+      "destination": "/es/destinations/fuerteventura-es/dunas-de-corralejo/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/lagomar-museum-es/",
+      "destination": "/es/destinations/lanzarote-es/lagomar-museum-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/lanzarote-es/la-geria-es/",
+      "destination": "/es/destinations/la-geria-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/lanzarote-es/page/2/",
+      "destination": "/es/destinations/lanzarote-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/los-hervideros-hotsprings-es/",
+      "destination": "/es/destinations/lanzarote-es/los-hervideros-hotsprings-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destinations/papagayo-playa/",
+      "destination": "/es/destinations/lanzarote-es/papagayo-playa/",
+      "permanent": true
+    },
+    {
+      "source": "/es/destino/",
+      "destination": "/es/destinations/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursion-de-un-dia-a-la-lanzarote-merece-la-pena/",
+      "destination": "/es/excursion-de-un-dia-a-la-graciosa-desde-lanzarote-merece-la-pena/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursiones-desde/costa-teguise/",
+      "destination": "/es/location/lanzarote-es/costa-teguise-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursiones-desde/playa-blanca/",
+      "destination": "/es/location/lanzarote-es/playa-blanca-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursiones-desde/puerto-del-carmen/",
+      "destination": "/es/location/lanzarote-es/puerto-del-carmen-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursiones-entradas-direct-cart/",
+      "destination": "/es/reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/excursiones-tickets-direct-mapa-del-sitio/page/2/",
+      "destination": "/es/excursiones-tickets-direct-mapa-del-sitio/",
+      "permanent": true
+    },
+    {
+      "source": "/es/formulario-e-ticket/",
+      "destination": "/es/reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/lista-de-visitas/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/costa-teguise-es/page/2/",
+      "destination": "/es/location/lanzarote-es/costa-teguise-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote-es/costa-teguise-es/page/2/",
+      "destination": "/es/location/lanzarote-es/costa-teguise-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote-es/playa-honda-es/page/2/",
+      "destination": "/es/location/lanzarote-es/playa-honda-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote-es/puerto-del-carmen-es/page/2/",
+      "destination": "/es/location/lanzarote-es/puerto-del-carmen-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote/arrecife/",
+      "destination": "/es/location/lanzarote-es/arrecife-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote/puerto-calero/",
+      "destination": "/es/location/lanzarote-es/puerto-calero-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/lanzarote/yaiza/",
+      "destination": "/es/location/lanzarote-es/yaiza-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/location/playa-blanca-es/page/2/",
+      "destination": "/es/location/lanzarote-es/playa-blanca-es/",
+      "permanent": true
+    },
+    {
+      "source": "/es/pedido/",
+      "destination": "/es/reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/resultado-de-la-busqueda/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/",
+      "destination": "/es/reservar/",
+      "permanent": true
+    },
+    {
+      "source": "/es/sobre-nosotros/",
+      "destination": "/es/quienes-somos/",
+      "permanent": true
+    },
+    {
+      "source": "/es/tipos-de-viaje/",
+      "destination": "/es/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/4-seater-buggy-tour-50-off-road/",
+      "destination": "/es/trip/excursion-en-buggy-de-4-plazas-50-fuera-de-carretera/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/corto-volcanes-corto-cuevas-tour/",
+      "destination": "/es/trip/excursion-volcanes-cuevas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/descubrir-lanzarote-y-la-isla-de-lobos/",
+      "destination": "/es/trip/excursion-isla-de-lobos-y-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-buggy-todoterreno-3-horas-lanzarote/",
+      "destination": "/es/trip/buggy-todoterreno-costa-teguise-3-horas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-costa-teguise-2-horas/",
+      "destination": "/es/trip/buggy-todoterreno-costa-teguise-2-horas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-costa-teguise/",
+      "destination": "/es/trip/buggy-todoterreno-costa-teguise-3-horas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-desde-costa-teguise-lanzarote-3-horas/",
+      "destination": "/es/trip/buggy-todoterreno-costa-teguise-3-horas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/excursion-en-buggy-todoterreno-por-los-volcanes-con-recogida-incluida-2-horas/",
+      "destination": "/es/trip/buggy-todoterreno-costa-teguise-2-horas/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/fuerteventura-express-transfer/",
+      "destination": "/es/trip/fuerteventura-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/i-love-sunset-catamaran-cruise/",
+      "destination": "/es/trip/catamaran-al-atardecer-y-delfines/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/la-graciosa-all-inclusive-catamaran-cruise/",
+      "destination": "/es/trip/i-love-la-graciosa-crucero-en-catamaran/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/la-graciosa-catamaran-crucero-todo-incluido/",
+      "destination": "/es/trip/i-love-la-graciosa-crucero-en-catamaran/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/la-graciosa-express-transfers-ferry/",
+      "destination": "/es/trip/la-graciosa-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/la-graciosa-isla-en-el-ocio/",
+      "destination": "/es/trip/la-graciosa-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/labzarote-grand-tour/",
+      "destination": "/es/trip/grand-tour-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/lanzarote-al-completo/",
+      "destination": "/es/trip/experiencia-completa-en-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/lanzarote-avistamiento-delfines-y-ballenas/",
+      "destination": "/es/trip/crucero-al-atardecer-con-delfines/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/lanzarote-volcanoes-dolphins/",
+      "destination": "/es/trip/excursion-volcanes-y-delfines-al-atardecer/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/lanzarotes-highlights-tour/",
+      "destination": "/es/trip/lo-mas-destacado-de-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/lobos-isla-en-tu-ocio/",
+      "destination": "/es/trip/traslados-express-isla-de-lobos-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/me-encanta-papagayo-catamaran-cruise/",
+      "destination": "/es/trip/i-love-papagayo-crucero-en-catamaran/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/mini-crucero-de-catamaran-de-playa-blanca-a-playa-papagayo/",
+      "destination": "/es/trip/mini-crucero-en-catamaran-de-playa-blanca-a-playa-papagayo/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/pruebe-buceo-moto-acuatica/",
+      "destination": "/es/trip/bautismo-de-buceo-y-alquiler-de-moto-de-agua-en-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/pruebe-el-buceo/",
+      "destination": "/es/trip/bautizo-de-buceo/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/safari-en-moto-acuatica/",
+      "destination": "/es/trip/excursion-en-moto-acuatica-de-40-minutos-una-aventura-inolvidable-en-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/sunday-market-la-graciosa/",
+      "destination": "/es/trip/domingo-de-mercado-y-la-graciosa/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/timanfaya-volcano-tour/",
+      "destination": "/es/trip/excursion-al-volcan-timanfaya/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/tour-lo-mas-destacado-de-lanzarote/",
+      "destination": "/es/trip/lo-mas-destacado-de-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/tour-volcan-timanfaya/",
+      "destination": "/es/trip/excursion-al-volcan-timanfaya/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/tour-volcanes-medio-dia/",
+      "destination": "/es/trip/excursion-corta-volcanes-sur-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/es/trip/visita-de-medio-dia-a-los-volcanes/",
+      "destination": "/es/trip/excursion-de-medio-dia-a-los-volcanes/",
+      "permanent": true
+    },
+    {
+      "source": "/es/visitas-y-eventos-privados/",
+      "destination": "/es/trip-types/tours-privados-y-alquiler-de-barcos/",
+      "permanent": true
+    },
+    {
+      "source": "/excursions-from/costa-teguise/",
+      "destination": "/location/lanzarote/costa-teguise/",
+      "permanent": true
+    },
+    {
+      "source": "/excursions-from/playa-blanca/",
+      "destination": "/location/lanzarote/playa-blanca/",
+      "permanent": true
+    },
+    {
+      "source": "/excursions-from/puerto-del-carmen/",
+      "destination": "/location/lanzarote/puerto-del-carmen/",
+      "permanent": true
+    },
+    {
+      "source": "/excursions-tickets-direct-cart/",
+      "destination": "/book/",
+      "permanent": true
+    },
+    {
+      "source": "/formulario-e-ticket/",
+      "destination": "/book/",
+      "permanent": true
+    },
+    {
+      "source": "/jet-ski-lanzarote-best-prices-routes-everything-you-need-to-know-2026-guide/",
+      "destination": "/jet-ski-lanzarote-best-tours-prices-routes-everything-you-need-to-know-2026-guide/",
+      "permanent": true
+    },
+    {
+      "source": "/la-graciosa-day-trip-an-is-it-worth-it/",
+      "destination": "/la-graciosa-day-trip-from-lanzarote-is-it-worth-it/",
+      "permanent": true
+    },
+    {
+      "source": "/lanzarote-excursions/fuerteventura-delights-day-trip/",
+      "destination": "/trip/fuerteventura-delight/",
+      "permanent": true
+    },
+    {
+      "source": "/lanzarote-guide/",
+      "destination": "/guides/best-excursions-in-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/location-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/location/lanzarote/costa-teguise/page/2/",
+      "destination": "/location/lanzarote/costa-teguise/",
+      "permanent": true
+    },
+    {
+      "source": "/location/lanzarote/playa-blanca/page/2/",
+      "destination": "/location/lanzarote/playa-blanca/",
+      "permanent": true
+    },
+    {
+      "source": "/location/lanzarote/playa-honda/page/2/",
+      "destination": "/location/lanzarote/playa-honda/",
+      "permanent": true
+    },
+    {
+      "source": "/location/lanzarote/puerto-del-carmen/page/2/",
+      "destination": "/location/lanzarote/puerto-del-carmen/",
+      "permanent": true
+    },
+    {
+      "source": "/location/playa-blanca/page/2/",
+      "destination": "/location/lanzarote/playa-blanca/",
+      "permanent": true
+    },
+    {
+      "source": "/page-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-how-to-visit-best-tours-boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote-how-to-Visit-best-tours-boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote-how-to-visit-best-top-boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote-how-to-visit-best-tour-boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote/how-to-visit-best-tours-boat-trips/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/papagayo-beaches-lanzarote/papagayo-beaches-lanzarote.d6067495.Attraction/",
+      "destination": "/papagayo-beaches-lanzarote-how-to-visit-best-tours-boat-trips/",
+      "permanent": true
+    },
+    {
+      "source": "/post-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/post/",
+      "destination": "/guides/",
+      "permanent": true
+    },
+    {
+      "source": "/private-tours-and-events/",
+      "destination": "/trip-types/private-tours-boat-hires/",
+      "permanent": true
+    },
+    {
+      "source": "/selection-of-the-departure-date-of-the-second-tour/",
+      "destination": "/book/",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap_index.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/tour-listing/",
+      "destination": "/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/tour_duration-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/tour_language-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/tour_language/german/page/2/",
+      "destination": "/tour_language/german/",
+      "permanent": true
+    },
+    {
+      "source": "/travellers-information/",
+      "destination": "/faq/",
+      "permanent": true
+    },
+    {
+      "source": "/trip-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/trip-types/",
+      "destination": "/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/trip-types/deportes-y-actividades-acuaticas/",
+      "destination": "/es/trip-types/deportes-y-actividades-acuaticas/",
+      "permanent": true
+    },
+    {
+      "source": "/trip-types/excursiones-en-buggy-por-lanzarote/",
+      "destination": "/es/trip-types/excursiones-en-buggy-por-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/4-seater-buggy-tour-50-off-road/",
+      "destination": "/trip/4-seater-buggy-tour-in-lanzarote/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/buggy-tour-costa-teguise/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/costa-teguise-buggy-tour-2-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-2-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/costa-teguise-buggy-tour-3-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/discover-lanzarote-lobos-island/",
+      "destination": "/trip/lobos-island-tour-from-lanzarote-lanzarote-and-lobos-island-excursion/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/fuerteventura-express-transfer/",
+      "destination": "/trip/fuerteventura-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/grand-tour/",
+      "destination": "/trip/lanzarote-grand-tour/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/half-day-volcanoes-tour/",
+      "destination": "/trip/half-day-volcanoes-tour-2/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/jetski-safari/",
+      "destination": "/trip/40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/la-graciosa-express-transfers-ferry/",
+      "destination": "/trip/la-graciosa-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/la-graciosa-island-at-your-leisure/",
+      "destination": "/trip/la-graciosa-express-transfer-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/labzarote-grand-tour/",
+      "destination": "/trip/lanzarote-grand-tour/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/lanzarote-volcanoes-amp-dolphins/",
+      "destination": "/trip/lanzarote-volcanoes-and-dolphins/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/lazarote-grand-tour/",
+      "destination": "/trip/lanzarote-grand-tour/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/lobos-island-at-your-leisure/",
+      "destination": "/trip/lobos-island-express-transfers-ferry/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-2-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-2-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/off-road-buggy-tour-of-the-volcanoes-with-pick-up-3-hours/",
+      "destination": "/trip/costa-teguise-off-road-buggy-tour-3-hours/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/page/2/",
+      "destination": "/trip/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/private-boat-trip-papagayo-beaches-from-puerto-del-carmen/",
+      "destination": "/trip/private-boat-trip-papagayo-beaches/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/short-volcanoes-short-caves-tour/",
+      "destination": "/trip/short-volcanoes-short-caves-tour-2/",
+      "permanent": true
+    },
+    {
+      "source": "/trip/super-buggy-tour-maverick-turbo-x3/",
+      "destination": "/trip/super-buggy-tour-lanzabuggy/",
+      "permanent": true
+    },
+    {
+      "source": "/trip_types-sitemap.xml",
+      "destination": "/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/07/Jetski-Safari-6.jpg.webp",
+      "destination": "/assets/img/trips/watersports-fun-pack-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/4-X-4-VIP-Tour-1.jpg",
+      "destination": "/assets/img/trips/4-x-4-vip-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/4-X-4-VIP-Tour-3-1024x668.jpg.webp",
+      "destination": "/assets/img/trips/4-x-4-vip-tour-10.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/4-X-4-VIP-Tour-4-1024x578.jpg.webp",
+      "destination": "/assets/img/trips/4-x-4-vip-tour-9.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-1.jpg.webp",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-2.jpg.webp",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-3.jpg",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-3.jpg.webp",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-4.jpg",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aqualava-Playa-Blanca-4.jpg.webp",
+      "destination": "/assets/img/trips/aqualava-playa-blanca-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aquapark-Costa-Teguise-1.jpg",
+      "destination": "/assets/img/trips/aquapark-costa-teguise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aquapark-Costa-Teguise-1.jpg.webp",
+      "destination": "/assets/img/trips/aquapark-costa-teguise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aquapark-Costa-Teguise-2.jpg",
+      "destination": "/assets/img/trips/aquapark-costa-teguise-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Aquapark-Costa-Teguise-3.jpg.webp",
+      "destination": "/assets/img/trips/aquapark-costa-teguise-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Big-Game-Fishing-7.jpg",
+      "destination": "/assets/img/trips/big-game-fishing-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Boat-Cruise-Watersports-3-374x226.jpg",
+      "destination": "/assets/img/trips/boat-cruise-watersports-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Boat-Cruise-Watersports-3.jpg",
+      "destination": "/assets/img/trips/boat-cruise-watersports-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Boat-Cruise-Watersports-5.jpg",
+      "destination": "/assets/img/trips/boat-cruise-watersports-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Buggy-Maverick-TRAIL2-374x226.jpg.webp",
+      "destination": "/assets/img/trips/buggy-tour-maverick-can-am-trail-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Buggy-Maverick-TRAIL4-374x226.jpg",
+      "destination": "/assets/img/trips/buggy-tour-maverick-can-am-trail-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Buggy-Maverick-TRAIL4.jpg",
+      "destination": "/assets/img/trips/buggy-tour-maverick-can-am-trail-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Buggy-Tour-Costa-Teguise-8.jpg",
+      "destination": "/assets/img/trips/costa-teguise-off-road-buggy-tour-2-hours-6-seater-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Can-am-Spyder-Tours-4.jpg",
+      "destination": "/assets/img/trips/can-am-spyder-tours-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Chillout-Cruise-Playa-Blanca-5.jpg",
+      "destination": "/assets/img/trips/chillout-cruise-playa-blanca-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Country-Western-Night-1.jpg",
+      "destination": "/assets/img/trips/country-western-night-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Cueva-de-los-Verdes-374x226.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Cueva-de-los-Verdes-600x490.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Cueva-de-los-Verdes.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Dromedario-374x226.jpg",
+      "destination": "/assets/img/trips/half-day-volcanoes-tour-2-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Dromedario.jpg",
+      "destination": "/assets/img/trips/half-day-volcanoes-tour-2-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/El-Golfo-2-374x226.jpg",
+      "destination": "/assets/img/trips/full-day-volcanoes-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/El-Golfo-2.jpg",
+      "destination": "/assets/img/trips/full-day-volcanoes-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/El-Golfo-2.jpg.webp",
+      "destination": "/assets/img/trips/full-day-volcanoes-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/El-Golfo.jpg",
+      "destination": "/assets/img/trips/lanzarote-grand-tour-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/El-Golfo.jpg.webp",
+      "destination": "/assets/img/trips/lanzarote-grand-tour-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Family-Buggy-Tour-Volcano-Trek-1.jpg",
+      "destination": "/assets/img/trips/family-buggy-tour-volcano-trek-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Family-Buggy-Tour-Volcano-Trek-3.jpg",
+      "destination": "/assets/img/trips/family-buggy-tour-volcano-trek-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Family-Buggy-Tour-Volcano-Trek-3.jpg.webp",
+      "destination": "/assets/img/trips/family-buggy-tour-volcano-trek-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Family-Buggy-Tour-Volcano-Trek-4.jpg",
+      "destination": "/assets/img/trips/family-buggy-tour-volcano-trek-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-1.jpg",
+      "destination": "/assets/img/trips/fuerteventura-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-1.jpg.webp",
+      "destination": "/assets/img/trips/fuerteventura-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-8.jpg.webp",
+      "destination": "/assets/img/trips/fuerteventura-tour-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-Delight-1.jpg",
+      "destination": "/assets/img/trips/fuerteventura-delight-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-Delight-4.jpg.webp",
+      "destination": "/assets/img/trips/fuerteventura-delight-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Fuerteventura-Delight-6.jpg.webp",
+      "destination": "/assets/img/trips/fuerteventura-delight-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Haria.jpg",
+      "destination": "/assets/img/trips/caves-express-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Haria.jpg.webp",
+      "destination": "/assets/img/trips/caves-express-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-1-374x226.jpg",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-1.jpg",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-1.jpg.webp",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-6-374x226.jpg",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-6.jpg",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Papagayo-6.jpg.webp",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Catamaran-Cruise-3-374x226.jpg",
+      "destination": "/assets/img/trips/i-love-sunset-catamaran-cruise-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Catamaran-Cruise-3.jpg",
+      "destination": "/assets/img/trips/i-love-sunset-catamaran-cruise-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Dolphins-2.jpg",
+      "destination": "/assets/img/trips/lanzarote-dolphins-whales-watching-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Dolphins-3.jpg",
+      "destination": "/assets/img/trips/lanzarote-dolphins-whales-watching-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Dolphins-4.jpg",
+      "destination": "/assets/img/trips/lanzarote-dolphins-whales-watching-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/I-Love-Sunset-Dolphins-6.jpg",
+      "destination": "/assets/img/trips/lanzarote-dolphins-whales-watching-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jameos-del-Agua-1-374x226.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jameos-del-Agua-1-600x490.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jameos-del-Agua-1.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jameos-del-Agua-1.jpg.webp",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jardin-Cactus.jpg",
+      "destination": "/assets/img/trips/coast-2-coast-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jardin-Cactus.jpg.webp",
+      "destination": "/assets/img/trips/coast-2-coast-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jetsky-Safari-1-374x226.jpg",
+      "destination": "/assets/img/trips/40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jetsky-Safari-1.jpg",
+      "destination": "/assets/img/trips/40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Jetsky-Safari-1.jpg.webp",
+      "destination": "/assets/img/trips/40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Katfish-Premium-Cruises-1.jpg",
+      "destination": "/assets/img/trips/katfish-premium-cruises-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Geria.jpg",
+      "destination": "/assets/img/trips/half-day-volcanoes-tour-2-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Geria.jpg.webp",
+      "destination": "/assets/img/trips/half-day-volcanoes-tour-2-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-10-374x226.jpg",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-10.jpg",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-3.jpg.webp",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-4-374x226.jpg",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-6.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-4.jpg",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-6.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/La-Graciosa-Island-7.jpg.webp",
+      "destination": "/assets/img/trips/la-graciosa-all-inclusive-catamaran-cruise-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lagomar.jpg",
+      "destination": "/assets/img/trips/coast-2-coast-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lagomar.jpg.webp",
+      "destination": "/assets/img/trips/coast-2-coast-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/LanzaTrykes-1.jpg",
+      "destination": "/assets/img/trips/lanzatryke-tours-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lanzaxtreme-polaris-tours-2.jpg",
+      "destination": "/assets/img/trips/lanzaxtreme-polaris-tours-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lanzaxtreme-polaris-tours-3.jpg",
+      "destination": "/assets/img/trips/lanzaxtreme-polaris-tours-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lanzaxtreme-polaris-tours-3.jpg.webp",
+      "destination": "/assets/img/trips/lanzaxtreme-polaris-tours-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lanzaxtreme-polaris-tours-4-600x490.jpg",
+      "destination": "/assets/img/trips/lanzaxtreme-polaris-tours-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lobos-Island-Dolphins-Cruise-2.jpg",
+      "destination": "/assets/img/trips/playa-blanca-to-papagayo-beach-catamaran-mini-cruise-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Lobos-Island-Dolphins-Cruise-3.jpg",
+      "destination": "/assets/img/trips/lobos-island-dolphins-cruise-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Los-hervideros.jpg",
+      "destination": "/assets/img/trips/lanzarote-grand-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Los-hervideros.jpg.webp",
+      "destination": "/assets/img/trips/lanzarote-grand-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Mirador-de-las-nieves-600x490.jpg",
+      "destination": "/assets/img/trips/caves-express-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Mirador-de-las-nieves.jpg",
+      "destination": "/assets/img/trips/caves-express-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Mirador-del-Ri.jpg.webp",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Monumento-al-campesino-1-374x226.jpg",
+      "destination": "/assets/img/trips/north-and-south-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Monumento-al-campesino-1-600x490.jpg",
+      "destination": "/assets/img/trips/north-and-south-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Monumento-al-campesino-1.jpg",
+      "destination": "/assets/img/trips/north-and-south-tour-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Music-Hall-Tavern-Drag-Dinner-Show-9.jpg",
+      "destination": "/assets/img/trips/music-hall-tavern-drag-dinner-show-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Paragliding-Lanzarote-1.jpg",
+      "destination": "/assets/img/trips/paragliding-lanzarote-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Paragliding-Lanzarote-3.jpg",
+      "destination": "/assets/img/trips/paragliding-lanzarote-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Paragliding-Lanzarote-4.jpg",
+      "destination": "/assets/img/trips/paragliding-lanzarote-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Parascending-1.jpg",
+      "destination": "/assets/img/trips/parascending-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-1-374x226.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-1-374x226.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-1-600x490.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-1.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-1.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-10.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-10.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-11-374x226.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-11-600x490.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-11.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-11.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-13-600x490.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-14.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-2.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-12.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-2.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-12.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-3.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-11.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-4.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-10.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-5.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-9.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-7-374x226.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-7.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-7.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-7.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-8.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-6.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-8.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-6.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Rancho-Texas-Animal-Splash-Park-Entry-9.jpg",
+      "destination": "/assets/img/trips/rancho-texas-animal-splash-park-entry-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Submarine-Safaris-3.jpg.webp",
+      "destination": "/assets/img/trips/submarine-safari-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Submarine-Safaris-4-374x226.jpg",
+      "destination": "/assets/img/trips/submarine-safari-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Submarine-Safaris-4.jpg",
+      "destination": "/assets/img/trips/submarine-safari-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Submarine-Safaris-4.jpg.webp",
+      "destination": "/assets/img/trips/submarine-safari-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Super-Buggy-Tour-Maverick-Turbo-X3-1.jpg",
+      "destination": "/assets/img/trips/super-buggy-tour-lanzabuggy-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Super-Buggy-Tour-Maverick-Turbo-X3-6-374x226.jpg",
+      "destination": "/assets/img/trips/super-buggy-tour-lanzabuggy-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Super-Buggy-Tour-Maverick-Turbo-X3-6.jpg",
+      "destination": "/assets/img/trips/super-buggy-tour-lanzabuggy-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Surfing-caleta-de-famara1-374x226.jpg",
+      "destination": "/assets/img/trips/surfing-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Surfing-caleta-de-famara1.jpg",
+      "destination": "/assets/img/trips/surfing-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Teguise-Market-La-Graciosa-3-374x226.jpg",
+      "destination": "/assets/img/trips/sunday-market-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Teguise-Market-La-Graciosa-3-600x490.jpg",
+      "destination": "/assets/img/trips/sunday-market-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Teguise-Market-La-Graciosa-3.jpg",
+      "destination": "/assets/img/trips/sunday-market-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Teguise-Market-La-Graciosa-3.jpg.webp",
+      "destination": "/assets/img/trips/sunday-market-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Teguise-Market-La-Graciosa-6.jpg.webp",
+      "destination": "/assets/img/trips/sunday-market-la-graciosa-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya-2-374x226.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya-2-600x490.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya-2.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya-33.jpg.webp",
+      "destination": "/assets/img/trips/half-day-volcanoes-tour-2-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya.jpg",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Timanfaya.jpg.webp",
+      "destination": "/assets/img/trips/lanzarotes-highlights-tour-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Trekking-Famara-Hills-4.jpg",
+      "destination": "/assets/img/trips/trekking-famara-hills-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Trekking-Volcano-natural-Reserve-4-374x226.jpg",
+      "destination": "/assets/img/trips/trekking-volcano-natural-reserve-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Trekking-Volcano-natural-Reserve-4.jpg",
+      "destination": "/assets/img/trips/trekking-volcano-natural-reserve-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Try-Dive-1.jpg.webp",
+      "destination": "/assets/img/trips/try-dive-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Try-Dive-2-374x226.jpg",
+      "destination": "/assets/img/trips/try-dive-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/Try-Dive-2.jpg",
+      "destination": "/assets/img/trips/try-dive-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/coast-2-coast-990x490.jpg",
+      "destination": "/assets/img/trips/coast-2-coast-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2023/12/coast-2-coast.jpg",
+      "destination": "/assets/img/trips/coast-2-coast-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Fuerteventura-Express-1-374x226.jpg",
+      "destination": "/assets/img/trips/fuerteventura-express-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Fuerteventura-Express-1.jpg",
+      "destination": "/assets/img/trips/fuerteventura-express-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/La-Graciosa-1-374x226.jpg",
+      "destination": "/assets/img/trips/la-graciosa-express-transfer-ferry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/La-Graciosa-1.jpg",
+      "destination": "/assets/img/trips/la-graciosa-express-transfer-ferry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Lobos-Island-at-your-Leisure-1.jpg",
+      "destination": "/assets/img/trips/lobos-island-express-transfers-ferry-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Lobos-Island-at-your-Leisure-3.jpg",
+      "destination": "/assets/img/trips/lobos-island-express-transfers-ferry-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Lobos-Island-at-your-Leisure-4.jpg.webp",
+      "destination": "/assets/img/trips/lobos-island-express-transfers-ferry-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/01/Lobos-Island-at-your-Leisure-5.jpg.webp",
+      "destination": "/assets/img/trips/lobos-island-express-transfers-ferry-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Discover-Lanzarote-La-Graciosa-990x490.jpg",
+      "destination": "/assets/img/trips/discover-lanzarote-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Discover-Lanzarote-La-Graciosa.jpg",
+      "destination": "/assets/img/trips/discover-lanzarote-la-graciosa-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Discover-Lanzarote-Lobos-Island-990x490.jpg",
+      "destination": "/assets/img/trips/lobos-island-tour-from-lanzarote-lanzarote-and-lobos-island-excursion-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Discover-Lanzarote-Lobos-Island.jpg",
+      "destination": "/assets/img/trips/lobos-island-tour-from-lanzarote-lanzarote-and-lobos-island-excursion-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Grand-Tour-Cesar-Manrique-Tour-1-990x490.jpg",
+      "destination": "/assets/img/trips/full-lanzarote-experience-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Grand-Tour-Cesar-Manrique-Tour-1.jpg",
+      "destination": "/assets/img/trips/full-lanzarote-experience-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Grand-Tour-Cesar-Manrique-Tour-1.jpg.webp",
+      "destination": "/assets/img/trips/full-lanzarote-experience-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Grand-Tour-Cesar-Manrique-Tour-3.jpg",
+      "destination": "/assets/img/trips/full-lanzarote-experience-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Grand-Tour-Cesar-Manrique-Tour-5.jpg",
+      "destination": "/assets/img/trips/full-lanzarote-experience-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/La-Graciosa-Catamaran-Cruise-Sunset-Dolphins-374x226.jpg",
+      "destination": "/assets/img/trips/la-graciosa-catamaran-cruise-sunset-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/La-Graciosa-Catamaran-Cruise-Sunset-Dolphins-990x490.jpg",
+      "destination": "/assets/img/trips/la-graciosa-catamaran-cruise-sunset-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/La-Graciosa-Catamaran-Cruise-Sunset-Dolphins-990x490.jpg.webp",
+      "destination": "/assets/img/trips/la-graciosa-catamaran-cruise-sunset-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/La-Graciosa-Catamaran-Cruise-Sunset-Dolphins.jpg",
+      "destination": "/assets/img/trips/la-graciosa-catamaran-cruise-sunset-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/La-Graciosa-Catamaran-Cruise-Sunset-Dolphins.jpg.webp",
+      "destination": "/assets/img/trips/la-graciosa-catamaran-cruise-sunset-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Lanzarote-Volcanoes-Dolphins-990x490.jpg",
+      "destination": "/assets/img/trips/lanzarote-volcanoes-and-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Lanzarote-Volcanoes-Dolphins.jpg",
+      "destination": "/assets/img/trips/lanzarote-volcanoes-and-dolphins-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Short-Volcanoes-Short-Caves-Tour-990x490.jpg",
+      "destination": "/assets/img/trips/short-volcanoes-short-caves-tour-2-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Short-Volcanoes-Short-Caves-Tour.jpg",
+      "destination": "/assets/img/trips/short-volcanoes-short-caves-tour-2-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/The-Family-Pack.jpg",
+      "destination": "/assets/img/trips/the-family-pack-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Watersports-Fun-Pack-1-1.jpg.webp",
+      "destination": "/assets/img/trips/watersports-fun-pack-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Watersports-Fun-Pack-1-2.jpg.webp",
+      "destination": "/assets/img/trips/watersports-fun-pack-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Watersports-Fun-Pack-990x490.jpg",
+      "destination": "/assets/img/trips/watersports-fun-pack-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Watersports-Fun-Pack.jpg",
+      "destination": "/assets/img/trips/watersports-fun-pack-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/Watersports-Fun-Pack.jpg.webp",
+      "destination": "/assets/img/trips/watersports-fun-pack-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-buggy-374x226.jpg",
+      "destination": "/assets/img/trips/boat-cruise-buggy-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-buggy-jetski-374x226.jpg",
+      "destination": "/assets/img/trips/boat-cruise-buggy-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-buggy-jetski.jpg",
+      "destination": "/assets/img/trips/boat-cruise-buggy-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-buggy.jpg",
+      "destination": "/assets/img/trips/boat-cruise-buggy-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-jetski-374x226.jpg",
+      "destination": "/assets/img/trips/boat-cruise-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-jetski.jpg",
+      "destination": "/assets/img/trips/boat-cruise-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-watersports-1-990x490.jpg",
+      "destination": "/assets/img/trips/boat-cruise-watersports-2-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/boat-cruise-watersports-1.jpg",
+      "destination": "/assets/img/trips/boat-cruise-watersports-2-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/buggy-tour-jetski-374x226.jpg",
+      "destination": "/assets/img/trips/buggy-tour-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/buggy-tour-jetski.jpg",
+      "destination": "/assets/img/trips/buggy-tour-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/jetski-parascending-1.jpg",
+      "destination": "/assets/img/trips/jetski-parascending-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/rancho-texas-country-western-night.jpg",
+      "destination": "/assets/img/trips/rancho-texas-country-western-night-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/tri-dive-buggy-tour-jetski.jpg",
+      "destination": "/assets/img/trips/tri-dive-buggy-tour-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/tri-dive-jetski-374x226.jpg",
+      "destination": "/assets/img/trips/try-dive-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/02/tri-dive-jetski.jpg",
+      "destination": "/assets/img/trips/try-dive-jetski-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-2-600x662.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-3.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-4-600x662.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-6.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-6.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-7.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-5.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-8-990x490.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Lanzarote-karting-8.jpg",
+      "destination": "/assets/img/trips/lanzarote-karting-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Sea-Trekking-2.1-990x490.jpg",
+      "destination": "/assets/img/trips/sea-trekkin-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/Sea-Trekking-2.1.jpg",
+      "destination": "/assets/img/trips/sea-trekkin-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/jetski-parascending-crazy-dount.jpg",
+      "destination": "/assets/img/trips/jetski-parascending-crazy-dount-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/rancho-texas-aqualava-990x490.jpg",
+      "destination": "/assets/img/trips/rancho-texas-aqualava-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/rancho-texas-aqualava.jpg",
+      "destination": "/assets/img/trips/rancho-texas-aqualava-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/03/rancho-texas-aqualava.jpg.webp",
+      "destination": "/assets/img/trips/rancho-texas-aqualava-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/04/Buggy-4-Seater-1.jpg",
+      "destination": "/assets/img/trips/4-seater-buggy-tour-in-lanzarote-4.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/04/Buggy-4-Seater-4-990x490.jpg",
+      "destination": "/assets/img/trips/4-seater-buggy-tour-in-lanzarote-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2024/04/Buggy-4-Seater-4.jpg",
+      "destination": "/assets/img/trips/4-seater-buggy-tour-in-lanzarote-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2025/09/Cactus-Garden-lanzarote-taxonomy-990x490.jpg",
+      "destination": "/assets/img/trips/lanzarote-north-buggy-tour-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2025/09/Cactus-Garden-lanzarote-taxonomy.jpg.webp",
+      "destination": "/assets/img/trips/lanzarote-north-buggy-tour-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2025/09/Mirador-hermita-de-las-nieves-lanzarote-taxonomy-990x490.jpg",
+      "destination": "/assets/img/trips/lanzarote-north-buggy-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2025/09/Mirador-hermita-de-las-nieves-lanzarote-taxonomy.jpg",
+      "destination": "/assets/img/trips/lanzarote-north-buggy-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Couple-enjoying-jet-ski-ride-in-Lanzarote-waters-near-Puerto-del-Carmen-Atlantic-Ocean-summer-watersports-experience-374x226.webp",
+      "destination": "/assets/img/trips/jet-ski-lanzarote-20-minute-express-jet-ski-rental-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Couple-enjoying-jet-ski-ride-in-Lanzarote-waters-near-Puerto-del-Carmen-Atlantic-Ocean-summer-watersports-experience-990x490.webp",
+      "destination": "/assets/img/trips/jet-ski-lanzarote-20-minute-express-jet-ski-rental-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Couple-enjoying-jet-ski-ride-in-Lanzarote-waters-near-Puerto-del-Carmen-Atlantic-Ocean-summer-watersports-experience.webp",
+      "destination": "/assets/img/trips/jet-ski-lanzarote-20-minute-express-jet-ski-rental-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/El-Golfo-Charco-del-Clico-Lanzarote.webp",
+      "destination": "/assets/img/trips/north-and-south-tour-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Jet-ski-Lanzarote-aerial-view-tourists-riding-jet-ski-in-the-Atlantic-Ocean-near-Puerto-del-Carmen-volcanic-coastline-1024x682.webp",
+      "destination": "/assets/img/trips/jet-ski-lanzarote-20-minute-express-jet-ski-rental-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Jet-ski-Lanzarote-aerial-view-tourists-riding-jet-ski-in-the-Atlantic-Ocean-near-Puerto-del-Carmen-volcanic-coastline-374x226.webp",
+      "destination": "/assets/img/trips/jet-ski-lanzarote-20-minute-express-jet-ski-rental-2.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Lanzarote-La-Geria-374x226.webp",
+      "destination": "/assets/img/trips/north-and-south-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/03/Lanzarote-La-Geria.webp",
+      "destination": "/assets/img/trips/north-and-south-tour-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/07/private-boat-trip-papagayo-featured-wte-990x490.webp",
+      "destination": "/assets/img/trips/private-boat-trip-papagayo-beaches-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/07/private-boat-trip-papagayo-featured-wte.webp",
+      "destination": "/assets/img/trips/private-boat-trip-papagayo-beaches-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/08/exec-caa6a23d-130b-41f7-9feb-b2a61b1af162-wte.webp",
+      "destination": "/assets/img/trips/mizu-fishing-lanzarote-5-hour-fishing-trip-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/08/wakeboard-lanzarote-featured-v2-wte-990x490.webp",
+      "destination": "/assets/img/trips/wakeboard-lanzarote-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/08/wakeboard-lanzarote-featured-v2-wte.webp",
+      "destination": "/assets/img/trips/wakeboard-lanzarote-0.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/12/puerto-calero-ia-01-portada-isla-de-lobos.webp",
+      "destination": "/assets/img/trips/lobos-island-yacht-cruise-puerto-calero-1.webp",
+      "permanent": true
+    },
+    {
+      "source": "/wp-content/uploads/2026/12/puerto-calero-ia-02-portada-alquiler-privado.webp",
+      "destination": "/assets/img/trips/private-yacht-hire-puerto-calero-2-hours-1.webp",
+      "permanent": true
+    }
+  ]
+}
