@@ -45,6 +45,11 @@ for(const [field,terms] of [['resort',raw.terms.location],['destination',raw.ter
     const dest=field==='destination',ids=[term.id,...terms.filter(x=>x.parent===term.id).map(x=>x.id)];
     const expected=sorted(raw.trips.filter(t=>t[dest?'destinations':'pickups'].some(id=>ids.includes(id))));
     if(dest||term.id!==324)assert.deepEqual(sorted(search('',{[field]:dest?String(term.id):term.slug}).hits),expected,field+' filter '+term.slug);
+    if(!dest&&term.id!==324){
+      for(const query of ['desde '+term.name.es,'from '+term.name.en]){
+        assert.deepEqual(sorted(search(query).hits),expected,query);
+      }
+    }
     if(dest&&!expected.length)continue;
     const paths=dest?term.path:areas.find(x=>x.id===term.id).path;
     const r=!dest&&C.resorts.find(x=>x.wp===term.id);
@@ -55,7 +60,11 @@ for(const [field,terms] of [['resort',raw.terms.location],['destination',raw.ter
   }
 }
 const editor=panel({action:'editor',kind:'trip',id:raw.trips.find(t=>t.id===4627).slug});
+const fresh=panel({action:'editor',kind:'trip',id:'new'});
 for(const k of ['pickups','destinations']){
+  const choices=fresh.fields.filter(f=>f.key.startsWith(k+'.'));
+  assert.equal(choices.length,k==='pickups'?C.areas.length:C.placePages.length);
+  assert(choices.every(f=>f.type==='check'&&!f.value));
   const selected=editor.fields.filter(f=>f.key.startsWith(k+'.')&&f.value).map(f=>Number(f.key.split('.')[1]));
   assert.deepEqual(selected.sort(),[...raw.trips.find(t=>t.id===4627)[k]].sort());
 }
