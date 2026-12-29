@@ -39,24 +39,22 @@ function delivery_render(array $ticket,string $origin):string {
 }
 function delivery_text(array $d,string $lang,string $channel):array {
     $labels=[
-        'en'=>['Your e-ticket','Hello','Your e-ticket is attached. Please show it on the day of the excursion.','Pickup','Download your e-ticket within 7 days'],
-        'es'=>['Tu e-ticket','Hola','Adjuntamos tu e-ticket. Preséntalo el día de la excursión.','Recogida','Descarga tu e-ticket en los próximos 7 días'],
-        'de'=>['Dein E-Ticket','Hallo','Dein E-Ticket ist beigefügt. Bitte zeige es am Ausflugstag vor.','Abholung','Lade dein E-Ticket innerhalb von 7 Tagen herunter'],
-        'fr'=>['Votre billet','Bonjour','Votre billet est en pièce jointe. Présentez-le le jour de l’excursion.','Prise en charge','Téléchargez votre billet sous 7 jours'],
-        'it'=>['Il tuo e-ticket','Ciao','Trovi il biglietto in allegato. Mostralo il giorno dell’escursione.','Ritiro','Scarica il biglietto entro 7 giorni']
+        'en'=>['Your e-ticket','Hello','Your e-ticket is attached. Please show it on the day of the excursion.','Pickup'],
+        'es'=>['Tu e-ticket','Hola','Adjuntamos tu e-ticket. Preséntalo el día de la excursión.','Recogida'],
+        'de'=>['Dein E-Ticket','Hallo','Dein E-Ticket ist beigefügt. Bitte zeige es am Ausflugstag vor.','Abholung'],
+        'fr'=>['Votre billet','Bonjour','Votre billet est en pièce jointe. Présentez-le le jour de l’excursion.','Prise en charge'],
+        'it'=>['Il tuo e-ticket','Ciao','Trovi il biglietto in allegato. Mostralo il giorno dell’escursione.','Ritiro']
     ];
-    [$title,$hello,$file,$pickup,$download]=$labels[$lang]??$labels['en'];
+    [$title,$hello,$file,$pickup]=$labels[$lang]??$labels['en'];
     $tour=$d['tour'].' · '.preg_replace('/^(\d{4})-(\d\d)-(\d\d)/','$3/$2/$1',$d['departure']);
     $subject=$title.' · '.$d['tour'].' · '.$d['reference'];
     $parts=[$hello.',',$tour];
     if($channel==='email'){
         $parts[0]=$hello.' '.$d['customer'].',';
         if($d['manual']['point']!=='')$parts[]=$pickup.' · '.trim($d['manual']['point'].' '.$d['manual']['time']);
-        $parts[]=$file;
-        $parts[]='Tickets Direct · Lanzarote';
-    }else{
-        $parts[]=$download;
     }
+    $parts[]=$file;
+    $parts[]='Tickets Direct · Lanzarote';
     return ['subject'=>$subject,'text'=>implode("\n\n",$parts)];
 }
 function delivery_mime(array $draft,string $pdf,string $to,array $config):array {
@@ -155,10 +153,11 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin,string 
         $mime=delivery_mime($draft,$pdf,$to,$config);
         ticket_check(!$live||$canMail,'El correo no está habilitado en el servidor.');
     }
-    $link=!$mail||$realTest;
+    // Only the Gmail fallback needs a private download. WhatsApp receives the PDF itself.
+    $link=$mail&&$realTest;
     $now=time();$expires=$link?$now+7*86400:null;
     $secret=$link?bin2hex(random_bytes(32)):null;
-    $state=$send?($mail?'sending':'prepared'):'demo';
+    $state=$send?($mail?'sending':'pdf_ready'):'demo';
     $key[]=$draft['attempt'];
     $db->beginTransaction();
     try{
@@ -173,9 +172,8 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin,string 
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     if($link)$url=$origin.'/admin/?download='.$secret;
     if(!$mail){
-        // Keep the link on its own line. A fragment also isolates the key if a chat joins two messages.
-        $message=$draft['text']."\n\n".$url."#pdf\n\nTickets Direct · Lanzarote";
-        return ['state'=>$state,'created'=>$now,'actor'=>$actor,'url'=>$url,'message'=>$message,'chat'=>$send?'https://wa.me/'.substr($to,1).'?text='.rawurlencode($message):null];
+        return ['state'=>$state,'created'=>$now,'actor'=>$actor,'pdf'=>$pdf,'filename'=>$draft['filename'],
+            'recipient'=>$to,'chat'=>$send?'https://wa.me/'.substr($to,1):null];
     }
     if(!$send)return ['state'=>'demo','created'=>$now,'actor'=>$actor,'pdf'=>$pdf,'eml'=>base64_encode("To: $to\r\nSubject: ".$mime['subject']."\r\n".$mime['headers']."\r\n\r\n".$mime['body'])];
     // A mail handoff is not a delivery receipt. An interrupted handoff stays blocked for review.

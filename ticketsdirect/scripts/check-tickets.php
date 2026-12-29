@@ -50,15 +50,24 @@ rejects_ticket(fn()=>$send());
 check_ticket($send(['action'=>'deliveryDraft'])['history'][0]['state']==='demo');
 $wa=['channel'=>'whatsapp','recipient'=>'00 34 600 000 000'];
 $prepared=$send($wa);
-check_ticket(!$prepared['chat']&&str_contains($prepared['message'],$prepared['url']));
-$secret=explode('download=',$prepared['url'])[1];
-check_ticket(!delivery_file($db,$one['token'])&&delivery_file($db,$secret)['number']===$one['document']['number']);
+check_ticket(!$prepared['chat']&&!isset($prepared['url'])&&!isset($prepared['message']));
+check_ticket(str_starts_with(base64_decode($prepared['pdf'],true),'%PDF-')&&$prepared['filename']===$draft['filename']);
 $rows=[['reference'=>'DEMO-1']];ticket_attach($db,$rows);
 check_ticket(count($rows[0]['tickets'][0]['deliveries'])===2);
-$db->exec('UPDATE td_deliveries SET expires=1');
-check_ticket(!delivery_file($db,$secret));
 $second=$send($wa+['attempt'=>2]);
-$secret=explode('download=',$second['url'])[1];
+check_ticket($second['state']==='demo'&&!isset($second['url']));
+// Simulate an existing, unexpired link from before the PDF attachment rollout.
+function legacy_whatsapp(PDO $db,string $number,string $channel,string $state,string $pdf):string {
+    $secret=bin2hex(random_bytes(32));
+    ticket_query($db,'INSERT INTO td_deliveries(number, revision, channel, attempt, actor, destination, state, created, expires, link_hash, attachment)
+        VALUES(?,1,?,0,?,?,?,?,?,?,?)',[$number,$channel,'Legacy','fixture',$state,time(),time()+3600,hash('sha256',$secret),$pdf]);
+    return $secret;
+}
+$secret=legacy_whatsapp($db,$one['document']['number'],'whatsapp','demo',$prepared['pdf']);
+check_ticket(!delivery_file($db,$one['token'])&&delivery_file($db,$secret)['number']===$one['document']['number']);
+$db->exec('UPDATE td_deliveries SET expires=1 WHERE attempt=0');
+check_ticket(!delivery_file($db,$secret));
+ticket_query($db,'UPDATE td_deliveries SET expires=? WHERE attempt=0',[time()+3600]);
 check_ticket((bool)delivery_file($db,$secret));
 $edit=$go(['manual'=>['locator'=>'ABC2'],'revision'=>1]);
 check_ticket($edit['document']['number']===$one['document']['number']&&$edit['revision']===2);
@@ -76,4 +85,4 @@ foreach(['pending','cancelled'] as $state){
     rejects_ticket(fn()=>$go(['revision'=>2]));
     check_ticket(!ticket_status($db,$two['token'])['active']&&!ticket_status($db,$edit['token'])['active']);
 }
-echo "OK: PDF, email, WhatsApp link, duplicate sends, expiration, two trips, advance, full payment, validation, duplicate, revision, QR, privacy, cancellation.\n";
+echo "OK: PDF, email, WhatsApp attachment, legacy links, duplicate sends, expiration, two trips, advance, full payment, validation, duplicate, revision, QR, privacy, cancellation.\n";

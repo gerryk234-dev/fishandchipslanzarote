@@ -35,10 +35,11 @@ try{
     $send=fn($channel,$dest)=>delivery_action($db,['ref'=>$ref,'line'=>0,'revision'=>1,'action'=>'deliverTicket',
         'channel'=>$channel,'recipient'=>$dest,'attempt'=>1,'confirmed'=>true],'QA','http://127.0.0.1:4379');
     office_ok($send('email',$fields['email'])['state']==='demo');
-    $secret=explode('download=',$send('whatsapp',$fields['phone'])['url'])[1];
-    office_ok(delivery_file($db,$secret)['number']===$doc['number']);
+    $attachment=$send('whatsapp',$fields['phone']);
+    office_ok(!isset($attachment['url'])&&!$attachment['chat']&&str_starts_with(base64_decode($attachment['pdf'],true),'%PDF-'));
+    office_ok($attachment['filename']===$doc['number'].'-v1.pdf');
     $edit=$save(['reference'=>'OFICINA 123','seller'=>'Oficina 2'],['revision'=>1]);
-    office_ok($edit['revision']===2&&$edit['document']['number']===$doc['number']&&!ticket_status($db,$t['token'])&&!delivery_file($db,$secret));
+    office_ok($edit['revision']===2&&$edit['document']['number']===$doc['number']&&!ticket_status($db,$t['token']));
     office_reject(fn()=>$send('email',$fields['email']));
     $cancel=['action'=>'officeCancel','revision'=>2,'ref'=>$ref,'reason'=>'Fin de prueba'];
     office_action($db,$cancel,'QA');

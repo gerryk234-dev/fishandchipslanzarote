@@ -87,10 +87,19 @@ trial_reject(fn()=>$act());
 $phone=TD_ADMIN_ONLINE?$setup['whatsapp']:'+447700900123';
 trial_reject(fn()=>$act(['channel'=>'whatsapp','recipient'=>'+447700900555']));
 $wa=$act(['channel'=>'whatsapp','recipient'=>$phone]);
-$key=explode('download=',$wa['url'])[1];
-expect_trial(str_contains($wa['message'],"\n\n".$wa['url']."#pdf\n\nTickets Direct"));
-parse_str(parse_url($wa['url'].'#pdfPRUEBA',PHP_URL_QUERY),$joined);
-expect_trial($joined['download']===$key);
+expect_trial($wa['state']===(TD_ADMIN_ONLINE?'pdf_ready':'demo')&&$wa['recipient']===$phone);
+expect_trial(!isset($wa['url'])&&!isset($wa['message'])&&str_starts_with(base64_decode($wa['pdf'],true),'%PDF-'));
+expect_trial($wa['filename']===$t['document']['number'].'-v1.pdf');
+expect_trial((int)$db->query("SELECT COUNT(*) FROM td_deliveries WHERE channel='test_wa' AND (link_hash IS NOT NULL OR expires IS NOT NULL OR attachment IS NOT NULL)")->fetchColumn()===0);
+trial_reject(fn()=>$act(['channel'=>'whatsapp','recipient'=>$phone]));
+// Simulate an existing, unexpired link from before the PDF attachment rollout.
+function legacy_whatsapp(PDO $db,string $number,string $channel,string $state,string $pdf):string {
+    $secret=bin2hex(random_bytes(32));
+    ticket_query($db,'INSERT INTO td_deliveries(number, revision, channel, attempt, actor, destination, state, created, expires, link_hash, attachment)
+        VALUES(?,1,?,0,?,?,?,?,?,?,?)',[$number,$channel,'Legacy','fixture',$state,time(),time()+3600,hash('sha256',$secret),$pdf]);
+    return $secret;
+}
+$key=legacy_whatsapp($db,$t['document']['number'],'test_wa',TD_ADMIN_ONLINE?'prepared':'demo',$wa['pdf']);
 foreach([$key,$key.'PRUEBA',$key."PRUEBA\n",$key."\r\n",$key."\u{200B}",$key."\u{00A0}"] as $raw){
     expect_trial(delivery_download_key($raw)===$key);
     expect_trial(delivery_file($db,delivery_download_key($raw))['number']===$t['document']['number']);
@@ -102,9 +111,7 @@ expect_trial(delivery_file($db,$key)['number']===$t['document']['number']);
 if(TD_ADMIN_ONLINE){
     expect_trial($first['state']===($disabled?'smtp_off':'smtp_ok'));
     expect_trial($act(['attempt'=>2])['state']===($disabled?'smtp_off':'smtp_rejected')&&$calls===($disabled?0:2));
-    expect_trial(str_starts_with($wa['chat'],'https://wa.me/447700900111?text=')&&str_contains(rawurldecode($wa['chat']),$wa['url']));
-    parse_str(parse_url($wa['chat'],PHP_URL_QUERY),$chat);
-    expect_trial($chat['text']===$wa['message']);
+    expect_trial($wa['chat']==='https://wa.me/447700900111');
     parse_str(parse_url($first['gmail'],PHP_URL_QUERY),$query);
     $link=explode('download=',$query['body'])[1];
     expect_trial($query['to']===$setup['email']&&delivery_file($db,$link)['attachment']===$first['pdf']);
