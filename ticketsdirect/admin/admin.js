@@ -31,7 +31,7 @@ if($('#login'))$('#login button').disabled=false;
 const nav=[
  ['Inicio','home','LayoutDashboard'],
  ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets','tickets','Download'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
- ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas estándar','standards','TicketPercent'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
+ ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas estándar','standards','TicketPercent'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Ciudades','cities','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
  ['Sitio web'],['SEO','seo','Search'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
  ['Integraciones'],['FareHarbor','fareharbor','RefreshCw'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
@@ -398,13 +398,101 @@ function calendarList(){
  return lines.length?table(['Excursión y modalidad','Hora','Libres / cupo','Reservadas','Retenidas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
 }
 const descriptions={
- hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',resorts:'Zonas de salida, puntos de encuentro y recogidas. Para cambiar una asignación, abre Excursiones y edita la ficha.',places:'Lugares que se visitan. Para cambiar una asignación, abre Excursiones y edita la ficha. Las islas también agrupan los destinos que contienen.'
+ hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',cities:'Organiza las zonas y sus destinos. Pulsa el nombre para editar o el número de zonas para abrirlas.',resorts:'Cada zona pertenece a una ciudad. Las zonas nuevas sirven para clasificar destinos. Las recogidas se configuran por separado.',places:'Elige una ciudad y una zona para cada destino. Las recogidas y los itinerarios se conservan.'
 };
+const levels=['cities','resorts','places'];
+function hierarchyFilters(level,city='',zone=''){
+ const list=db.sections;
+ const picker=(attr,label,items,value,all)=>`<label>${label}<select data-tree="${attr}">${choices([['',all],...items.map(n=>[n.id,n.label])],value)}</select></label>`;
+ return '<div class="tree-filters">'+picker('city','Ciudad',list.cities,city,'Todas las ciudades')+
+   (level==='places'?picker('zone','Zona turística',list.resorts.filter(z=>!city||z.city===city),zone,'Todas las zonas'):'')+'</div>';
+}
+function linkFilters(root,redraw){
+ const city=root.querySelector('[data-tree=city]'),zone=root.querySelector('[data-tree=zone]');
+ if(!city)return;
+ city.onchange=()=>{
+   if(zone)zone.innerHTML=choices([['','Todas las zonas'],...db.sections.resorts.filter(z=>!city.value||z.city===city.value).map(z=>[z.id,z.label])],'');
+   redraw();
+ };
+ if(zone)zone.onchange=()=>{
+   if(zone.value)city.value=db.sections.resorts.find(z=>z.id===zone.value).city;
+   redraw();
+ };
+ root.querySelector('.tree-filters').oninput=e=>e.stopPropagation();
+}
+function hierarchyPage(){
+ const level=levels.indexOf(active);
+ const {cities,resorts}=db.sections;
+ const area=level===2&&resorts.find(z=>z.id===filter);
+ const parent=cities.find(c=>c.id===(area?.city||filter));
+ const add=level===2?'':button(level?'Nueva zona turística':'Nueva ciudad','edit:'+active+':new','Plus','primary');
+ const path=levels.map((k,i)=>`<a href="#${k}" ${i===level?'aria-current="page"':''}>${title(k)}</a>`).join(icon('ChevronRight'));
+ return heading(title(active),descriptions[active],add)+`<section class="card tree-card">
+   <div class="tree-path">${path}</div>
+   ${level?hierarchyFilters(active,parent?.id,area?.id):''}
+   ${searchBar('Buscar en '+title(active).toLowerCase())}<div id="list"></div></section>`;
+}
+function hierarchyList(){
+ const city=$('#view [data-tree=city]')?.value,zone=$('#view [data-tree=zone]')?.value;
+ const next=levels[levels.indexOf(active)+1];
+ const rows=db.sections[active].filter(x=>(!city||x.city===city)&&(!zone||x.zone===zone)&&includes(x.label+' '+x.trail,query));
+ $('#count').textContent=rows.length+' registros';
+ return rows.map(x=>`<div class="tree-row"><button class="entry" data-action="edit:${active}:${esc(x.id)}">
+   ${icon(nav.find(n=>n[1]===active)[2])}<div><strong>${esc(x.label)}</strong>
+   <small>${esc([x.trail,x.hint].filter(Boolean).join(' · '))}</small></div>${icon('ChevronRight')}</button>
+   ${next?`<a href="#${next}/${esc(x.id)}">${x.count} ${(next==='resorts'?'zona':'destino')+(x.count===1?'':'s')} ${icon('ArrowRight')}</a>`:''}</div>`).join('')||empty('No hay registros con estos filtros.');
+}
+function hierarchyEditor(kind,id){
+ const form=$('#form'),zone=form.elements.namedItem('zone');
+ if(kind==='resorts'&&id==='new')form.elements.city.value=$('#view [data-tree=city]').value;
+ if(kind==='places'){
+   const city=db.sections.resorts.find(z=>z.id===zone.value).city;
+   zone.closest('label').insertAdjacentHTML('beforebegin',hierarchyFilters('resorts',city));
+   const picker=form.querySelector('[data-tree=city]');
+   picker.options[0].textContent='Selecciona la ciudad';
+   picker.required=true;
+   const update=value=>{
+     zone.innerHTML=choices([['','Selecciona la zona'],...db.sections.resorts.filter(z=>z.city===picker.value).map(z=>[z.id,z.label])],value);
+   };
+   picker.onchange=()=>update('');
+   update(zone.value);
+ }
+ if(kind!=='trip')return;
+ for(const [tab,section,prefix] of [['Zonas turísticas','resorts','pickups'],['Destinos','places','destinations']]){
+   const root=form.querySelector('[data-panel="'+tab+'"]');
+   if(!root)continue;
+   const items=new Map(db.sections[section].filter(n=>n.wp||n.ref).map(n=>[String(n.ref||n.wp),n]));
+   const checks=[...root.querySelectorAll('input[type=checkbox]')].map(el=>{
+     const node=items.get(el.name.slice(prefix.length+1));
+     if(node?.trail){
+       const meta=document.createElement('small');meta.textContent=node.trail;
+       el.parentElement.append(meta);
+     }
+     return {el,node};
+   });
+   root.querySelector('label')?.insertAdjacentHTML('beforebegin',hierarchyFilters(section)+'<p class="tree-summary" aria-live="polite"></p>');
+   const redraw=()=>{
+     const city=root.querySelector('[data-tree=city]').value,zone=root.querySelector('[data-tree=zone]')?.value;
+     let total=0,hidden=0,shown=0;
+     for(const {el,node} of checks){
+       const hide=!!(city&&node?.city!==city||zone&&node?.zone!==zone);
+       el.parentElement.hidden=hide;
+       if(!hide)shown++;
+       if(el.checked){total++;if(hide)hidden++}
+     }
+     root.querySelector('.tree-summary').textContent=shown+' visibles · '+total+' marcados en total'+(hidden?' · '+hidden+' fuera del filtro':'');
+   };
+   if(checks.length){linkFilters(root,redraw);root.addEventListener('change',redraw);redraw()}
+ }
+}
+
 function section(){
+ if(levels.includes(active))return hierarchyPage();
  const extra=['review','pickup'].includes(active)?button(active==='review'?'Añadir reseña':'Añadir punto','edit:'+active+':new','Plus','primary'):'';
  return heading(title(active),descriptions[active],extra)+`<section class="card">${searchBar('Buscar en '+title(active).toLowerCase())}<div id="list"></div></section>`;
 }
 function sectionList(){
+ if(levels.includes(active))return hierarchyList();
  const rows=db.sections[active].filter(x=>includes(x.label+' '+x.hint,query));
  $('#count').textContent=rows.length+' registros';
  return rows.map(x=>`<button class="entry" data-action="edit:${active}:${esc(x.id)}">${x.image?`<img src="${esc(x.image)}" alt="">`:icon(nav.find(n=>n[1]===active)[2])}<div><strong>${esc(x.label)}</strong><small>${esc(x.hint)}</small></div>${x.disabled?tag('Oculto'):''}${active==='promo'?tag(db.promo?'Activo':'Inactivo'):''}${icon('ChevronRight')}</button>`).join('')||empty('No hay registros que mostrar.');
@@ -422,6 +510,7 @@ function wire(){
     else if(active==='office')redrawOffice();
     else list.innerHTML=sectionList();
    };
+   if(levels.includes(active))linkFilters($('#view'),redraw);
    $('#query').oninput=e=>{query=e.target.value;redraw()};
    if($('#filter'))$('#filter').onchange=e=>{filter=e.target.value;redraw()};
    if($('#category'))$('#category').onchange=e=>{cat=e.target.value;redraw()};
@@ -453,7 +542,15 @@ function dialog(title,subtitle,body,save,submit='Guardar cambios'){
    try{
     busy=true;btn.disabled=true;btn.textContent='Guardando…';$('#modal [role=alert]').textContent='';
     const response=await save(new FormData(f));
-    dirty=false;modal.close();
+    dirty=false;
+    if(levels.includes(active)&&!response?.showResult){
+      btn.textContent='Actualizando catálogo…';
+      try{await refresh()}catch{
+        modal.close();notify('Cambios guardados. Recarga el panel para ver la lista actualizada.');return;
+      }
+      modal.close();notify('Cambios guardados en '+env);return;
+    }
+    modal.close();
     if(response?.showResult)return response.showResult();
     await refresh();
     if(response?.reopenBooking)editBooking(response.reopenBooking);
@@ -711,7 +808,7 @@ async function edit(kind,id,start){
  }
  const trip=kind==='trip'&&db.trips.find(t=>t.slug===id);
  const intro=kind==='trip'&&id==='new'?'La ficha se creará en esta copia. Añade después las fechas en Calendario.':descriptions[kind]||'';
- dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
+ dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto',cities:'Nueva ciudad',resorts:'Nueva zona turística'})[kind]:def.title,title(kind)+' · '+env,
  `${editorNavigation(kind,tabs)}
  ${intro?`<p class="hint">${esc(intro)}</p>`:''}
  ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Al reservar solo se cobra el anticipo sobre la tarifa base. El resto y todos los extras se pagan al guía el día de la salida.</p>':''}
@@ -768,6 +865,7 @@ async function edit(kind,id,start){
  if(gallery)sortableMedia(gallery,true);
  const clips=def.fields.find(f=>f.type==='videos');
  if(clips)readVideos=tripVideoEditor(clips,def.videoLimits);
+ hierarchyEditor(kind,id);
  showTab(tabs.includes(start)?start:tabs[0]);
 }
 function refundLabel(r){
