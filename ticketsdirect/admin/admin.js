@@ -33,6 +33,7 @@ const nav=[
  ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets','tickets','Download'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
  ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
  ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
+ ['Integraciones'],['FareHarbor','fareharbor','RefreshCw'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
 ];
 const title=k=>nav.find(n=>n[1]===k)?.[0]||'';
@@ -72,10 +73,24 @@ function route(){
  const ref=location.hash.split('/')[2];
  if(active==='bookings'&&ref&&!modal.open&&db.bookings.some(b=>b.reference===ref))editBooking(ref);
 }
+let unmountFareHarbor;
 function render(){
+ unmountFareHarbor?.();unmountFareHarbor=null;
  document.body.classList.remove('show');$('#results').hidden=true;$('#find').value='';
  document.title=title(active)+' · Tickets Direct · '+env;
  $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
+ if(active==='fareharbor'){
+  $('#view').innerHTML='<div id="fh"><p>Cargando la simulación…</p></div>';
+  const root=$('#fh');
+  if(!$('#fh-css')){
+   const link=document.createElement('link');
+   link.rel='stylesheet';link.id='fh-css';link.href='/admin/?fh=panel.css&v=1';document.head.append(link);
+  }
+  import('/admin/?fh=panel.js&v=1').then(({mountFareHarbor})=>{
+   if(root.isConnected)unmountFareHarbor=mountFareHarbor(root,{api,esc,icon,choices,money,fmt,db,notify});
+  }).catch(()=>{root.textContent='No se pudo cargar FareHarbor. Recarga el panel.'});
+  return;
+ }
  const page=({home,trip:trips,rates:trips,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
  if(active==='home')mountReports($('#reports'),db.reports,env);

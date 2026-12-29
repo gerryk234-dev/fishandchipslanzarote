@@ -47,6 +47,14 @@ function reply($data,$status=200){
     echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
 }
 function fail($msg,$status=422){reply(['error'=>$msg],$status);}
+if($path==='/admin/'&&isset($_GET['fh'])){
+    if(!$active)fail('Accede de nuevo al panel.',401);
+    session_write_close();
+    $asset=$_GET['fh'];
+    if(!in_array($asset,['panel.css','panel.js'],true)){http_response_code(404);exit;}
+    header('Content-Type: '.($asset==='panel.js'?'text/javascript':'text/css').'; charset=utf-8');
+    readfile($base.'/src/lib/fareharbor/'.$asset);exit;
+}
 if($path==='/admin/api'){
     if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_ORIGIN']??'')!==$origin||
        !hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_TD_PANEL']??'')||(!isset($_FILES['photo'])&&!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json')))fail('Recarga el panel para continuar.',403);
@@ -97,9 +105,14 @@ if($path==='/admin/api'){
         session_destroy();reply(['ok'=>true]);
     }
     if($action==='logout'){session_destroy();reply(['ok'=>true]);}
-    if($action!=='operations')$_SESSION['access']=time();
+    if($action!=='operations'&& !($action==='fareharbor'&&($req['op']??'view')==='view'))$_SESSION['access']=time();
     session_write_close();
     try{
+        if($action==='fareharbor'){
+            require_once $base.'/src/lib/fareharbor/simulator.php';
+            try{reply(\TicketsDirect\FareHarbor\run($dir,$req));}
+            catch(DomainException $e){fail($e->getMessage(),409);}
+        }
         require_once __DIR__.'/ledger.php';
         if($action==='verifyTrialSmtp'&&delivery_preview()){
             try{reply(trial_smtp_setup(ledger_db($dir),$dir,$identity['username'],$req));}
@@ -201,7 +214,7 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=pdf1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=geo1"></script></head>
+<script type="module" src="/admin/admin.js?v=fh1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">
