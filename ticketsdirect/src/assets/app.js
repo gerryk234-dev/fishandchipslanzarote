@@ -19,6 +19,22 @@
     $$("[data-cart-count]").forEach((b) => { b.textContent = n; b.hidden = !n; });
   };
 
+  // Avoid downloading every slide in the horizontal rails on first paint.
+  const delayed = $$("img[data-near-src]");
+  const reveal = img => {
+    img.src = img.dataset.nearSrc;
+    img.removeAttribute("data-near-src");
+  };
+  if (delayed.length && "IntersectionObserver" in window) {
+    const near = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        near.unobserve(entry.target);
+        reveal(entry.target);
+      }
+    }, {rootMargin: "380px 120px"});
+    delayed.forEach(img => near.observe(img));
+  } else delayed.forEach(reveal);
+
   // ---- installable app ----
   if ("serviceWorker" in navigator) {
     addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));

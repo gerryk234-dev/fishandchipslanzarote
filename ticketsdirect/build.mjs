@@ -468,6 +468,12 @@ function startingPayment(lang, t) {
   return { now: price(lang, due / 100), later: price(lang, (total - due) / 100) };
 }
 
+function railImage(image, focus) {
+  const position = focus == null ? "" : ` style="object-position:${focus}% 50%"`;
+  const attrs = `"${esc(image.src)}" width="${image.w}" height="${image.h}"${position} loading="lazy" decoding="async" alt=""`;
+  return `<img data-near-src=${attrs}><noscript><img src=${attrs}></noscript>`;
+}
+
 function popularCard(lang, t) {
   const L = T[lang];
   const copy = popularCopy[t.slug];
@@ -494,7 +500,7 @@ function popularCard(lang, t) {
   const [, close, back, next, failed] = galleryLabels[lang];
   return `<article class="popular-card" data-slug="${esc(t.slug)}">
     <div class="pick-media">
-      <a href="${href}" aria-label="${esc(title)}">${cover ? `<img src="${esc(cover.src)}" width="${cover.w}" height="${cover.h}" loading="lazy" decoding="async" alt="">` : icon("ticket")}</a>
+      <a href="${href}" aria-label="${esc(title)}">${cover ? railImage(cover) : icon("ticket")}</a>
       <span class="pick-label">${icon(copy?.icon || catBy[t.cat].icon)}${esc(tag)}</span>
       ${cover ? `<button class="pick-photos" type="button" aria-haspopup="dialog" aria-label="${gallery} · ${esc(title)}" data-preview="${esc(JSON.stringify(photos.map(p => ({ src: p.src, thumb: p.thumb, alt: p.alt || title }))))}">${icon("camera")}${photos.length}</button>` : ""}
     </div>
@@ -559,7 +565,7 @@ function homeReels(lang) {
     const payment = startingPayment(lang, t);
     return `<article class="film-card" data-tags="${tags}">
       <a class="film-watch" data-yt="${id}" data-title="${name}" href="https://www.youtube.com/shorts/${id}" target="_blank" rel="noopener" aria-label="${labels.watch} · ${name}" aria-haspopup="dialog">
-        <img src="${esc(cover.src)}" width="${cover.w}" height="${cover.h}" style="object-position:${focus}% 50%" loading="lazy" decoding="async" alt="">
+        ${railImage(cover, focus)}
         <span>${icon("play")}</span>
       </a>
       <div class="film-copy">
@@ -940,6 +946,7 @@ function page({ lang, path: p, alt, title, description, body, ld = [], ogType = 
 <html lang="${L.htmlLang}">
 <head>
 <meta charset="utf-8">
+${body.includes("data-near-src") ? "<noscript><style>img[data-near-src]{display:none}</style></noscript>" : ""}
 ${!preview && SITE === site.url ? `<script src="/assets/consent.js?v=${BUILD_ID}" defer></script>` : ""}
 ${!preview && SITE === site.url && p === "/" ? verification.map(value => `<meta name="google-site-verification" content="${esc(value)}">`).join("\n") : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1085,7 +1092,7 @@ function areaTripCard(lang, item, trip, first) {
   const payment = startingPayment(lang, t);
   return `<article class="area-trip" data-pick="${item.id}"${first ? "" : " hidden"}>
     <a class="area-photo" href="${href}" aria-label="${title}">
-      <img src="${esc(image.src)}" width="${image.w}" height="${image.h}" alt="" loading="lazy" decoding="async">
+      ${railImage(image)}
       <span>${icon("clock")}${esc(dur(lang, t))}</span>
     </a>
     <div class="area-copy">
