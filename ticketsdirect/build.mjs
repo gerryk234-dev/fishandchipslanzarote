@@ -346,7 +346,13 @@ const plain = (html) => String(html ?? "").replace(/<[^>]+>/g, " ").replace(/\s+
 const clip = (s, n) => (s.length <= n ? s : s.slice(0, s.lastIndexOf(" ", n)).replace(/[,.;:]$/, "") + "…");
 const dur = (lang, t) => formatDuration(lang, t);
 const unitLabel = (lang, t) => (t.unit && t.unit !== "per-person" ? UNIT[lang][t.unit] : "");
-const summary = (lang, t) => clip(t.seo[lang]?.description || plain(t.overview[lang]), 150);
+const summary = (lang, t) => {
+  const route = t.path[lang];
+  // Keep the introduction, cards and structured data consistent with the reviewed copy.
+  const reviewed = route && editorial.get(route);
+  if (reviewed && !manualCopy.get(route)?.description) return reviewed.description;
+  return clip(t.seo[lang]?.description || plain(t.overview[lang]), 150);
+};
 // Cart/checkout lives on-site now (replaces the external WordPress booking origin).
 const bookingUrl = (lang) => url(lang, "book");
 

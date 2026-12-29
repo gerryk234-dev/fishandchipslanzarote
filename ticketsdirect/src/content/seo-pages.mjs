@@ -1,5 +1,7 @@
+import {secondBatch,secondSections} from './seo-pages-2.mjs';
 // Editorial defaults for individual landing pages. Keep the legacy IDs as lookup keys.
 export const seoPages = {
+ ...secondBatch,
  '/trip/la-graciosa-express/':['La Graciosa Return Ferry Tickets from Órzola','Travelling to Órzola independently? Book the ferry to Caleta de Sebo and back. The crossing to La Graciosa takes around 25 minutes each way.'],
  '/es/trip/la-graciosa-express/':['Ferry de Órzola a La Graciosa · Billetes de ida y vuelta','Si llegas por tu cuenta al puerto de Órzola, elige el ferry a Caleta de Sebo. La travesía a La Graciosa dura unos 25 minutos por trayecto.'],
  '/trip/la-graciosa-express-transfer-ferry/':['La Graciosa Ferry with Resort Transfers in Lanzarote','Need a lift to the ferry? Check the pick-up points in Lanzarote and combine your transfer with the crossing to La Graciosa for a day on the island.'],
@@ -54,6 +56,7 @@ export const seoPages = {
  '/es/destinations/lanzarote-es/las-grietas-canyons-es/':['Las Grietas de Lanzarote y rutas por el paisaje volcánico','¿Quieres recorrer los pasillos volcánicos de Las Grietas? Comprueba las paradas a pie de cada ruta en buggy antes de elegir una excursión.']
 };
 const byRoute = {
+ ...secondSections,
  '/excursions-from/playa-blanca/boat-trips/':['Where will you board?', 'For a short trip, the two-hour catamaran sails from Playa Blanca harbour towards Papagayo. The water sports cruise leaves from Marina Rubicón. If the trip lists a hotel pick-up, check the harbour separately before making your way there.', [['Papagayo mini cruise','/trip/playa-blanca-to-papagayo-beach-catamaran-mini-cruise/'],['Marina Rubicón cruise','/trip/boat-cruise-watersports/']]],
  '/es/excursiones-desde/playa-blanca/excursiones-en-barco/':['¿Dónde se embarca?', 'El minicrucero de dos horas a Papagayo sale del puerto de Playa Blanca. El crucero con deportes acuáticos parte de Marina Rubicón. Si eliges una excursión con recogida en el hotel, comprueba también el puerto de salida.',[['Minicrucero a Papagayo','/es/trip/mini-crucero-en-catamaran-de-playa-blanca-a-playa-papagayo/'],['Crucero desde Marina Rubicón','/es/trip/crucero-en-barco-deportes-acuaticos/']]],
  '/trip-types/lanzarote-parks/':['Which park suits your plans?', 'For a day of slides and pools, compare Aqualava in Playa Blanca with Aquapark in Costa Teguise. Rancho Texas in Puerto del Carmen combines animal displays with a splash park. Check the separate encounter options if you want to swim with sea lions.',[['Aqualava tickets','/trip/aqualava-playa-blanca/'],['Aquapark tickets','/trip/aquapark-costa-teguise/'],['Rancho Texas entry','/trip/rancho-texas-animal-splash-park-entry/']]],
