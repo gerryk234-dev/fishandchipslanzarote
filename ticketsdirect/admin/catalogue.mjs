@@ -267,6 +267,7 @@ function publishPreview(stage,prior){
   valid(root==='/home/fishandchipslanz/realistic-navy-boar.192-250-229-19.cpanel.site');
   publishFiles(root,stage,prior);
 }
+import {auditSEO,editSEO} from './seo.mjs';
 function persist(req){
   valid(req.version===rev(),'Hay cambios nuevos. Recarga el panel antes de guardar.');
   fs.mkdirSync(history,{recursive:true});
@@ -282,7 +283,8 @@ function persist(req){
     const last=panel.log?.[0];
     valid(last&&/^[\da-f-]{36}$/.test(last.key),'No hay una copia recuperable.');
     next=read(history+'/'+last.key+'.json');label='Restauración · '+last.label.slice(0,90);
-  }else label=req.action==='day'?changeDay(req):update(req);
+  }else if(req.action==='update'&&req.kind==='seo')label=editSEO(panel,req);
+  else label=req.action==='day'?changeDay(req):update(req);
   const key=randomUUID();
   fs.writeFileSync(history+'/'+key+'.json',backup||'{}');
   next.log=[{key,label,date:new Date().toISOString()},...(panel.log||[])].slice(0,40);
@@ -309,7 +311,7 @@ function persist(req){
 }
 try{
  const req=JSON.parse(fs.readFileSync(0,'utf8'));
- const result=req.action==='snapshot'?snapshot():req.action==='editor'?editor(req.kind,req.id):persist(req);
+ const result=req.action==='seo'?auditSEO(panel):req.action==='snapshot'?snapshot():req.action==='editor'?editor(req.kind,req.id):persist(req);
  process.stdout.write(JSON.stringify(result));
 }catch(e){
  if(!e.safe)console.error(e);

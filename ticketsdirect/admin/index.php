@@ -14,7 +14,7 @@ if(!$online&&in_array($path,['/admin/pdfmake.min.js','/admin/vfs_fonts.js'],true
 if($path==='/admin/ticket-pdf.js'){
     header('Content-Type: text/javascript; charset=utf-8');readfile(__DIR__.'/ticket-pdf.js');exit;
 }
-foreach(['admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript','reports.js'=>'text/javascript','reports.css'=>'text/css','world.json'=>'application/json'] as $name=>$mime){
+foreach(['seo.js'=>'text/javascript','admin.js'=>'text/javascript','admin.css'=>'text/css','icons.js'=>'text/javascript','reports.js'=>'text/javascript','reports.css'=>'text/css','world.json'=>'application/json'] as $name=>$mime){
     if($path==='/admin/'.$name){header("Content-Type: $mime; charset=utf-8");readfile(__DIR__.'/'.$name);exit;}
 }
 if(!in_array($path,['/admin/','/admin/api'],true)){http_response_code(404);exit;}
@@ -181,7 +181,7 @@ if($path==='/admin/api'){
             try{reply(refund_action($db,$req,$identity['username']));}
             catch(DomainException $e){fail($e->getMessage(),409);}
         }
-        if(!in_array($action,['snapshot','editor','update','undo','day','media'],true))fail('Operación no válida.');
+        if(!in_array($action,['seo','snapshot','editor','update','undo','day','media'],true))fail('Operación no válida.');
         if($action==='day'&&($req['mode']??'')==='set'){
             if(!is_int($req['pkg']??null)||!is_string($req['date']??null)||!is_int($req['seats']??null))fail('Revisa la salida y el cupo.');
             $minimum=ledger_min_capacity(ledger_calendar($dir)['slots'],$req['pkg'],$req['date']);
@@ -229,7 +229,7 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=fares1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=fares1"></script></head>
+<script type="module" src="/admin/admin.js?v=fares1-seo2"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

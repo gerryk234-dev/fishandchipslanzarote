@@ -913,6 +913,7 @@
       $("form",body).onchange=update;update();
     }
     function paid(p){
+      if(p.mode==="live"&&p.state==="paid")window.tdPurchase?.(p);
       setStep(3);clearTimeout(timer);
       if(attempt){
         const ids=new Set(attempt.ids);

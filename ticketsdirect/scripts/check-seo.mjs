@@ -5,11 +5,15 @@ import { buildRedirectRows } from "../src/lib/redirects.mjs";
 
 const read = f => fs.readFileSync(f, "utf8");
 const { site, catBy, tours, enquiryTours } = loadCatalog("src/data");
+import {seoRoutes} from "../src/lib/seo.mjs";
+const config=fs.existsSync('src/data/management.json')?JSON.parse(read('src/data/management.json')).seo||{}:{};
+const seo = seoRoutes(config);
+const overrides=new Map(Object.entries(config).map(([id,x])=>[seo.resolve(id),x]));
 const galleries = new Map();
 for (const tour of [...tours, ...enquiryTours]) {
   if (!tour.images.length) continue;
   for (const p of [tour.path.en, tour.path.es, "/de" + tour.path.en]) {
-    if (p) galleries.set(p, tour.images);
+    if (p) galleries.set(seo.resolve(p), tour.images);
   }
 }
 const origin = process.env.CANONICAL_ORIGIN || site.url;
@@ -21,7 +25,8 @@ for (const post of JSON.parse(read("src/data/posts.json")).posts) {
   for (const lang of ["en", "es"]) if (post.path[lang]) articles.set(post.path[lang], post.blocks[lang]);
 }
 const exists = p => fs.existsSync("dist" + decodeURIComponent(p) + (p.endsWith("/") ? "index.html" : ""));
-const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists });
+const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists:p=>seo.aliases.has(p)||exists(p) });
+seo.redirects(rows,unmatched);
 const redirects = new Map(rows.map(([p, to]) => [p, to]));
 const errors = new Set(unmatched), seen = new Map(), graph = new Map(), titles = new Map(), descriptions = new Map();
 const check = (cond, msg) => { if (!cond) errors.add(msg); };
@@ -57,10 +62,11 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
   const links = [...h.matchAll(/<link rel="alternate" hreflang="(.*?)" href="(.*?)"/g)].map(m=>m.slice(1));
   seen.set(origin+p,links);
   graph.set(origin+p,new Set());
-  const publicPage = !/^\/(es\/)?(my-account|mi-cuenta|affiliate-|acceso-de-afiliados|afiliarse|lost-password|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)/.test(p) && !/^\/(de\/|404\.html|book\/|es\/reservar\/)/.test(p);
+  const custom=overrides.get(p)||{};
+  const publicPage = !custom.noindex&&!custom.canonical&& !/^\/(es\/)?(my-account|mi-cuenta|affiliate-|acceso-de-afiliados|afiliarse|lost-password|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)/.test(p) && !/^\/(de\/|404\.html|book\/|es\/reservar\/)/.test(p);
   check(listed.has(origin+p) === publicPage, "Sitemap " + p);
-  check(h.includes('<meta name="robots" content="noindex') === (preview || !publicPage), "Indexing " + p);
-  check(h.includes('<link rel="canonical" href="'+origin+p+'">') && h.includes('property="og:url" content="'+origin+p+'"'), "Canonical " + p);
+  check(h.includes('<meta name="robots" content="noindex') === (preview || (!publicPage&&!custom.canonical)), "Indexing " + p);
+  check(h.includes('<link rel="canonical" href="'+origin+seo.resolve(custom.canonical||p)+'">') && h.includes('property="og:url" content="'+origin+p+'"'), "Canonical " + p);
   check((h.match(/<h1\b/g)||[]).length === 1, "H1 "+p);
   for(const m of h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]);
   if (publicPage) {

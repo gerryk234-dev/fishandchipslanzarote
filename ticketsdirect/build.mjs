@@ -171,7 +171,7 @@ const T = {
     reelsTitle: "Watch before you book", reelsLead: "Real clips from the excursions we sell.", reelsNav: "Reels", watchOn: "Watch on", bookThis: "Book this tour", subscribe: "Subscribe on YouTube", tourShorts: "Watch this tour",
     counters: { tours: "excursions", since: "selling since", offices: "walk-in offices", rating: "avg. Google rating of our offices" },
     byActivity: "By activity", fromResort: "From your resort",
-    comboH1: (c, r, n) => `${c} from ${r} 2026: ${n} tours with pickup`,
+    comboH1: (c, r, n) => `${c} from ${r}: ${n} tours with pickup`,
     comboLead: (c, r, n, min, d) => `${n} ${c.toLowerCase()} collect guests from ${r}, from ${min}. Durations range from ${d}. Book online with a deposit, or walk into one of our ${r} offices.`,
     pickupPointsTitle: "Pickup & meeting points", kind: { pickup: "Pickup", meeting: "Meeting point" }, time: "Time", timeOnTicket: "on your e-ticket", collectionIn: (n) => `Collection points in ${n}`,
     app: {
@@ -232,7 +232,7 @@ const T = {
     reelsTitle: "Míralo antes de reservar", reelsLead: "Vídeos reales de las excursiones que vendemos.", reelsNav: "Vídeos", watchOn: "Ver en", bookThis: "Reservar esta excursión", subscribe: "Suscríbete en YouTube", tourShorts: "Mira esta excursión",
     counters: { tours: "excursiones", since: "vendiendo desde", offices: "oficinas", rating: "valoración media en Google de nuestras oficinas" },
     byActivity: "Por actividad", fromResort: "Desde tu zona",
-    comboH1: (c, r, n) => `${c} desde ${r} 2026: ${n} excursiones con recogida`,
+    comboH1: (c, r, n) => `${c} desde ${r}: ${n} excursiones con recogida`,
     comboLead: (c, r, n, min, d) => `${n} excursiones de ${c.toLowerCase()} recogen en ${r}, desde ${min}. Duración de ${d}. Reserva online con depósito o ven a una de nuestras oficinas de ${r}.`,
     pickupPointsTitle: "Puntos de recogida y encuentro", kind: { pickup: "Recogida", meeting: "Punto de encuentro" }, time: "Hora", timeOnTicket: "en tu e-ticket", collectionIn: (n) => `Puntos de recogida en ${n}`,
     app: {
@@ -299,7 +299,7 @@ Object.assign(T.de, {
   reelsTitle: "Ansehen vor dem Buchen", reelsLead: "Echte Clips von den Ausflügen, die wir verkaufen.", reelsNav: "Reels", watchOn: "Ansehen auf", bookThis: "Diesen Ausflug buchen", subscribe: "Auf YouTube abonnieren", tourShorts: "Diesen Ausflug ansehen",
   counters: { tours: "Ausflüge", since: "verkaufen seit", offices: "Büros vor Ort", rating: "⌀ Google-Bewertung unserer Büros" },
   byActivity: "Nach Aktivität", fromResort: "Ab deinem Urlaubsort",
-  comboH1: (c, r, n) => `${c} ab ${r} 2026: ${n} Touren mit Abholung`,
+  comboH1: (c, r, n) => `${c} ab ${r}: ${n} Touren mit Abholung`,
   comboLead: (c, r, n, min, d) => `${n} ${c} holen Gäste in ${r} ab, ab ${min}. Die Dauer reicht von ${d}. Buche online mit Anzahlung oder komm in eines unserer Büros in ${r}.`,
   pickupPointsTitle: "Abhol- & Treffpunkte", kind: { pickup: "Abholung", meeting: "Treffpunkt" }, time: "Uhrzeit", timeOnTicket: "auf deinem E-Ticket", collectionIn: (n) => `Abholpunkte in ${n}`,
   app: {
@@ -895,15 +895,39 @@ function localLinks(body) {
   return body.replace(/(href|src)="(?:https?:\/\/(?:www\.)?excursionsticketsdirect\.com)?(\/(?!\/)[^"?#]*)([^"]*)"/g,
     (_, attr, route, suffix) => attr + '="' + (oldTripTo[route] || oldTripTo[route + "/"] || route) + suffix + '"');
 }
+import {seoRoutes} from "./src/lib/seo.mjs";
+import {editorialPages} from "./src/content/seo-pages.mjs";
+const seo = seoRoutes(C.panel.seo,SITE);
+const editorial=editorialPages();
+const manualCopy=new Map();
+for(const [kind,items] of [['trip',allTrips],['categories',categories],['resorts',C.areas],['places',C.placePages]])for(const item of items){
+  const edits=C.panel[kind]?.[item.slug];
+  if(edits)for(const l of INDEX_LANGS){
+    const original=item.path?.[l];
+    if(original)manualCopy.set(original,{title:edits['title.'+l]||edits['h1.'+l],description:edits['description.'+l]||edits['meta.'+l]});
+  }
+}
 const altMap = []; // [{en, es?}] for the sitemap
 
 function page({ lang, path: p, alt, title, description, body, ld = [], ogType = "website", ogImage, noindex = false }) {
   const L = T[lang];
   // German still falls back to English content. Keep it accessible outside the index.
-  noindex ||= !INDEX_LANGS.includes(lang);
-  const canonical = abs(p);
-  const ldAll = [orgLd(), ...ld].filter(Boolean);
-  const langs = alt && !noindex ? INDEX_LANGS.filter((l) => alt[l]) : [];
+  const meta = seo.register(p,lang,!noindex);
+  const copy=editorial.get(p),prior=manualCopy.get(p);
+  title=meta.title||prior?.title||copy?.title||title;
+  description=meta.description||prior?.description||copy?.description||description;
+  if(copy?.section){
+    const [heading,text,links]=copy.section;
+    const guide='<section class="wrap section"><h2>'+esc(heading)+'</h2><p>'+esc(text)+'</p><p class="pills">'+links.map(([label,href])=>'<a href="'+esc(href)+'">'+esc(label)+'</a>').join('')+'</p></section>';
+    if(body.includes('class="wrap section page-head"'))body=body.replace(/(<section class="wrap section page-head"[\s\S]*?<\/section>)/,m=>m+guide);
+    else body+=guide;
+  }
+  if(meta.links?.length)body+='<nav class="wrap section" aria-label="'+({es:'Ver también',en:'See also',de:'Siehe auch'})[lang]+'">'+meta.links.map(l=>'<a href="'+esc(l.path)+'">'+esc(l.text)+'</a>').join(' · ')+'</nav>';
+  noindex ||= !INDEX_LANGS.includes(lang)||!!meta.noindex;
+  const canonical = abs(seo.resolve(seo.preferred(p)));
+  alt=seo.alternate(alt);
+  const ldAll = meta.hideSchema?[]:[orgLd(), ...ld].filter(Boolean);
+  const langs = alt && !noindex && !meta.canonical ? INDEX_LANGS.filter((l) => alt[l]) : [];
   const html = `<!doctype html>
 <html lang="${L.htmlLang}">
 <head>
@@ -914,12 +938,12 @@ ${!preview && SITE === site.url && p === "/" ? verification.map(value => `<meta 
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${canonical}">
-${langs.length > 1 ? langs.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(alt[l])}">`).join("\n") + `\n<link rel="alternate" hreflang="x-default" href="${abs(alt.en)}">` : ""}
+${langs.length ? langs.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(alt[l])}">`).join("\n") + `\n<link rel="alternate" hreflang="x-default" href="${abs(alt.en || alt.es)}">` : ""}
 ${preview || noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">'}
 <meta name="geo.region" content="ES-GC"><meta name="geo.placename" content="Lanzarote">
 <meta property="og:type" content="${ogType}"><meta property="og:site_name" content="${esc(site.name)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${canonical}"><meta property="og:image" content="${ogImage ? abs(ogImage) : `${SITE}/assets/og-default.png`}"><meta property="og:locale" content="${L.locale}">
+<meta property="og:url" content="${abs(seo.resolve(p))}"><meta property="og:image" content="${ogImage ? abs(ogImage) : `${SITE}/assets/og-default.png`}"><meta property="og:locale" content="${L.locale}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#2f2483">
 <link rel="icon" href="/assets/brand/favicon-64.png" type="image/png">
@@ -948,10 +972,12 @@ ${p === url(lang, "home") || p === url(lang, "tours") ? `<script type="module" s
 </body>
 </html>`;
   write(p, html);
-  if (alt && !noindex) altMap.push(alt);
+  if (alt && !noindex && !meta.canonical) altMap.push(alt);
 }
 
 function write(p, content) {
+  if (p.endsWith('/')) p=seo.resolve(p);
+  if (!p.endsWith('.htaccess')) content=seo.rewrite(content);
   const file = p.endsWith("/") ? path.join(OUT, p, "index.html") : path.join(OUT, p);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);
@@ -1197,7 +1223,7 @@ ${reviewsBlock(lang)}
 <div class="wrap section">${faqBlock(lang, homeFaqs)}</div>`;
   page({
     lang, path: alt[lang], alt, ogImage: hero?.src,
-    title: lang === "es" ? "Excursiones en Lanzarote y tours guiados | Tickets Direct" : lang === "de" ? "Lanzarote-Ausflüge & Touren 2026 | Direkt buchen bei Tickets Direct" : "Lanzarote Excursions, Tours & Day Trips | Tickets Direct",
+    title: lang === "es" ? "Excursiones en Lanzarote y tours guiados | Tickets Direct" : lang === "de" ? "Lanzarote-Ausflüge & Touren | Direkt buchen bei Tickets Direct" : "Lanzarote Excursions, Tours & Day Trips | Tickets Direct",
     description: lang !== "es"
       ? `Book ${tours.length} Lanzarote excursions direct with the local agency: boat trips, Timanfaya, La Graciosa, buggies and more from ${price("en", minPrice)}. ${site.officeCount} offices, free cancellation up to 24h.`
       : `Reserva ${tours.length} excursiones en Lanzarote directo con la agencia local: barcos, Timanfaya, La Graciosa, buggies y más desde ${price("es", minPrice)}. ${site.officeCount} oficinas, cancelación gratuita 24 h.`,
@@ -1405,7 +1431,7 @@ function categoryPage(lang, c) {
   const p = url(lang, "cat", c.slug);
   const alt = { en: c.path.en, es: c.path.es };
   const bc = breadcrumbs(lang, [[T[lang].allTours, url(lang, "tours")], [catName(lang, c), p]]);
-  const h1 = c.h1?.[lang] || `${catName(lang, c)} ${lang === "es" ? "en Lanzarote 2026" : lang === "de" ? "auf Lanzarote 2026" : "in Lanzarote 2026"}`;
+  const h1 = c.h1?.[lang] || `${catName(lang, c)} ${lang === "es" ? "en Lanzarote" : lang === "de" ? "auf Lanzarote" : "in Lanzarote"}`;
   const intro = c.intro?.[lang];
   const wpText = c.term?.description?.[lang];
   const meta = c.meta?.[lang] || clip(`${catName(lang, c)}: ${list.length} ${T[lang].results} ${lang === "es" ? "en Lanzarote desde" : lang === "de" ? "auf Lanzarote ab" : "in Lanzarote from"} ${price(lang, Math.min(...list.map((t) => t.price).filter(Boolean)))}. ${T[lang].freeCancel}.`, 160);
@@ -1430,7 +1456,7 @@ function resortPage(lang, r) {
   const allHere = [...picks, ...fromHere];
   const minHere = allHere.length ? Math.min(...allHere.map((t) => t.price).filter(Boolean)) : minPrice;
   // de/it/fr have no translated h1/meta yet: build a localised one from the resort name.
-  const h1 = r.h1[lang] || (lang === "de" ? `Ausflüge ab ${r.name} 2026 – mit Hotelabholung` : lang === "it" ? `Escursioni da ${r.name} 2026 – con transfer` : lang === "fr" ? `Excursions depuis ${r.name} 2026 – avec prise en charge` : `Excursions from ${r.name} 2026`);
+  const h1 = r.h1[lang] || (lang === "de" ? `Ausflüge ab ${r.name} – mit Hotelabholung` : lang === "it" ? `Escursioni da ${r.name} – con transfer` : lang === "fr" ? `Excursions depuis ${r.name} – avec prise en charge` : `Excursions from ${r.name}`);
   const metaDesc = r.meta[lang] || (lang === "de" ? `Ausflüge ab ${r.name}, Lanzarote: ${allHere.length} Touren mit Abholung, ab ${price(lang, minHere)}. Kostenlose Stornierung bis 24 Std., direkt bei der lokalen Agentur.` : lang === "it" ? `Escursioni da ${r.name}, Lanzarote: ${allHere.length} tour con transfer, da ${price(lang, minHere)}. Cancellazione gratuita fino a 24 h.` : lang === "fr" ? `Excursions depuis ${r.name}, Lanzarote : ${allHere.length} activités avec prise en charge, dès ${price(lang, minHere)}. Annulation gratuite jusqu'à 24 h.` : `Excursions from ${r.name}, Lanzarote: ${allHere.length} tours with pickup, from ${price(lang, minHere)}.`);
   const body = `<div class="wrap">${bc.html}</div>
 <section class="wrap section page-head"><p class="eyebrow">${icon("pin")}${esc(r.name)}, Lanzarote</p><h1>${esc(h1)}</h1><p class="lead">${esc(r.intro[lang])}</p></section>
@@ -1648,7 +1674,7 @@ function toursIndex(lang) {
   const sorted = allTrips.filter((t) => lang !== "es" || t.hasEs).map((t) => bookingForLanguage(t, lang))
     .sort((a, b) => Number(a.price == null) - Number(b.price == null) || byPopularity(a, b));
   const body = `<div class="wrap">${bc.html}</div>
-<section class="wrap section page-head"><h1>${lang === "es" ? `Las ${sorted.length} excursiones en Lanzarote 2026` : lang === "de" ? `Alle ${sorted.length} Lanzarote-Ausflüge 2026` : `All ${sorted.length} Lanzarote Excursions 2026`}</h1><p class="lead">${lang !== "es" ? `From ${price(lang, minPrice)}. Filter by activity, where you're staying, who you're travelling with or budget.` : `Desde ${price(lang, minPrice)}. Filtra por actividad, dónde te alojas, con quién viajas o presupuesto.`}</p></section>
+<section class="wrap section page-head"><h1>${lang === "es" ? `Las ${sorted.length} excursiones en Lanzarote` : lang === "de" ? `Alle ${sorted.length} Lanzarote-Ausflüge` : `All ${sorted.length} Lanzarote Excursions`}</h1><p class="lead">${lang !== "es" ? `From ${price(lang, minPrice)}. Filter by activity, where you're staying, who you're travelling with or budget.` : `Desde ${price(lang, minPrice)}. Filtra por actividad, dónde te alojas, con quién viajas o presupuesto.`}</p></section>
 <section class="wrap filters" id="filters" aria-label="Filters">
   <div class="chips" data-filter="tag">${Object.entries(L.filters).map(([k, v]) => `<button type="button" data-value="${k === "all" ? "" : k}"${k === "all" ? ' aria-pressed="true"' : ""}>${esc(v)}</button>`).join("")}</div>
   ${finder(lang, true)}
@@ -1656,7 +1682,7 @@ function toursIndex(lang) {
 <section class="wrap" id="results">${cardGrid(lang, sorted)}<p class="empty" hidden>${L.noResults}</p></section>
 ${archiveLinks(lang)}
 <section class="wrap section"><h2>${lang === "es" ? "Precios de un vistazo" : lang === "de" ? "Preise auf einen Blick" : "Prices at a glance"}</h2>${priceTable(lang)}</section>`;
-  page({ lang, path: alt[lang], alt, title: lang === "de" ? `Alle ${sorted.length} Lanzarote-Ausflüge & Preise 2026 | Tickets Direct` : lang !== "es" ? `All ${sorted.length} Lanzarote Excursions & Prices 2026 | Tickets Direct` : `Las ${sorted.length} excursiones en Lanzarote y precios 2026 | Tickets Direct`, description: lang !== "es" ? `Compare all ${sorted.length} Lanzarote excursions: boat trips, Timanfaya, buggies, water sports, parks and island trips, with prices from ${price(lang, minPrice)}.` : `Compara las ${sorted.length} excursiones en Lanzarote: barcos, Timanfaya, buggies, deportes acuáticos, parques y otras islas, desde ${price(lang, minPrice)}.`, body, ld: [itemListLd(lang, sorted), bc.ld] });
+  page({ lang, path: alt[lang], alt, title: lang === "de" ? `Alle ${sorted.length} Lanzarote-Ausflüge & Preise | Tickets Direct` : lang !== "es" ? `All ${sorted.length} Lanzarote Excursions & Prices | Tickets Direct` : `Las ${sorted.length} excursiones en Lanzarote y precios | Tickets Direct`, description: lang !== "es" ? `Compare all ${sorted.length} Lanzarote excursions: boat trips, Timanfaya, buggies, water sports, parks and island trips, with prices from ${price(lang, minPrice)}.` : `Compara las ${sorted.length} excursiones en Lanzarote: barcos, Timanfaya, buggies, deportes acuáticos, parques y otras islas, desde ${price(lang, minPrice)}.`, body, ld: [itemListLd(lang, sorted), bc.ld] });
 }
 
 function officesPage(lang) {
@@ -1847,7 +1873,7 @@ function legacyPages() {
   for (const lang of INDEX_LANGS) {
     const title = lang === "es" ? "Mapa del sitio" : "Site map";
     const links = [...new Set(altMap.map(a => a[lang]).filter(p => p && p !== alt[lang]))].map(p => {
-      const label = fs.readFileSync(path.join(OUT, p, "index.html"), "utf8").match(/<title>(.*?)<\/title>/)?.[1];
+      const label = fs.readFileSync(path.join(OUT, seo.resolve(p), "index.html"), "utf8").match(/<title>(.*?)<\/title>/)?.[1];
       return `<li><a href="${p}">${label}</a></li>`;
     });
     page({ lang, path: alt[lang], alt, title: title + " | Tickets Direct", description: title + " · " + site.name,
@@ -1860,7 +1886,7 @@ function sitemap() {
   const entries = altMap.flatMap((alt) => INDEX_LANGS.filter((l) => alt[l]).map((l) => [l, alt])).filter(([l, alt]) => (seen.has(alt[l]) ? false : seen.add(alt[l])));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${entries.map(([l, alt]) => { const langs = INDEX_LANGS.filter((x) => alt[x]); return `<url><loc>${abs(alt[l])}</loc>${langs.length > 1 ? langs.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${abs(alt[x])}"/>`).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${abs(alt.en)}"/>` : ""}</url>`; }).join("\n")}
+${entries.map(([l, alt]) => { const langs = INDEX_LANGS.filter((x) => alt[x]); return `<url><loc>${abs(alt[l])}</loc>${langs.length ? langs.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${abs(alt[x])}"/>`).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${abs(alt.en || alt.es)}"/>` : ""}</url>`; }).join("\n")}
 </urlset>`;
   write("/sitemap.xml", xml);
 }
@@ -1943,10 +1969,14 @@ const masterSlots = new Map(tours.flatMap(t => (departures.trips[t.id] || []).ma
 // Apache .htaccess: 301 migration redirects (so we keep Google rankings) + SEO hygiene.
 // Generated last, once every page exists, so redirect targets are verified against the build.
 function htaccess() {
+  seo.validate();
+  write('/data/seo-routes.json',Buffer.from(JSON.stringify(seo.routes)));
   const oldPaths = JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/old-urls.json"), "utf8")).paths;
   const existsIn = (p) => fs.existsSync(path.join(OUT, decodeURIComponent(p), p.endsWith("/") ? "index.html" : "")) ||
     !!(previewRoot && /^\/(?:wp-content|assets)\//.test(p) && fs.existsSync(path.join(previewRoot,decodeURIComponent(p))));
-  const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists: existsIn, BOOK });
+  const { rows, unmatched } = buildRedirectRows({ oldPaths, catBy, exists: p=>seo.aliases.has(p)||existsIn(p), BOOK });
+  seo.redirects(rows,unmatched);
+  write('/data/seo-redirects.json',Buffer.from(JSON.stringify(Object.fromEntries(seo.aliases))));
   const broken = rows.filter(([, to]) => to.startsWith("/") && !existsIn(to));
   if (broken.length) { console.error("redirect targets missing:\n" + broken.map((r) => r.join(" -> ")).join("\n")); process.exit(1); }
   write("/.htaccess", toHtaccess({ rows, BOOK, canonicalHost: SITE.replace(/^https?:\/\//, ""), buildId: BUILD_ID }));

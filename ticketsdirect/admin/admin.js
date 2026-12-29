@@ -32,7 +32,7 @@ const nav=[
  ['Inicio','home','LayoutDashboard'],
  ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets','tickets','Download'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
  ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas estándar','standards','TicketPercent'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
- ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
+ ['Sitio web'],['SEO','seo','Search'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
  ['Integraciones'],['FareHarbor','fareharbor','RefreshCw'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
 ];
@@ -79,6 +79,12 @@ function render(){
  document.body.classList.remove('show');$('#results').hidden=true;$('#find').value='';
  document.title=title(active)+' · Tickets Direct · '+env;
  $$('[data-page]').forEach(a=>a.setAttribute('aria-current',a.dataset.page===active?'page':'false'));
+ if(active==='seo'){
+   $('#view').innerHTML='<div id="seo-panel">Analizando la web…</div>';
+   const root=$('#seo-panel');
+   import('./seo.js?v=1').then(m=>m.mountSEO(root,{api,db,esc,notify,refresh,online})).catch(e=>{root.textContent=e.message});
+   return;
+ }
  if(active==='fareharbor'){
   $('#view').innerHTML='<div id="fh"><p>Cargando la simulación…</p></div>';
   const root=$('#fh');

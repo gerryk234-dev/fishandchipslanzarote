@@ -34,6 +34,16 @@
       layer.push({ event, ecommerce, activity: cart[0].name, destination: "Lanzarote", package: cart[0].pkgName });
     }
   };
+  // GA4 attributes the purchase through the session channel. Never send buyer details.
+  const sent=new Set();
+  window.tdPurchase = p => {
+    if(!active||p.mode!=="live"||p.state!=="paid"||!p.reference||sent.has(p.reference))return;
+    const value=Number(p.total);
+    if(!Number.isFinite(value)||value<=0||!Array.isArray(p.items))return;
+    const items=p.items.map(it=>({item_name:it.name,item_variant:it.pkgName,quantity:1}));
+    sent.add(p.reference);
+    gtag("event","purchase",{send_to:id,transaction_id:p.reference,currency:"EUR",value,items});
+  };
   function update() {
     const consent = window.getCkyConsent?.();
     const allowed = consent?.isUserActionCompleted === true && consent.categories?.analytics === true;

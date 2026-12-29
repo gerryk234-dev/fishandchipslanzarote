@@ -20,6 +20,12 @@ export function loadCatalog(dataDir) {
   const categories = read("categories.json"), resorts = read("resorts.json"), places = read("places.json");
   const profiles = read("offices.json").offices, pk = read("pickups.json");
   const raw = read("catalog.json");
+  // Correct imported text before applying any editor overrides.
+  for(const trip of raw.trips){
+    if(trip.slug==="la-graciosa-express"&&trip.name.es==="La Graciosa Ticket de Ferry Ida y Vuelto")trip.name.es="Ferry a La Graciosa de ida y vuelta";
+    if(trip.slug==="aqualava-playa-blanca")for(const key of Object.keys(trip.name))if(typeof trip.name[key]==="string")trip.name[key]=trip.name[key].replace(/Waterpar\b/g,"Waterpark");
+    if(trip.seo?.en?.description?.startsWith("xperience "))trip.seo.en.description="E"+trip.seo.en.description;
+  }
   const links = read("wordpress-schedule-links.json");
   const areas=completeSections(raw.terms.location,resorts);
   const placePages=completeSections(raw.terms.destination,places);
