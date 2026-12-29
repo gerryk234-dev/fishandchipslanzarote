@@ -31,7 +31,7 @@ if($('#login'))$('#login button').disabled=false;
 const nav=[
  ['Inicio','home','LayoutDashboard'],
  ['Operaciones'],['Reservas','bookings','Tickets'],['E-tickets','tickets','Download'],['E-tickets de oficina','office','Building2'],['Pagos','payments','Wallet'],['Calendario','calendar','CalendarDays'],['Clientes','clients','Users'],
- ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
+ ['Catálogo'],['Excursiones','trip','Ship'],['Tarifas estándar','standards','TicketPercent'],['Tarifas y anticipos','rates','Wallet'],['Categorías','categories','LayoutDashboard'],['Recogidas','pickup','MapPin'],['Zonas turísticas','resorts','Map'],['Destinos','places','Compass'],
  ['Sitio web'],['Portada','hero','PanelsTopLeft'],['Multimedia','media','Images'],['Vídeos','reels','Video'],['Blog','posts','FileText'],['Guías','guides','BookOpen'],['Reseñas','review','Star'],['Promociones','promo','TicketPercent'],['Páginas legales','legal','FileText'],
  ['Integraciones'],['FareHarbor','fareharbor','RefreshCw'],
  ['Gestión'],['Oficinas','offices','Building2'],['Configuración','site','Settings'],['Historial','history','History']
@@ -91,7 +91,7 @@ function render(){
   }).catch(()=>{root.textContent='No se pudo cargar FareHarbor. Recarga el panel.'});
   return;
  }
- const page=({home,trip:trips,rates:trips,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
+ const page=({home,trip:trips,rates:trips,standards:standardsPage,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
  if(active==='home')mountReports($('#reports'),db.reports,env);
 }
@@ -139,6 +139,90 @@ function home(){
  <p class="fine">Datos de prueba de ${env}. Calendario importado el ${fmt(db.imported,{dateStyle:'long'})}. Consulta los pagos y su entorno en Pagos.</p>`;
 }
 const searchBar=(placeholder,more='')=>`<div class="bar"><label class="search">${icon('Search')}<input type="search" id="query" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(query)}"></label>${more}<span id="count"></span></div>`;
+const rateUnits=[['per-person','Persona'],['per-vehicle','Vehículo'],['per-ship','Barco'],['per-group','Grupo']];
+function standardsPage(){
+ return heading('Tarifas estándar','Plantillas comunes para todas las excursiones.',button('Gestionar plantillas','edit:standards:main','Pencil','primary'))+
+ '<p class="hint">Los precios de referencia son opcionales. Se proponen al activar una opción. Cada excursión conserva sus propios importes.</p>'+
+ [false,true].map(extra=>`<section class="card pad price-standards"><h2>${extra?'Servicios extra':'Tarifas'}</h2>
+ ${db.templates.filter(r=>(r.unit==='extra')===extra).map(r=>`<div><strong>${esc(r.es)}</strong><small>${extra?'Extra opcional':esc(new Map(rateUnits).get(r.unit))}</small><b>${r.price==null?'Sin precio':money(r.price)}</b></div>`).join('')}</section>`).join('')+
+ button('Precios por excursión','go:rates','Ship');
+}
+function priceEditor(field){
+ const root=$('#form .price-editor'),standard=field.type==='templates';
+ const model=structuredClone(field.value);
+ const groups=standard?[{rates:model.filter(r=>r.unit!=='extra'),extras:model.filter(r=>r.unit==='extra')}]:model;
+ const price=(r,k,disabled=false)=>`<label class="price-euro"><span>Precio (€)</span><input aria-label="Precio de ${esc(r.es||'la opción')} en euros" type="number" step="0.01" min="0" max="100000" placeholder="—" data-prop="${esc(k)}" value="${r.price??''}" ${disabled?'disabled':''}></label>`;
+ const row=(r,extra,group)=>{
+   const editable=standard||r.custom;
+   const byRate=r.prices;
+   const active=standard||r.active;
+   const existing=standard&&field.value.some(x=>x.key===r.key);
+   const name=editable?`<input data-prop="es" maxlength="65" aria-label="Nombre en español" placeholder="Nombre en español" required value="${esc(r.es)}">`:`<strong>${esc(r.es)}</strong>`;
+   return `<article class="price-item" data-key="${esc(r.key)}" data-kind="${extra?'extras':'rates'}" data-on="${active}">
+     <div class="price-main">${standard?'':`<input type="checkbox" data-prop="active" aria-label="Activar ${esc(r.es||'opción')}" ${active?'checked':''}>`}
+     ${name}${byRate?'<small>Por tarifa</small>':price(r,'price',!active||r.grouped)}
+     ${(standard&&!existing)||r.fresh?'<button type="button" class="plain" data-drop aria-label="Quitar">×</button>':''}</div>
+     ${r.grouped?'<small>Precio por tramos. Se conservan las reglas de grupo.</small>':''}
+     ${editable?`<div class="price-detail">
+       ${extra?'':`<label>Unidad<select data-prop="unit" ${existing?'disabled':''}>${choices(rateUnits,r.unit)}</select></label>`}
+       <details><summary>Inglés y alemán</summary>${['en','de'].map(k=>`<label>${k==='en'?'Inglés':'Alemán'}<input data-prop="${k}" maxlength="65" value="${esc(r[k])}"></label>`).join('')}</details></div>`:''}
+     ${active&&byRate?`<div class="price-breakdown">${group.rates.filter(c=>c.active).map(c=>`<div><span>${esc(c.es||'Nueva tarifa')}</span>${price({es:c.es,price:byRate[c.key]},'by.'+c.key)}</div>`).join('')}</div>`:''}
+   </article>`;
+ };
+ let selected=0;
+ function render(){
+   const g=groups[selected],scroll=root.closest('.contents'),top=scroll.scrollTop;
+   root.innerHTML=(groups.length>1?`<label>Modalidad<select data-package>${choices(groups.map((x,i)=>[i,x.title]),selected)}</select></label>`:'')+
+   (standard?'<p class="hint">Indica el nombre y, si quieres, un precio de referencia. Los nombres se comparten. Los importes ya configurados se mantienen.</p>':
+   '<p class="hint">Marca las opciones que quieras ofrecer e indica el precio. Usa 0 para las opciones gratuitas. Los cambios de precio se aplican a todas las fechas de esta modalidad.</p>')+
+   ['rates','extras'].map((k,i)=>`<div class="price-group"><h3>${i?'Servicios extra':'Tarifas'}</h3>
+     ${i?'<p>Se pagan al guía el día de la salida. Los nuevos extras se cobran una vez por reserva de esta excursión.</p>':''}
+     ${g[k].map(r=>row(r,i,g)).join('')}
+     <button type="button" data-new="${k}">+ Añadir ${i?'extra':'tarifa'} ${standard?'estándar':i?'personalizado':'personalizada'}</button>
+   </div>`).join('');
+   scroll.scrollTop=top;
+ }
+ function current(input){
+   const el=input.closest('[data-key]'),list=groups[selected][el.dataset.kind];
+   return [list,list.find(r=>r.key===el.dataset.key)];
+ }
+ root.oninput=e=>{
+   const el=e.target,k=el.dataset.prop;
+   if(!k)return;
+   const [,r]=current(el);
+   if(k.startsWith('by.'))r.prices[k.slice(3)]=el.value===''?null:Number(el.value);
+   else if(k==='price')r.price=el.value===''?null:Number(el.value);
+   else if(k==='active'){r.active=el.checked;render();return}
+   else r[k]=el.value;
+ };
+ root.onchange=e=>{
+   if(e.target.matches('[data-package]')){selected=Number(e.target.value);render()}
+   if(e.target.dataset.prop==='es'&&e.target.closest('[data-kind=rates]')){
+     const g=groups[selected];
+     root.querySelectorAll('.price-breakdown span').forEach((el,i)=>el.textContent=g.rates.filter(x=>x.active)[i]?.es||'Nueva tarifa');
+   }
+ };
+ root.onclick=e=>{
+   const b=e.target.closest('button');
+   if(!b||busy)return;
+   const k=b.dataset.new;
+   if(k){
+     const key=(standard?'s':'c')+crypto.randomUUID().replaceAll('-','').slice(0,16);
+     groups[selected][k].push({key,es:'',en:'',de:'',price:null,unit:k==='rates'?'per-person':'extra',active:true,custom:!standard,fresh:true});
+     render();root.querySelector('[data-key="'+key+'"] [data-prop=es]').focus();
+   }else if(b.hasAttribute('data-drop')){
+     const [list,r]=current(b);list.splice(list.indexOf(r),1);render();
+   }
+   dirty=true;
+ };
+ render();
+ return ()=>{
+   const out=standard?[...groups[0].rates,...groups[0].extras]:model;
+   if(standard&&out.every(r=>field.value.some(x=>JSON.stringify(r)===JSON.stringify(x)))&&out.length===field.value.length)return field.value;
+   return out;
+ };
+}
+
 function trips(){
  const rates=active==='rates';
  return heading(title(active),rates?'Precios por modalidad y condiciones de anticipo.':'Fichas, fotografías, idiomas, SEO y disponibilidad.',rates?'':button('Nueva excursión','edit:trip:new','Plus','primary'))+
@@ -593,6 +677,7 @@ function tripVideoEditor(field,limits){
  };
 }
 function field(f){
+ if(['templates','pricing'].includes(f.type))return '<div class="price-editor"></div>';
  if(f.type==='videos')return `<div id="trip-videos-editor">
   <p class="hint">Arrastra el asa de puntos para ordenar los vídeos. Puedes añadir hasta 12. Puedes pegar enlaces de YouTube, Shorts, Vimeo o vídeos MP4 y WebM por HTTPS.</p>
   <div class="clip-list"></div><p class="clip-empty">Esta excursión aún no tiene vídeos.</p>
@@ -612,7 +697,7 @@ function field(f){
 async function edit(kind,id,start){
  const def=await api('editor',{kind,id});
  const tabs=[...new Set(def.fields.map(f=>f.tab))];
- let readVideos;
+ let readVideos,readPricing;
  if(kind==='trip')tabs.sort((a,b)=>['Destinos','Zonas turísticas','General'].indexOf(b)-['Destinos','Zonas turísticas','General'].indexOf(a));
  if(kind==='trip'&&tabs.includes('Vídeos')){
    tabs.splice(tabs.indexOf('Vídeos'),1);
@@ -623,12 +708,17 @@ async function edit(kind,id,start){
  dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
  `${editorNavigation(kind,tabs)}
  ${intro?`<p class="hint">${esc(intro)}</p>`:''}
- ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Las tarifas marcadas ES o EN/DE son independientes. El cambio de tarifa sustituye los precios por fecha de esa modalidad en los idiomas vinculados. Revisa también los precios escritos en las descripciones.</p>':''}
+ ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Al reservar solo se cobra el anticipo sobre la tarifa base. El resto y todos los extras se pagan al guía el día de la salida.</p>':''}
  ${k==='General'&&trip?`<div class="editHero">${tripCell(trip)}${link('Ver ficha',trip.url)}</div>`:''}
  ${k==='Zonas turísticas'?'<p class="hint">Marca solo las zonas desde las que se sale o se ofrece recogida. El traslado puede tener coste. Lanzarote es la zona general.</p>':k==='Destinos'?'<p class="hint">Marca los lugares de la ruta. Las recogidas se indican en Zonas turísticas.</p>':''}
    ${def.fields.filter(f=>f.tab===k).map(field).join('')}</div>`).join('')}`,async data=>{
    const changes={},files=new FormData();
    for(const f of def.fields){
+     if(['templates','pricing'].includes(f.type)){
+       const value=readPricing();
+       if(id==='new'||JSON.stringify(value)!==JSON.stringify(f.value))changes[f.key]=value;
+       continue;
+     }
      if(f.type==='videos'){
        const videos=readVideos(files);
        if(JSON.stringify(videos)!==JSON.stringify(f.value))changes.videos=videos;
@@ -644,7 +734,6 @@ async function edit(kind,id,start){
      if(!f.readonly&&(id==='new'||String(value)!==String(f.value)))changes[f.key]=value;
    }
    if(!Object.keys(changes).length)throw Error('No hay cambios que guardar.');
-   if(Object.keys(changes).some(k=>k.startsWith('fare.'))&&!confirm('¿Aplicar las nuevas tarifas a todas las fechas de estas modalidades?'))throw Error('Tarifas sin modificar.');
    if(!files.keys().next().done){
      files.append('tripEdit',JSON.stringify({action:'update',kind,id,changes,version:db.version}));
      const response=await fetch(endpoint,{method:'POST',headers:{'X-TD-Panel':$('meta[name=csrf]').content},body:files});
@@ -656,6 +745,17 @@ async function edit(kind,id,start){
    for(const panel of $$('#form [data-panel]')){
      const language=descriptionLanguages[panel.dataset.panel];
      if(language)panel.querySelectorAll('input,textarea').forEach(input=>input.lang=language);
+   }
+ }
+ const pricing=def.fields.find(f=>['templates','pricing'].includes(f.type));
+ if(pricing){
+   readPricing=priceEditor(pricing);
+   const target=$('#form [name=rule]')?.closest('label');
+   if(target){
+     const bar=document.createElement('div');
+     bar.className='deposit-fields';
+     target.before(bar);
+     bar.append(target,$('#form [name=deposit]').closest('label'));
    }
  }
  const gallery=$('#form .photo-order');
@@ -955,7 +1055,7 @@ function editBooking(ref){
  const cancelled=b.status==='cancelled', c=b.cancellation;
  dialog(ref,'Reserva · '+env,`<div class="notice">${cancelled?'Reserva cancelada'+(c?' · '+recordDate(c.cancelled_at)+' · '+esc(c.actor)+(c.reason?'<br>'+esc(c.reason):''):''):'La cancelación libera las plazas de toda la reserva. Después podrás gestionar la devolución.'}</div>
  <h3>${esc(b.customer_name)}</h3><p>Registrada el ${esc(b.created_at)} UTC · ${esc(b.source)}</p><p>${esc(b.customer_email)} · ${esc(b.customer_phone)}</p><p>${esc([b.hotel,b.pickup,b.notes].filter(Boolean).join(' · '))}</p>
- ${b.items.map((i,n)=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${i.pax.map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small>${ticketButton(b,n,true)}</div>`).join('')}
+ ${b.items.map((i,n)=>`<div class="item"><strong>${esc(i.name)}</strong><p>${esc(i.dateLabel)} · ${esc(i.pkgName)}</p><small>${[...i.pax,...(i.extras||[])].map(p=>esc(p.qty+' × '+p.label)+' · '+money(p.price)).join(' / ')}</small>${ticketButton(b,n,true)}</div>`).join('')}
  ${b.source?.includes('-')?tag(b.source.includes('demo')?'Simulación · sin cargo':'Pasarela · '+b.source,'pending'):''}
  <h3>Total ${money(b.total)} · ${b.source?.includes('demo')?'Pago simulado':b.source?.includes("-")?"Importe del pago":"Anticipo previsto"} ${money(b.deposit)}</h3>
  ${b.status==='confirmed'?'<p>Saldo en destino <strong>'+money(Math.max(0,b.total-b.deposit))+'</strong></p>':''}
@@ -1092,7 +1192,6 @@ async function handle(str){
  if(action==='csv')csv();
  if(action==='upload')upload();
  if(action==='gateway')gatewayDialog(a);
- if(action==='charge')chargeDialog();
  if(action==='paymentProfile')paymentProfile();
  if(action==='recheck'){await api('recheck',{reference:a});await refresh();notify('Operación revisada')}
  if(action==='photo'){
@@ -1102,7 +1201,7 @@ async function handle(str){
  if(action==='undo')dialog('Restaurar versión anterior','Historial','<p>Se revertirá el último cambio de la web. Las reservas se conservarán.</p>',()=>api('undo',{version:db.version}),'Restaurar');
 }
 const paymentLabels={demo:'Simulación',test:'Pruebas conectadas',off:'Desactivada',live:'Producción'};
-const chargeLabels={deposit:'Anticipo de cada excursión',choice:'Anticipo o importe completo',full:'Importe completo'};
+const chargeLabels={deposit:'Anticipo de cada excursión'};
 const providerName={stripe:'Stripe',paypal:'PayPal'};
 if(modal){
  modal.oncancel=e=>{e.preventDefault();closeModal()};
@@ -1147,8 +1246,8 @@ function paymentsPage(){
  const {charge,methods,rows,date}=db.payments;
  const cancelled=new Map(db.bookings.filter(b=>b.status==='cancelled').map(b=>[b.reference,b]));
  const labels={open:'En curso',creating:'Iniciando',capturing:'Verificando',paid:'Verificado',cancelled:'Cancelado',expired:'Caducado',review:'Revisar',failed:'Fallido'};
- return heading('Pagos','Cobro automático en euros · '+env,live?'':(online?'':button('Exportar configuración','paymentProfile','Download'))+button('Importe a cobrar','charge','SlidersHorizontal'))+
- `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>La reserva se confirma al verificar el pago. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${live?tag('Dominio definitivo'):tag('Cobros reales bloqueados','pending')}</div>
+ return heading('Pagos','Cobro automático en euros · '+env,live?'':(online?'':button('Exportar configuración','paymentProfile','Download')))+
+ `<div class="card pad paytitle">${icon('Wallet')}<div><h2>${chargeLabels[charge]}</h2><p>Se cobra solo el anticipo. El guía recibe el saldo y los extras en la salida. Los anticipos se configuran en <a href="#rates">Tarifas y anticipos</a>.</p></div>${live?tag('Dominio definitivo'):tag('Cobros reales bloqueados','pending')}</div>
  <div class="gateways">${Object.entries(methods).map(([name,m])=>`<section class="card pad">
  <div class="cardhead"><div class="provider ${name}">${providerName[name]}</div>${tag(paymentLabels[m.mode],m.mode==='test'?'open':'')}</div>
  <h3>${name==='stripe'?'Tarjeta bancaria':'Cuenta PayPal'}</h3>
@@ -1181,10 +1280,6 @@ function paymentProfile(){
    a.href=URL.createObjectURL(new Blob([JSON.stringify(profile,null,2)],{type:'application/json'}));
    a.download='pagos.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  },'Descargar archivo');
-}
-function chargeDialog(){
- dialog('Importe a cobrar','Pagos',`<label>Cobro al reservar<select name="charge">${choices(['deposit','choice','full'].map(k=>[k,chargeLabels[k]]),db.payments.charge)}</select></label>
- <p class="hint">Con el anticipo, el saldo se abona el día de la excursión. Si no se ha definido anticipo, se cobra el total. Los pagos ya iniciados mantienen su importe.</p>`,data=>api('charge',{charge:data.get('charge')}));
 }
 function gatewayDialog(name){
  const m=db.payments.methods[name],stripe=name==='stripe';

@@ -13,7 +13,7 @@ function admin_payments($dir): array {
             'test'=>!empty($m['test']),'checked'=>$m['checked']??null,'webhook'=>!empty($m['hook'])];
     }
     $rows=ledger_payments($dir);
-    return ['methods'=>$methods,'charge'=>$cfg['charge'],'rows'=>$rows,'date'=>$pins['checked']??null];
+    return ['methods'=>$methods,'charge'=>'deposit','rows'=>$rows,'date'=>$pins['checked']??null];
 }
 function admin_save_method(array $req): void {
     $cfg=pay_settings();
@@ -56,7 +56,7 @@ function admin_save_method(array $req): void {
 }
 if($action==='gateway')admin_save_method($req);
 if($action==='charge'){
-    if(!in_array($req['charge']??'',['choice','deposit','full'],true))fail('Tipo de pago no válido.');
+    if(($req['charge']??'')!=='deposit')fail('Tipo de pago no válido.');
     $cfg=pay_settings();$cfg['charge']=$req['charge'];pay_save($cfg);reply(['ok'=>true]);
 }
 if($action==='recheck'){

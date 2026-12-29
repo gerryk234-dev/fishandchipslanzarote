@@ -66,9 +66,10 @@ function td_confirmation_email($booking, $lang, $ref, $total, $deposit) {
     $t = htmlspecialchars($it['name'] ?? '', ENT_QUOTES, 'UTF-8');
     $when = htmlspecialchars($it['dateLabel'] ?? '', ENT_QUOTES, 'UTF-8');
     $pax = [];
-    foreach (($it['pax'] ?? []) as $p) $pax[] = (int)$p['qty'] . ' × ' . htmlspecialchars($p['label'], ENT_QUOTES, 'UTF-8');
+    foreach (array_merge($it['pax']??[], $it['extras']??[]) as $p) $pax[] = (int)$p['qty'] . ' × ' . htmlspecialchars($p['label'], ENT_QUOTES, 'UTF-8');
     $lines .= "<tr><td style='padding:6px 0;border-bottom:1px solid #eee'><strong>$t</strong><br><span style='color:#555'>{$L['when']}: $when · " . implode(', ', $pax) . "</span></td></tr>";
   }
+  $balance=['es'=>'Pendiente de pago al guía','de'=>'Beim Guide zu zahlen','en'=>'Due to the guide'][$lang]??'Due to the guide';
   $subject = $L['subject'] . ' ' . $ref;
   $html = "<div style='font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1f2430'>"
     . "<h2 style='color:#0f4c5c'>{$L['title']}</h2>"
@@ -78,6 +79,7 @@ function td_confirmation_email($booking, $lang, $ref, $total, $deposit) {
     . "<table style='width:100%;border-collapse:collapse'>$lines</table>"
     . "<p style='margin-top:12px'><strong>{$L['total']}:</strong> " . td_money($total)
     . ($deposit > 0 ? " · <strong>{$L['deposit']}:</strong> " . td_money($deposit) : '') . "</p>"
+    . "<p><strong>$balance</strong> " . td_money($total-$deposit) . "</p>"
     . "<p>{$L['next']}</p>"
     . "<p style='color:#555;font-size:13px'>{$L['sign']}</p>"
     . "</div>";
@@ -89,7 +91,7 @@ function td_staff_body($booking, $ref, $total, $deposit) {
   $out = "Reserva confirmada: $ref\n\n";
   foreach (($booking['items'] ?? []) as $it) {
     $pax = [];
-    foreach (($it['pax'] ?? []) as $p) $pax[] = (int)$p['qty'] . 'x' . $p['label'] . ' (' . td_money($p['price']) . ')';
+    foreach (array_merge($it['pax']??[], $it['extras']??[]) as $p) $pax[] = (int)$p['qty'] . 'x' . $p['label'] . ' (' . td_money($p['price']) . ')';
     $out .= "• " . ($it['name'] ?? '') . "\n  Cuándo: " . ($it['dateLabel'] ?? '—') . "\n  Viajeros: " . implode(', ', $pax) . "\n";
   }
   $out .= "\nTotal: " . td_money($total) . " · Cobrado: " . td_money($deposit) . "\n\n";

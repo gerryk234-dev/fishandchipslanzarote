@@ -20,7 +20,7 @@ function admin_payments($dir): array {
     }else $cfg=preview_methods($dir);
     $methods=[];
     foreach(['stripe','paypal'] as $gateway)$methods[$gateway]=['mode'=>$cfg[$gateway],'available'=>false,'bound'=>false,'test'=>false];
-    return ['methods'=>$methods,'charge'=>$cfg['charge'],'rows'=>ledger_payments($dir),'date'=>null];
+    return ['methods'=>$methods,'charge'=>'deposit','rows'=>ledger_payments($dir),'date'=>null];
 }
 function online_config(string $dir,array $req): void {
     if(TD_ADMIN_LIVE)fail('La configuración de producción se gestiona en el alojamiento.',403);
@@ -28,7 +28,7 @@ function online_config(string $dir,array $req): void {
     $name=$req['gateway']??'';
     $mode=$req['mode']??'';
     $charge=$req['charge']??'';
-    if($req['action']==='charge'&&in_array($charge,['choice','deposit','full'],true))$cfg['charge']=$charge;
+    if($req['action']==='charge'&&$charge==='deposit')$cfg['charge']=$charge;
     elseif($req['action']==='gateway'&&in_array($name,['stripe','paypal'],true)&&in_array($mode,['demo','off'],true))$cfg[$name]=$mode;
     else fail('En esta web solo se permiten simulaciones.');
     $tmp=$dir.'/simulacion.tmp';

@@ -244,3 +244,30 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
 .other-covers{margin-top:20px}
 .other-covers summary{cursor:pointer;color:var(--sea);font-weight:600}
 @media(pointer:coarse){.media-grip,.clip-top .media-grip{width:42px;height:42px}}
+.price-standards{margin-bottom:18px}
+.price-standards>div,.price-main,.price-breakdown>div{display:flex;align-items:center;gap:12px}
+.price-standards>div{border-top:1px solid var(--line);padding:14px 0;flex-wrap:wrap}
+.price-standards b{margin-left:auto;color:var(--sea)}
+.price-group{margin:18px 0 24px}
+.price-group h3{margin:0 0 8px;color:var(--sea)}
+.price-group>p,.price-item small{font-size:13px;color:var(--muted)}
+.price-item{border-radius:12px;background:#fafafa;border:1px solid var(--line);padding:10px 12px;margin:7px 0}
+.price-item[data-on=true]{background:#f0f8f8;border-color:#badadc}
+.price-main>strong,.price-main>input:not([type=checkbox]){min-width:0;flex:1;overflow-wrap:anywhere}
+.price-main input[type=checkbox]{width:19px;height:19px;flex-shrink:0;margin:0;cursor:pointer}
+.price-item .price-euro{margin:0;display:grid;grid-template-columns:auto 98px;gap:8px;align-items:center;font-size:12px}
+.price-euro input[type=number]{background:white;padding:8px;text-align:right;min-width:0}
+.price-euro input:disabled{opacity:.55}
+.price-breakdown{margin-top:8px;border-top:1px solid #cfe3e3}
+.price-breakdown>div{justify-content:space-between;padding:6px 0 0 30px}
+.price-detail{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin:8px 0}
+.price-detail label{margin:4px 0}.price-detail summary{cursor:pointer;color:var(--sea)}
+.price-group>button{margin-top:6px;color:var(--sea)}
+@media(max-width:540px){.price-item{padding:9px}.price-main{gap:7px;flex-wrap:wrap}
+.price-item .price-euro{grid-template-columns:84px}.price-euro>span{display:none}
+.price-main>input[data-prop=es]{flex-basis:68%}.price-main>input[data-prop=es]+.price-euro{margin-left:auto;grid-template-columns:auto 92px}
+.price-main>input[data-prop=es]+.price-euro>span{display:block}.price-breakdown>div{padding-left:0}}
+.deposit-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.deposit-fields label{min-width:0;margin:6px 0}
+.deposit-fields select{width:100%;min-width:0}
+@media(max-width:480px){.deposit-fields{grid-template-columns:1fr;gap:0}}

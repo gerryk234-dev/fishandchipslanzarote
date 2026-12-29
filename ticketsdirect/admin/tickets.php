@@ -47,6 +47,7 @@ function ticket_amounts(array $items,int $line,int $total,int $paid): array {
             default=>100*$rate
         };
         $advance=min($value,(int)round($amount));
+        foreach($item['extras']??[] as $extra)$value+=(int)round($extra['price']*100);
         if($i===$line)$result=['total'=>$value,'paid'=>$paid===$total?$value:$advance];
         $sum+=$value;$deposit+=$advance;
     }
@@ -76,7 +77,7 @@ function ticket_action(PDO $db,array $req,string $actor): array {
         $doc=$old?json_decode($old['document'],true,32,JSON_THROW_ON_ERROR):
             ticket_amounts($items,$line,(int)$b['charged_total'],(int)$b['amount'])+[
                 'reference'=>$ref,'demo'=>!$live,'customer'=>$b['customer_name'],'email'=>$b['customer_email'],'phone'=>$b['customer_phone'],
-                'tour'=>$item['name'],'package'=>$item['pkgName'],'departure'=>$item['dateLabel'],'rates'=>$item['pax'],
+                'tour'=>$item['name'],'package'=>$item['pkgName'],'departure'=>$item['dateLabel'],'rates'=>array_merge($item['pax'],$item['extras']??[]),
                 'manual'=>['locator'=>'','hotel'=>$b['hotel']??'','point'=>$b['pickup']??'','time'=>'','notes'=>'','language'=>strtoupper($b['lang']),'country'=>'']
             ];
         $rev=(int)($old['revision']??0);

@@ -20,7 +20,7 @@
       if (event === "view_item") view = cart;
       return;
     }
-    const items = cart.flatMap(t => t.pax.map(p => ({
+    const items = cart.flatMap(t => [...t.pax,...(t.extras||[])].map(p => ({
       item_id: String(t.id), item_name: t.name, item_variant: [t.pkgName, p.label].filter(Boolean).join(" / "),
       price: Number(p.price), quantity: Number(p.qty)
     })));

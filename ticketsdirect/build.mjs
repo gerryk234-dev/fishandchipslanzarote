@@ -1253,6 +1253,16 @@ function tourDescription(lang, t) {
   return details + ". Explore the itinerary and see what is included.";
 }
 
+function extraFields(pkg,lang){
+  if(!pkg.extras?.length)return "";
+  const [heading,note]=lang==="es"?["Servicios extra","Se pagan al guía el día de la salida. No afectan al anticipo."]:
+    lang==="de"?["Zusatzleistungen","Am Ausflugstag beim Guide bezahlen. Die Anzahlung bleibt gleich."]:
+    ["Optional extras","Pay your guide on the day. Your deposit stays the same."];
+  return `<fieldset class="bk-extras"><legend>${heading}</legend>
+    ${pkg.extras.map(x=>`<label><input type="checkbox" data-extra="${esc(x.key)}" data-label="${esc(x.names[lang])}" data-prices="${esc(JSON.stringify(x.byRate||null))}" value="${x.price??0}"><span>${esc(x.names[lang])}</span><b></b></label>`).join("")}
+    <small>${note}</small></fieldset>`;
+}
+
 function tourGallery(lang, tour, category) {
   const [hero, ...photos] = galleryPhotos(tour, C.panel);
   if (!hero) return `<div class="tour-hero art-${category.color}">${icon(category.icon, "art-icon big")}</div>`;
@@ -1327,7 +1337,7 @@ function tourPage(lang, t) {
     ? {es:"El punto de encuentro depende del viento. No incluye traslado.",en:"The meeting point depends on wind conditions. Transfers are not included.",de:"Der Treffpunkt hängt vom Wind ab. Kein Transfer inklusive."}
     : direct ? {es:"Encuentro en el puerto. Sin recogida en el hotel.",en:"Meet at the harbour. No hotel pickup.",de:"Treffpunkt am Hafen. Keine Hotelabholung."}
     : {es:"Consulta el punto de encuentro y las condiciones del traslado en la ficha. Puede tener coste adicional.",en:"Check the meeting point and transfer conditions for this trip. Extra charges may apply.",de:"Bitte Treffpunkt und Transferbedingungen prüfen. Es können Zusatzkosten anfallen."};
-  const pkgTable = t.packages.filter((p) => p.categories.some((x) => x.price > 0));
+  const pkgTable = t.packages.filter((p) => !p.transferOnly && p.categories.some((x) => x.price > 0));
   const body = `
 <div class="wrap">${bc.html}</div>
 <article class="wrap tour">
@@ -1370,7 +1380,7 @@ function tourPage(lang, t) {
         <div data-calendar>${L.bk.checking}</div>
         <div data-times hidden></div>
       </div>
-      ${pkgTable.map((p, i) => `<div class="bk-pax" data-pkg="${i}" data-id="${p.id}" data-name="${esc(p.name)}" data-min="${p.minTravellers || 0}"${i ? " hidden" : ""}>${p.description ? `<p>${esc(p.description)}</p>` : ""}${p.categories.filter((x) => x.price != null && x.price >= 0).map((x, j) => `<div class="bk-row" data-price="${x.price}" data-original="${x.price}" data-category="${x.id ?? ""}" data-label="${esc(x.label)}" data-min="${x.min || 0}" data-max="${x.max ?? 30}" data-required="${x.required ? "1" : "0"}" data-groups="${esc(JSON.stringify(x.groups || []))}"><span>${esc(paxLabel(lang, x.label))}${x.ages ? ` <small>(${esc(x.ages)})</small>` : ""}</span><b>${price(lang, x.price)}</b><span class="bk-step bk-live"><button type="button" data-d="-1" aria-label="−">−</button><output>${j === 0 ? Math.min(x.max ?? 30, Math.max(x.min || 1, p.minTravellers || 1)) : 0}</output><button type="button" data-d="1" aria-label="+">+</button></span></div>`).join("")}</div>`).join("")}
+      ${pkgTable.map((p, i) => `<div class="bk-pax" data-pkg="${i}" data-id="${p.id}" data-transfer="${p.transferId||''}" data-name="${esc(p.name)}" data-min="${p.minTravellers || 0}"${i ? " hidden" : ""}>${p.description ? `<p>${esc(p.description)}</p>` : ""}${p.categories.filter((x) => x.price != null && x.price >= 0).map((x, j) => `<div class="bk-row" data-price="${x.price}" data-original="${x.price}" data-category="${x.id ?? ""}" data-label="${esc(x.names?.[lang]||paxLabel(lang,x.label))}" data-min="${x.min || 0}" data-max="${x.max ?? 30}" data-required="${x.required ? "1" : "0"}" data-groups="${esc(JSON.stringify(x.groups || []))}"><span>${esc(x.names?.[lang]||paxLabel(lang,x.label))}${x.ages ? ` <small>(${esc(x.ages)})</small>` : ""}</span><b>${price(lang, x.price)}</b><span class="bk-step bk-live"><button type="button" data-d="-1" aria-label="−">−</button><output>${j === 0 ? Math.min(x.max ?? 30, Math.max(x.min || 1, p.minTravellers || 1)) : 0}</output><button type="button" data-d="1" aria-label="+">+</button></span></div>`).join("")}${extraFields(p,lang)}</div>`).join("")}
       <p class="bk-total bk-live" aria-live="polite"></p>
       <a class="btn block disabled" data-book href="${bookingUrl(lang)}" aria-disabled="true" rel="noopener">${L.bk.add}</a>
       <a class="btn wa block" data-wa href="${waTour(lang, t)}" rel="noopener" target="_blank">${icon("wa")}${L.ask}</a>

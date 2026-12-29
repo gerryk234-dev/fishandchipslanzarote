@@ -14,7 +14,7 @@ function td_quote($input, $lang, $now = null) {
   td_check(is_array($items) && count($items) > 0 && count($items) <= 50);
   $total = $deposit = 0;
   $verified = [];
-  $used = [];
+  $used = $services = [];
   foreach ($items as $item) {
     td_check(is_array($item));
     $id = $item['id'] ?? '';
@@ -60,7 +60,7 @@ function td_quote($input, $lang, $now = null) {
       td_check($used[$key][$cid] <= ($fare['seatsLeft'] ?? PHP_INT_MAX));
       $units += $qty;
       $sum += (int)round($qty * $price * 100);
-      $pax[$cid] = ['category'=>$cid, 'label'=>$category['label'], 'qty'=>$qty, 'price'=>$price];
+      $pax[$cid] = ['category'=>$cid, 'label'=>$category['names'][$lang]??$category['label'], 'qty'=>$qty, 'price'=>$price];
     }
     foreach ($pkg['categories'] as $c) if ($c['required'] && $c['min'] > 0) td_check(isset($pax[$c['id']]));
     $used[$key]['units'] = ($used[$key]['units'] ?? 0) + $units;
@@ -70,10 +70,36 @@ function td_quote($input, $lang, $now = null) {
     $charge = ($payment['type'] ?? '') === 'percent' ? $sum * $value / 100
       : 100 * $value * (($payment['type'] ?? '') === 'per-traveller' ? $units : 1);
     $deposit += min($sum, (int)round($charge));
+    // Extras are payable to the guide. Never increase seats or the deposit.
+    $selected=$item['extras']??[];
+    td_check(is_array($selected)&&array_is_list($selected)&&count($selected)<=50);
+    $extras=[];
+    foreach($selected as $line){
+      td_check(is_array($line)&&is_string($line['key']??null)&&($line['qty']??null)===1);
+      $option=td_find($pkg['extras']??[],'key',$line['key']);
+      $code=$option['key'];
+      td_check(!isset($extras[$code]));
+      if(isset($option['byRate'])){
+        td_check(!empty($pkg['transferOnly'])&&$code==='transfer');
+        $cost=0;
+        foreach($pax as $cid=>$person){
+          td_check(isset($option['byRate'][$cid]));
+          $cost+=$person['qty']*(int)round($option['byRate'][$cid]*100);
+        }
+      }else{
+        td_check(!isset($services[$trip['slug']][$code]));
+        $services[$trip['slug']][$code]=true;
+        $cost=(int)round($option['price']*100);
+      }
+      td_check(is_numeric($line['price']??null)&&(float)$line['price']===(float)($cost/100)&&$cost>=0);
+      $extras[$code]=['key'=>$code,'qty'=>1,'price'=>$cost/100,'label'=>$option['names'][$lang]??$option['names']['en']];
+      $sum+=$cost;
+    }
+    td_check(empty($pkg['transferOnly'])||isset($extras['transfer']));
     $total += $sum;
     $verified[] = ['id'=>$id, 'slug'=>$trip['slug'], 'name'=>$trip['name'][$lang] ?? $trip['name']['en'],
       'pkgId'=>$pkg['id'], 'pkgName'=>$pkg['name'], 'payment'=>$payment, 'date'=>$day['date'], 'time'=>$time,
-      'dateLabel'=>trim($day['date'] . ' ' . $time), 'pax'=>array_values($pax)];
+      'dateLabel'=>trim($day['date'] . ' ' . $time), 'pax'=>array_values($pax),'extras'=>array_values($extras)];
   }
   foreach (['total'=>$total, 'deposit'=>$deposit] as $field=>$amount) {
     td_check(is_numeric($input[$field] ?? null) && round($input[$field]*100) == $amount);

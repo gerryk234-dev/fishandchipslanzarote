@@ -146,8 +146,8 @@ function pay_prepare(array $in,array $cfg): array {
     $total=(int)round($payload['total']*100);
     $advance=(int)round($payload['deposit']*100);
     $choice=$in['charge']??'deposit';
-    td_check(in_array($choice,['full','deposit'],true)&&($cfg['charge']==='choice'||$choice===$cfg['charge']));
-    $amount=$choice==='full'||!$advance?$total:$advance;
+    td_check($choice==='deposit');
+    $amount=$advance;
     td_check($amount>=50&&$amount<=99999999&&($in['amount']??null)===$amount);
     return [$gateway,$mode,$lang,$total,$amount,$payload];
 }

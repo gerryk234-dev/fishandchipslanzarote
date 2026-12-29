@@ -1,5 +1,6 @@
 import {publishFiles} from '../src/lib/publish-preview.mjs';
 import fs from 'node:fs';
+import {templates,checkTemplates,initialPlan,checkPlan} from '../src/lib/fares.mjs';
 import {tripVideos, validateVideos} from '../src/lib/trip-videos.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -22,6 +23,7 @@ applySchedule(C,departures,links);
 const options=list=>list.map(x=>[x.slug,x.name.es||x.name]);
 const cats=C.categories.filter(c=>!c.secondary).map(c=>[c.wp,c.name.es]);
 const groups={
+  standards:[{id:'main',name:'Tarifas estándar y extras'}],
   categories:C.categories,places:C.placePages,resorts:C.areas,offices:C.offices,
   hero:experiences,guides,posts:pages.posts,reels:pages.reels,legal:pages.legalPages,
   site:[C.site],promo:[pages.promo],trip:rows,
@@ -46,18 +48,20 @@ const unlinked=t=>t.bookingEs?.price.packages.filter(s=>!links.packages[s.id])||
 const schedule=t=>[...(departures.trips[t.id]||[]),...(departures.trips[t.bookingEs?.id]||[]).filter(pkg=>unlinked(t).some(s=>s.id===pkg.id))].map(pkg=>{
  const es=t.bookingEs?.price.packages.find(s=>links.packages[s.id]===pkg.id);
  const translated=unlinked(t).find(s=>s.id===pkg.id);
+ const definition=translated||t.packages.find(s=>s.id===pkg.id);
+ const suffix=definition?.transferOnly?' · Con transporte':definition?.transferId?' · Sin transporte':'';
  const name=es?.name||(translated?'ES · '+translated.name:(t.bookingEs?'EN/DE · ':'')+(t.packages.find(x=>x.id===pkg.id)?.name||'Estándar'));
  const dates=pkg.dates.filter(d=>d.date>=today).map(d=>[d.date,d.seatsLeft,d.times.map(s=>s.start),d.times.map(s=>s.seatsLeft),!!(d.seatsLeft===0||/closed|unavailable|sold.out|cancelled/i.test(d.status||'')||d.times.length&&d.times.every(s=>s.seatsLeft===0)),!!d.localAllocation]);
  const minimum=(translated||t.packages.find(s=>s.id===pkg.id))?.minTravellers||1;
  const translations=t.bookingEs?.price.packages.filter(s=>links.packages[s.id]===pkg.id).map(s=>s.id)||[];
- return {id:pkg.id,name,dates,minimum,translations,blocked:links.packagesOnRequest.includes(pkg.id),changes:panel.days?.[t.slug]?.[pkg.id]||{}};
+ return {id:pkg.id,name:name+suffix,dates,minimum,translations,blocked:!!definition?.blocked||links.packagesOnRequest.includes(pkg.id),changes:panel.days?.[t.slug]?.[pkg.id]||{}};
 });
 function snapshot(){
  const trips=rows.map(t=>({id:t.id,slug:t.slug,name:t.name.es,en:t.name.en,ref:t.bookingRules.code||t.id,photo:t.images[0]?.thumb,price:t.price,
    cat:C.catBy[t.cat].name.es,duration:formatDuration('es',t),url:t.path.es||t.path.en,paused:!!panel.trip?.[t.slug]?.paused,
    cutoff:Number(t.bookingRules.cutoff?.period||0),packages:schedule(t),popularity:t.popularity}));
  return {version:rev(),today,imported:departures.importedAt,trips,
-    media:panel.media||[],sections:Object.fromEntries(Object.entries(groups).filter(([k])=>k!=='trip').map(([k,list])=>[k,list.map(x=>info(k,x))])),
+    templates:templates(panel),media:panel.media||[],sections:Object.fromEntries(Object.entries(groups).filter(([k])=>k!=='trip').map(([k,list])=>[k,list.map(x=>info(k,x))])),
     log:panel.log||[],promo:pages.promo.active,offices:C.offices.length};
 }
 const plain=s=>String(s||'').replace(/<\/(p|h\d|li)>|<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim();
@@ -77,28 +81,24 @@ function editor(kind,id){
     tab=lang[l];add(field+'.'+l,title,x[field]?.[l],area?'area':'text',{required:l!=='de'&&!!x[field]?.[l]});
  }};
  const images=(list,selected)=>add('cover','Imagen principal',selected,'image',{options:[...new Map([...(panel.media||[]),...list].map(i=>[i.src,i.thumb||i.src]))],required:true});
- if(kind==='trip'&&fresh){
+ if(kind==='standards'){
+    add('templates','Tarifas estándar',templates(panel),'templates');
+ }else if(kind==='trip'&&fresh){
     text('es','Nombre en español');text('en','Nombre en inglés');text('slug','URL corta (letras, números y guiones)');
-    select('category','Categoría',cats[0][0],cats);num('price','Precio por adulto (€)',null,0.01);num('deposit','Anticipo (%)',30,0,100);num('hours','Duración en horas',2,.01,72);
+    select('category','Categoría',cats[0][0],cats);num('deposit','Anticipo (%)',30,0.01,100);num('hours','Duración en horas',2,.01,72);
     add('introEs','Descripción en español','','area',{required:true});add('introEn','Descripción en inglés','','area',{required:true});
     tab='Fotografía';images(rows.map(t=>t.images[0]).filter(Boolean),'');
+    tab='Tarifas';add('pricing','Tarifas y extras',initialPlan(panel),'pricing');
  }else if(kind==='trip'){
     const e=panel.trip?.[id]||{};
     add('paused','Pausar las ventas y conservar la ficha',e.paused||false,'check');
     select('category','Categoría principal',C.catBy[x.cat].wp,cats);
     num('hours','Duración en horas',x.hours||0,0,720,.0001);num('age','Edad mínima (0 si no se indica)',Number(x.minAge)||0,0,120,1);
     num('cutoff','Antelación mínima en días',x.bookingRules.cutoff?.period||0,0,365,1);
-    if(x.packages.length){
-      tab='Tarifas';
-      select('rule','Tipo de anticipo',x.payment?.type||'percent',[['percent','Porcentaje'],['per-traveller','Euros por viajero'],['per-booking','Euros por reserva']]);
-      num('deposit','Importe del anticipo',x.payment?.value||0);
-      for(const pkg of [...x.packages,...unlinked(x)])for(const c of pkg.categories){
-        const name=x.bookingEs?.price.packages.find(s=>links.packages[s.id]===pkg.id)?.name||(unlinked(x).includes(pkg)?'ES · ':x.bookingEs?'EN/DE · ':'')+pkg.name;
-        const field='fare.'+pkg.id+'.'+c.id;
-        const fixed=!!c.groups?.length;
-        add(field,name+' · '+c.label+' (€)',c.price,'number',{required:true,min:c.price>0?.01:0,max:100000,step:.01,readonly:fixed});
-      }
-    }
+    tab='Tarifas';
+    select('rule','Tipo de anticipo',x.payment?.type||'percent',[['percent','Porcentaje'],['per-traveller','Euros por unidad'],['per-booking','Euros por reserva']]);
+    num('deposit','Importe del anticipo',x.payment?.value||0,0.01);
+    add('pricing','Tarifas y extras',C.raw.trips.find(t=>t.id===x.id).farePlans,'pricing');
     tab='Galería';
     const gallery=galleryPhotos(x,panel);
     images(gallery,x.images[0]?.src);
@@ -172,6 +172,8 @@ function editor(kind,id){
 
 function parseField(f,input){
   const reject='Revisa «'+f.label+'».';
+  if(f.type==='templates')return checkTemplates(input,f.value);
+  if(f.type==='pricing')return checkPlan(input,f.value);
   if(f.type==='order'){
     const available=new Set(f.value);
     valid(Array.isArray(input)&&input.length===available.size&&input.every(src=>available.delete(src)),reject);
@@ -222,6 +224,8 @@ function update({kind,id,changes}){
     for(const f of fields)if(f.required)result[f.key]=parseField(f,result[f.key]);
     if(kind==='trip'){
       const slug=result.slug;
+      valid(edit.pricing&&result.deposit>0,'Configura las tarifas y el anticipo.');
+      result.price=edit.pricing[0].rates.find(r=>r.active&&r.price>0).price;
       valid(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)&&slug.length<110&&!Object.hasOwn(Object.prototype,slug)&&!rows.some(x=>x.slug===slug||Object.values(x.path).includes('/es/trip/'+slug+'/')),'Esa URL ya existe o contiene caracteres no admitidos.');
       const number=Math.max(900000,...C.raw.trips.flatMap(t=>[t.id,t.bookingEs?.id||0]))+1;
       (panel.newTrips??={})[slug]={...result,image:result.cover,id:number,created:today};

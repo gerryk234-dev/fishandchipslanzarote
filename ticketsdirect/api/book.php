@@ -16,9 +16,10 @@ try{
     if($preview){
         $optionsFile=dirname(__DIR__,2).'/.td-panel/local/datos/simulacion.json';
         $stored=is_file($optionsFile)?json_decode(file_get_contents($optionsFile),true,8,JSON_THROW_ON_ERROR):[];
-        if(in_array($stored['charge']??null,['deposit','choice','full'],true))$cfg['charge']=$stored['charge'];
+
         foreach(['stripe','paypal'] as $key)if(($stored[$key]??'')==='off')$cfg[$key]['mode']='off';
     }
+    $cfg['charge']='deposit';
     $webhook=$_GET['webhook']??null;
     $method=$_SERVER['REQUEST_METHOD']??'';
     if($method==='GET'&&!$webhook){

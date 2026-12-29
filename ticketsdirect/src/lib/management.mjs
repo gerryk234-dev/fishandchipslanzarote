@@ -88,7 +88,7 @@ export function applyCatalogue({panel:p,raw,site,categories,resorts,places,profi
         if(price==null)continue;
         if(c===reference)offer.from=price;
         if(offer.child && /child|kid/i.test(c.label) && offer.child.price===c.price)offer.child.price=price;
-        Object.assign(c,{price,regular:price,sale:null});
+        Object.assign(c,{price,regular:price,sale:null,fixedPrice:true});
         }
       }
     }
@@ -158,13 +158,14 @@ export function applySchedule(C,departures,links){
   for(const t of C.raw.trips){
     const edit=p.trip?.[t.slug]||{};
     const changes=p.days?.[t.slug]||{};
+    if(t.createCalendar)departures.trips[t.id]=[{id:t.price.packages[0].id,dates:[]}];
     if(p.newTrips?.[t.slug])departures.trips[t.id]=[{id:t.id,dates:[]}];
     for(const id of [t.id,t.bookingEs?.id]) for(const pkg of departures.trips[id]||[]){
       if(pkg.schedulePackage)continue;
       const master=links.packages[pkg.id]||pkg.id;
       const source=t.price.packages.find(s=>s.id===master)||t.bookingEs?.price.packages.find(s=>s.id===master);
       if(!source)continue;
-      const closed=edit.paused || links.packagesOnRequest.includes(master);
+      const closed=source.blocked || edit.paused || links.packagesOnRequest.includes(master);
       if(closed){pkg.dates=[];continue;}
       const byDay=changes[master]||{};
       for(const [date,v] of Object.entries(byDay)){
@@ -178,6 +179,18 @@ export function applySchedule(C,departures,links){
           d.seatsLeft=update.seats;
           d.localAllocation=true;
           for(const slot of d.times)slot.seatsLeft=update.seats;
+        }
+        const current=(id===t.id?t:t.bookingEs).price.packages.find(s=>s.id===pkg.id);
+        if(current&&t.farePlans){
+          d.prices=d.prices.filter(row=>current.categories.some(c=>c.id===row.id));
+          for(const c of current.categories){
+            const row=d.prices.find(r=>r.id===c.id);
+            if(!row)d.prices.push({id:c.id,price:c.price,groups:c.groups});
+            else if(c.fixedPrice||source.categories.some(x=>x.fixedPrice&&(links.categories[x.id]||x.id)===c.id)){
+              Object.assign(row,{price:c.price,groups:c.groups});
+            }
+          }
+          continue;
         }
         for(const row of d.prices){
           const c=source.categories.find(c=>(id===t.id||!links.packages[pkg.id]?c.id:links.categories[c.id]||c.id)===row.id);

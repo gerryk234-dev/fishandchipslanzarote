@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {prepareFares} from "./fares.mjs";
 import path from "node:path";
 import { readPanel, applyCatalogue } from "./management.mjs";
 import { applyGeography, completeSections } from "./geography.mjs";
@@ -54,6 +55,7 @@ export function loadCatalog(dataDir) {
       es.price.child = t.price.child;
     }
   }
+  for (const t of raw.trips) prepareFares(t,panel,links);
   for (const t of raw.trips) if (t.path.es) localiseSpanish(t);
 
   // Every Google profile we run; only physical ones are walk-in offices shown on the site.

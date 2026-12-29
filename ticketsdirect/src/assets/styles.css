@@ -1518,3 +1518,10 @@ html:has(.area-dialog[open]) { overflow: hidden; }
 .pay-receipt p{padding:12px 0;margin:0}.pay-receipt p+p{border-top:1px solid var(--line)}
 @media(max-width:800px){.pay-details{grid-template-columns:minmax(0,1fr)}.pay-details .co-sum{position:static;padding:16px}.pay-methods label{font-size:.86rem}}
 @media print{body:has(.pay-receipt) :is(header,footer,.co-cta,.co-steps,.crumbs,#td-chat,#td-chat-open){display:none!important}}
+.bk .bk-extras{border:0;min-width:0;background:#f3f5fc;border-radius:12px;padding:12px;margin:18px 0 8px;color:#232261}
+.bk-extras legend{font-weight:750;font-size:.95rem;padding:0 6px}
+.bk .bk-extras label{display:flex;align-items:center;gap:10px;cursor:pointer;padding:7px 0;font-size:.94rem}
+.bk .bk-extras span{flex:1;overflow-wrap:anywhere}
+.bk .bk-extras input[type=checkbox]{appearance:auto;flex:none;width:20px;height:20px;padding:0;accent-color:#332481;margin:0}
+.bk .bk-extras small{display:block;color:#51587b;font-size:.83rem;line-height:1.4;margin-top:5px}
+.bk .bk-extras b{white-space:nowrap;color:#312589}
