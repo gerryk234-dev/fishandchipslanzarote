@@ -41,6 +41,7 @@ jobs:
           DEPLOY_PREVIEW: "1"
         run: |
           npm ci --omit=dev --ignore-scripts --no-fund --no-audit
+          composer install --working-dir=admin --no-dev --no-plugins --no-scripts --no-interaction --prefer-dist
           node build.mjs
           node scripts/check-seo.mjs
           rm -f -- dist/api/README.md dist/api/schema.sql dist/api/config.sample.php
@@ -98,6 +99,10 @@ jobs:
           cp build.mjs package.json "$bundle/"
           cp -R src/{content,data,lib} "$bundle/src/"
           cp admin/{index.php,ledger.php,refunds.php,tickets.php,office.php,delivery.php,delivery.mjs,ticket-pdf.js,host.php,photo.php,catalogue.mjs,report-receiver.php} "$bundle/admin/"
+          cp admin/trial-smtp.php "$bundle/admin/"
+          mkdir -p "$bundle/admin/vendor/phpmailer/phpmailer/src"
+          cp admin/vendor/phpmailer/phpmailer/src/{Exception,PHPMailer,SMTP}.php "$bundle/admin/vendor/phpmailer/phpmailer/src/"
+          cp admin/vendor/phpmailer/phpmailer/LICENSE "$bundle/admin/vendor/phpmailer/phpmailer/"
           cp node_modules/pdfmake/build/pdfmake.min.js "$bundle/admin/pdfmake.cjs"
           cp node_modules/pdfmake/build/vfs_fonts.js "$bundle/admin/fonts.cjs"
           cp src/assets/brand/logo-header.png "$bundle/admin/logo-header.png"

@@ -434,7 +434,11 @@ function refundDialog(ref,verify){
    return {reopenBooking:ref,message:(demo?'Simulación · ':'')+refundStates[result.state]};
  },action);
 }
-const deliveryStates={demo:'Simulación',sending:'Pendiente de comprobación',failed:'Error de envío',accepted:'Aceptado por el servidor de correo',prepared:'Mensaje preparado'};
+const deliveryStates={
+ demo:'Simulación',sending:'Pendiente de comprobación',failed:'Error de envío',accepted:'Aceptado por el servidor · Entrega sin confirmar',prepared:'Mensaje preparado · Falta enviar en WhatsApp',
+ smtp_ok:'Aceptado por el servidor SMTP',smtp_connect:'No se pudo conectar al servidor SMTP',smtp_login:'El remitente no pudo autenticarse',
+ smtp_rejected:'El servidor rechazó el correo',smtp_unknown:'Recepción del correo sin confirmar',smtp_off:'Falta conectar el buzón'
+};
 function isTrial(b,t){
  return !live&&b.office&&b.receipt==='PRUEBA-ENVIO'&&Number(t.revision)===1;
 }
@@ -484,9 +488,9 @@ function deliveryResult(query,mail,result,draft,to,download){
  const {ref,line,revision}=query;
  const demo=result.state==='demo';
  const title=demo?'Simulación completada':deliveryStates[result.state];
- const text=demo?'No se ha enviado nada al cliente.':mail?
-  result.state==='accepted'?'El servidor ha aceptado el correo. La recepción en destino está pendiente de confirmación.':'El servidor no ha aceptado el correo. Revisa la configuración antes de reenviar.':
-  'Abre el chat, comprueba el destinatario y pulsa Enviar en WhatsApp.';
+ const text=result.state==='smtp_unknown'?'Se perdió la conexión durante el envío. Comprueba el buzón antes de repetirlo.':demo?'No se ha enviado nada al cliente.':mail?
+  ['accepted','smtp_ok'].includes(result.state)?'El servidor aceptó el mensaje con el PDF adjunto. La entrega en destino aún no está confirmada.':'El servidor no ha aceptado el correo. Revisa la configuración antes de reenviar.':
+  'Pulsa Enviar dentro de WhatsApp. Si el chat no se ha abierto, utiliza el botón de abajo.';
  modal.innerHTML=`<section id="form"><div class="modalhead"><div><small>${mail?'Email':'WhatsApp'} · ${esc(ref)}</small><h2>${esc(title)}</h2></div>${button('Cerrar','close','','plain')}</div>
   <div class="contents delivery-body"><div class="notice">${esc(text)}</div>
   <strong>${esc(to)}</strong><p>${esc(draft.filename)}</p>
@@ -526,7 +530,7 @@ async function deliveryDialog(ref,line,channel,personalTest=false){
  const mail=channel==='email',name=mail?'email':'WhatsApp',again=draft.history.length>0;
  if(modal.open)modal.close();
  if(draft.demo&&!mail&&/^0+$/.test(draft.recipient))draft.recipient='+447700900123';
- const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(draft.realTest?'Enviar prueba real':again?'Reenviar email':'Enviar email'):'Preparar WhatsApp';
+ const submit=draft.demo?(mail?'Simular envío':'Simular WhatsApp'):mail?(draft.realTest?'Enviar prueba real':again?'Reenviar email':'Enviar email'):'Abrir WhatsApp';
  dialog((personalTest?'Prueba por ':'E-ticket por ')+name,personalTest?b.receipt:ref,`
  <section class="delivery-body">
  <div class="ticket-summary">${tag(draft.demo?'Simulación · Sin envío real':draft.realTest?'Prueba real · Destino fijo':'E-ticket · v'+query.revision,draft.demo?'pending':'confirmed')}
@@ -537,17 +541,34 @@ async function deliveryDialog(ref,line,channel,personalTest=false){
  <small>${personalTest?(draft.realTest?'Solo se usará tu destino de prueba. El billete carece de validez.':'Destino ficticio. No se enviará ningún mensaje.'):'Los cambios del destinatario solo se aplican a este envío.'}</small>
  <h3>${mail?esc(draft.subject):'Mensaje para WhatsApp'}</h3>
  <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><strong>+ Enlace privado al PDF</strong>'}</p>
- <p>${mail?'El correo incluye el PDF adjunto.':draft.demo?'Se generará un mensaje de ejemplo.':'El envío se confirma en el chat de WhatsApp.'}</p>
+ ${draft.sender?`<p>Remitente · <strong>${esc(draft.sender)}</strong></p>${draft.smtpReady?'':'<p class="notice">El correo directo está desactivado. Puedes preparar un borrador de Gmail con el enlace al PDF.</p>'}`:''}
+ <p>${mail?(draft.sender&&!draft.smtpReady?'El envío se confirma en Gmail.':'El correo incluye el PDF adjunto.'):draft.demo?'Se generará un mensaje de ejemplo.':'El envío se confirma en el chat de WhatsApp.'}</p>
  ${again?`<details class="delivery-history" open><summary>Historial de esta versión · ${draft.history.length}</summary>${draft.history.map(x=>`<p>${esc(deliveryStates[x.state])} · ${esc(x.destination)}<br><small>${recordDate(x.created)} · ${esc(x.actor)}</small></p>`).join('')}</details>`:''}
  ${mail?'<label class="check"><input type="checkbox" name="download">Descargar también el PDF al enviar</label>':''}
  <label class="check"><input type="checkbox" name="confirmed" required>He revisado el destinatario y el e-ticket${again?' y quiero repetir la operación':''}.</label>
  </section>`,async data=>{
   const recipient=data.get('recipient').trim();
-  const result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),confirmTest:draft.realTest===true&&data.has('confirmed'),attempt:draft.attempt});
+  // Open during the click so the PDF rendering time cannot consume the browser's user activation.
+  let tab=null,result;
+  if(!mail&&!draft.demo){
+   try{
+    tab=window.open('about:blank','_blank');
+    if(tab){tab.opener=null;tab.document.body.textContent='Preparando el e-ticket para WhatsApp…'}
+   }catch{tab?.close();tab=null}
+  }
+  try{
+   result=await api('deliverTicket',{...query,recipient,confirmed:data.has('confirmed'),confirmTest:draft.realTest===true&&data.has('confirmed'),attempt:draft.attempt});
+  }catch(e){tab?.close();throw e}
+  if(tab&&!tab.closed){
+   try{
+    if(result.chat?.startsWith('https://wa.me/'))tab.location.replace(result.chat);
+    else tab.close();
+   }catch{tab.close()}
+  }
   t.deliveries??={};
   t.deliveries[personalTest?(mail?'test_email':'test_wa'):channel]={state:result.state,created:result.created,actor:result.actor};
   return {showResult:()=>deliveryResult(query,mail,result,draft,recipient,data.has('download'))};
- },submit);
+ },draft.sender&&!draft.smtpReady?'Preparar borrador de Gmail':submit);
  $('#form [name=recipient]').addEventListener('input',()=>{$('#form [name=confirmed]').checked=false});
 }
 function ticketButton(b,line,detail=false){

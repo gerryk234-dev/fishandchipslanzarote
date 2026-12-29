@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/trial-smtp.php';
 // Only a reviewed, issued revision can be sent. Never use an uploaded PDF or arbitrary message.
 function delivery_schema(PDO $db,string $suffix):void {
     $db->exec("CREATE TABLE IF NOT EXISTS td_deliveries (
@@ -100,7 +101,7 @@ function delivery_setup(PDO $db,array $req,string $actor):array {
     ticket_check($db->query('SELECT actor,number,email,whatsapp FROM td_personal_test')->fetch(PDO::FETCH_NUM)===$values,'La prueba ya está vinculada.');
     return ['ok'=>true];
 }
-function delivery_action(PDO $db,array $req,string $actor,string $origin):array {
+function delivery_action(PDO $db,array $req,string $actor,string $origin,string $dir=''):array {
     $channel=$req['channel']??null;
     ticket_check(in_array($channel,['email','whatsapp'],true),'Canal no válido.');
     $ticket=ticket_action($db,['action'=>'ticket']+$req,$actor);
@@ -130,6 +131,11 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
     if($personal){
         $draft['recipient']=$dest[$channel];
         $draft['realTest']=$realTest;
+        if($realTest&&$channel==='email'){
+            $file=$dir.'/ticket-test-smtp.key';
+            $draft['sender']=TRIAL_SENDER;
+            $draft['smtpReady']=$dir!==''&&is_file($file);
+        }
         $draft['demo']=!$realTest;
         $draft['subject']='[PRUEBA] '.$draft['subject'];
         $draft['text']="PRUEBA · Sin validez para viajar.\n\n".$draft['text'];
@@ -146,13 +152,8 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
     $canMail=function_exists('mail');
     if($mail){
         $config=$live?td_config():['from_email'=>'tickets@example.invalid','staff_email'=>'staff@example.invalid'];
-        if($realTest){
-            $from=ini_get('sendmail_from')?:'';
-            if(!$from&&function_exists('get_current_user')&&function_exists('gethostname'))$from=get_current_user().'@'.gethostname();
-            $canMail=$canMail&&filter_var($from,FILTER_VALIDATE_EMAIL);
-            $config=['from_email'=>$from,'staff_email'=>$from];
-        }
-        if(!$realTest||$canMail)$mime=delivery_mime($draft,$pdf,$to,$config);
+        if($realTest)$config=['from_email'=>TRIAL_SENDER,'staff_email'=>TRIAL_SENDER];
+        $mime=delivery_mime($draft,$pdf,$to,$config);
         ticket_check(!$live||$canMail,'El correo no está habilitado en el servidor.');
     }
     $link=!$mail||$realTest;
@@ -178,8 +179,12 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin):array 
     }
     if(!$send)return ['state'=>'demo','created'=>$now,'actor'=>$actor,'pdf'=>$pdf,'eml'=>base64_encode("To: $to\r\nSubject: ".$mime['subject']."\r\n".$mime['headers']."\r\n\r\n".$mime['body'])];
     // A mail handoff is not a delivery receipt. An interrupted handoff stays blocked for review.
-    $ok=$canMail&&@mail($to,$mime['subject'],$mime['body'],$mime['headers']);
-    $state=$ok?'accepted':'failed';
+    if($realTest){
+        $pass=$draft['smtpReady']?file_get_contents($file):false;
+        $state=$pass!==false&&$pass!==''?trial_smtp_session($pass,$mime):'smtp_off';
+    }else{
+        $state=@mail($to,$mime['subject'],$mime['body'],$mime['headers'])?'accepted':'failed';
+    }
     ticket_query($db,'UPDATE td_deliveries SET state=? WHERE number=? AND revision=? AND channel=? AND attempt=?',array_merge([$state],$key));
     $result=['state'=>$state,'created'=>$now,'actor'=>$actor,'pdf'=>$pdf];
     if($realTest)$result['gmail']='https://mail.google.com/mail/?'.http_build_query([
@@ -197,7 +202,7 @@ function delivery_file(PDO $db,string $secret):?array {
         AND ((o.reference IS NOT NULL AND o.cancelled_at IS NULL) OR (o.reference IS NULL AND b.status='confirmed' AND p.state='paid'))
         AND ((d.channel='whatsapp' AND d.state=?)
             OR (d.channel='test_wa' AND d.state=?)
-            OR (d.channel='test_email' AND d.state IN ('accepted','failed') AND ?='preview'))",
+            OR (d.channel='test_email' AND d.state IN ('accepted','failed','smtp_ok','smtp_off','smtp_connect','smtp_login','smtp_rejected','smtp_unknown') AND ?='preview'))",
         [hash('sha256',$secret),time(),defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE?'prepared':'demo',
         delivery_preview()?'prepared':((defined('TD_ADMIN_ONLINE')&&TD_ADMIN_ONLINE)?'disabled':'demo'),
         delivery_preview()?'preview':'disabled'])->fetch(PDO::FETCH_ASSOC);

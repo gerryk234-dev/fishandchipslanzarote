@@ -101,6 +101,10 @@ if($path==='/admin/api'){
     session_write_close();
     try{
         require_once __DIR__.'/ledger.php';
+        if($action==='verifyTrialSmtp'&&delivery_preview()){
+            try{reply(trial_smtp_setup(ledger_db($dir),$dir,$identity['username'],$req));}
+            catch(DomainException $e){fail($e->getMessage(),409);}
+        }
         if($action==='initTestDestinations'&&delivery_preview()){
             try{reply(delivery_setup(ledger_db($dir),$req,$identity['username']));}
             catch(DomainException $e){fail($e->getMessage(),409);}
@@ -136,7 +140,7 @@ if($path==='/admin/api'){
         if(in_array($action,['deliveryDraft','deliverTicket'],true)){
             $db=ledger_db($dir);
             if(!$db)fail('No hay reservas registradas.');
-            try{reply(delivery_action($db,$req,$identity['username'],$origin));}
+            try{reply(delivery_action($db,$req,$identity['username'],$origin,$dir));}
             catch(DomainException $e){fail($e->getMessage(),409);}
         }
         if(in_array($action,['ticket','issueTicket'],true)){
@@ -189,7 +193,7 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=pdf1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=personal1"></script></head>
+<script type="module" src="/admin/admin.js?v=smtp1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

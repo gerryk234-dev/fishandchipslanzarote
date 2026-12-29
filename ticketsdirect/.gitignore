@@ -1,6 +1,7 @@
 dist/
 .preview/
 node_modules/
+admin/vendor/
 .vercel/
 .cache/
 eticket/out/

@@ -18,15 +18,33 @@ function trial_reject(callable $fn):void{
     try{$fn();}catch(DomainException $ex){return;}
     throw new RuntimeException('Missing rejection at line '.debug_backtrace()[0]['line']);
 }
-$calls=0;
-$disabled=in_array('disabled',$argv,true);
-if(!$disabled){
-    function mail($to,$subject,$body,$headers){
+class TrialTransport {
+    public $Timeout,$Timelimit;
+    function connect($host,$port,$timeout,$options){
+        expect_trial($host==='ssl://mail.excursionsticketsdirect.com'&&$port===465&&$options['ssl']['verify_peer']&&$options['ssl']['verify_peer_name']);
+        return true;
+    }
+    function hello($host){return true;}
+    function authenticate($from,$pass){return $from===TRIAL_SENDER&&$pass==='fictional';}
+    function mail($sender){return $sender===TRIAL_SENDER;}
+    function recipient($to){return $to==='trial@example.invalid';}
+    function data($body){
         global $calls;
-        expect_trial($to==='trial@example.invalid'&&str_contains($body,'application/pdf')&&str_contains($headers,'multipart/mixed'));
+        expect_trial(str_contains($body,'application/pdf')&&str_contains($body,'multipart/mixed')&&str_contains($body,'Message-ID:')&&str_contains($body,'JVBERi0'));
         return ++$calls===1;
     }
+    function getLastReply(){return '550 fixture';}
+    function close(){}
 }
+class_alias(TrialTransport::class,'PHPMailer\\PHPMailer\\SMTP');
+$dir=sys_get_temp_dir().'/td-smtp-'.bin2hex(random_bytes(10));
+mkdir($dir,0700);
+register_shutdown_function(function()use($dir){
+    if(is_file($dir.'/ticket-test-smtp.key'))unlink($dir.'/ticket-test-smtp.key');
+    rmdir($dir);
+});
+$calls=0;
+$disabled=in_array('disabled',$argv,true);
 $db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $db->exec('CREATE TABLE bookings(reference TEXT PRIMARY KEY,status TEXT)');
 pay_schema($db);
@@ -39,11 +57,18 @@ $fixture=['action'=>'officeSave','ref'=>$ref,'revision'=>0,'data'=>['customer'=>
 $t=office_action($db,$fixture,'QA');
 if(TD_ADMIN_ONLINE){
     expect_trial(delivery_setup($db,$setup,'QA')['ok']);
+    if(!$disabled){
+        expect_trial(trial_smtp_setup($db,$dir,'QA',[])['state']==='connected');
+        expect_trial(trial_smtp_setup($db,$dir,'QA',['secret'=>'bad'])['state']==='smtp_login');
+        expect_trial(trial_smtp_setup($db,$dir,'QA',['secret'=>'fictional'])['state']==='verified');
+        expect_trial(trial_smtp_setup($db,$dir,'QA',[])['configured']);
+        trial_reject(fn()=>trial_smtp_setup($db,$dir,'Other',[]));
+    }
     trial_reject(fn()=>delivery_setup($db,['email'=>'other@example.invalid']+$setup,'QA'));
 }else trial_reject(fn()=>delivery_setup($db,$setup,'QA'));
 $act=fn($changes=[],$actor='QA')=>delivery_action($db,$changes+['action'=>'deliverTicket','ref'=>$ref,'line'=>0,'revision'=>1,
     'channel'=>'email','attempt'=>1,'confirmed'=>true,'personalTest'=>true,'confirmTest'=>true,
-    'recipient'=>TD_ADMIN_ONLINE?$setup['email']:'qa@example.invalid'],$actor,$origin);
+    'recipient'=>TD_ADMIN_ONLINE?$setup['email']:'qa@example.invalid'],$actor,$origin,$dir);
 $draft=$act(['action'=>'deliveryDraft']);
 expect_trial($draft['realTest']===TD_ADMIN_ONLINE&&$draft['demo']!==TD_ADMIN_ONLINE);
 expect_trial($act(['personalTest'=>false,'action'=>'deliveryDraft'])['demo']);
@@ -65,8 +90,8 @@ $wa=$act(['channel'=>'whatsapp','recipient'=>$phone]);
 $key=explode('download=',$wa['url'])[1];
 expect_trial(delivery_file($db,$key)['number']===$t['document']['number']);
 if(TD_ADMIN_ONLINE){
-    expect_trial($first['state']===($disabled?'failed':'accepted'));
-    expect_trial($act(['attempt'=>2])['state']==='failed'&&$calls===($disabled?0:2));
+    expect_trial($first['state']===($disabled?'smtp_off':'smtp_ok'));
+    expect_trial($act(['attempt'=>2])['state']===($disabled?'smtp_off':'smtp_rejected')&&$calls===($disabled?0:2));
     expect_trial(str_starts_with($wa['chat'],'https://wa.me/447700900111?text=')&&str_contains(rawurldecode($wa['chat']),$wa['url']));
     parse_str(parse_url($first['gmail'],PHP_URL_QUERY),$query);
     $link=explode('download=',$query['body'])[1];
