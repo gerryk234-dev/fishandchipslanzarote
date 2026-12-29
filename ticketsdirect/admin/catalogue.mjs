@@ -22,9 +22,11 @@ const departures=data('departures');
 applySchedule(C,departures,links);
 const options=list=>list.map(x=>[x.slug,x.name.es||x.name]);
 const cats=C.categories.filter(c=>!c.secondary).map(c=>[c.wp,c.name.es]);
+import {destinationTree} from '../src/lib/destination-tree.mjs';
+const tree=destinationTree(C);
 const groups={
   standards:[{id:'main',name:'Tarifas estándar y extras'}],
-  categories:C.categories,places:C.placePages,resorts:C.areas,offices:C.offices,
+  categories:C.categories,...tree,offices:C.offices,
   hero:experiences,guides,posts:pages.posts,reels:pages.reels,legal:pages.legalPages,
   site:[C.site],promo:[pages.promo],trip:rows,
   review:Object.entries(panel.review||{}).map(([id,e])=>({...e,id})),
@@ -33,12 +35,20 @@ const groups={
 const key=x=>String(x.slug?.en||x.slug||x.id||'main');
 function info(kind,x){
  const id=key(x);
- const label=x.name?.es||x.name||x.title?.es||(Array.isArray(x.es)&&x.es[1])||x.es?.title||x.es||x.author||x.code||'Anuncio de promoción';
- if(kind==='resorts'||kind==='places'){
+ if(Object.hasOwn(tree,kind)){
+   const {label,city,zone,wp,ref}=x;
+   const parent=tree.cities.find(c=>c.id===city).label;
+   const area=tree.resorts.find(z=>z.id===zone)?.label;
+   const trail=kind==='cities'?'':kind==='places'?parent+' › '+area:parent;
+   const count=kind==='cities'?tree.resorts.filter(z=>z.city===id).length:tree.places.filter(d=>d.zone===id).length;
    const field=kind==='resorts'?'pickups':'destinations';
-   const related=rows.filter(t=>t[field].includes(x.wp));
-   return {id,label,hint:related.length+' asignaciones directas · '+related.map(t=>t.name.es).join(' · ').slice(0,112),image:related[0]?.images[0]?.thumb};
+   const related=kind==='cities'?[]:rows.filter(t=>t[field].includes(wp));
+   const total=tree.places.filter(d=>d.city===id).length;
+   const hint=kind==='cities'?total+(total===1?' destino':' destinos'):
+     kind==='resorts'&&!wp&&!ref?'Zona de clasificación':related.length+' asignaciones directas';
+   return {id,label,city,zone,wp,ref,trail,hint,count,image:related[0]?.images[0]?.thumb};
  }
+ const label=x.name?.es||x.name||x.title?.es||(Array.isArray(x.es)&&x.es[1])||x.es?.title||x.es||x.author||x.code||'Anuncio de promoción';
  const hint=x.streetAddress||x.meta?.es||x.description?.es||x.text?.es||x.text||x.address||x.es?.meta||'';
  const image=x.image?.src||x.src||C.tourBy[x.tour]?.images[0]?.thumb;
  return {id,label,hint:typeof hint==='string'?hint.slice(0,120):'',image,disabled:x.disabled};
@@ -68,7 +78,7 @@ const plain=s=>String(s||'').replace(/<\/(p|h\d|li)>|<br\s*\/?>/gi,'\n').replace
 const lang={es:'Español',en:'Inglés',de:'Alemán'};
 function editor(kind,id){
  valid(Object.hasOwn(groups,kind));
- const fresh=id==='new'&&['trip','review','pickup'].includes(kind);
+ const fresh=id==='new'&&['trip','review','pickup','cities','resorts'].includes(kind);
  const x=fresh?{}:groups[kind].find(t=>key(t)===id);
  valid(x,'No se ha encontrado la ficha.');
  let tab='General';
@@ -78,10 +88,12 @@ function editor(kind,id){
  const select=(key,label,value,options)=>add(key,label,value,'select',{options,required:true});
  const multi=(field,title,area=false)=>{for(const l of Object.keys(lang)){
     if(l==='de'&&['posts','legal'].includes(kind))continue;
-    tab=lang[l];add(field+'.'+l,title,x[field]?.[l],area?'area':'text',{required:l!=='de'&&!!x[field]?.[l]});
+    tab=lang[l];add(field+'.'+l,title,(x.page||x)[field]?.[l],area?'area':'text',{required:l!=='de'&&!!(x.page||x)[field]?.[l]});
  }};
  const images=(list,selected)=>add('cover','Imagen principal',selected,'image',{options:[...new Map([...(panel.media||[]),...list].map(i=>[i.src,i.thumb||i.src]))],required:true});
- if(kind==='standards'){
+ if(kind==='cities'){
+    text('name','Nombre de la ciudad',x.label);
+ }else if(kind==='standards'){
     add('templates','Tarifas estándar',templates(panel),'templates');
  }else if(kind==='trip'&&fresh){
     text('es','Nombre en español');text('en','Nombre en inglés');text('slug','URL corta (letras, números y guiones)');
@@ -116,6 +128,14 @@ function editor(kind,id){
       add('description.'+l,'Descripción SEO',original.seo[l]?.description,'area');
     }
  }else if(['categories','resorts','places'].includes(kind)){
+    if(kind==='resorts'){
+      if(fresh||(!x.wp&&!x.ref))text('zoneName','Nombre de la zona',x.label);
+      select('city','Ciudad',x.city||'',[['','Selecciona la ciudad'],...tree.cities.map(c=>[c.id,c.label])]);
+    }
+    if(kind==='places'){
+      select('zone','Zona turística',x.zone,tree.resorts.map(z=>[z.id,z.label]));
+    }
+    if(kind!=='categories'&&!x.page)return {fields,title:x.label||'Nueva zona turística'};
     if(kind==='categories')multi('name','Nombre');
     multi('h1','Título principal');multi('meta','Descripción SEO',true);multi('intro','Introducción',true);
     if(kind==='places'){
@@ -220,6 +240,12 @@ function update({kind,id,changes}){
   }
   valid(Object.keys(edit).length,'No hay cambios que guardar.');
   const result={...Object.fromEntries(fields.map(f=>[f.key,f.value])),...edit};
+  if(kind==='cities'||kind==='resorts'){
+    const label=result.name||result.zoneName||tree.resorts.find(z=>z.id===id)?.label;
+    valid(label&&label.length<=90,'Escribe un nombre de hasta 90 caracteres.');
+    valid(!tree[kind].some(n=>n.id!==id&&(kind==='cities'||n.city===result.city)&&
+      !n.label.localeCompare(label,'es',{sensitivity:'base'})),'Ya existe ese nombre en este nivel.');
+  }
   if(id==='new'){
     for(const f of fields)if(f.required)result[f.key]=parseField(f,result[f.key]);
     if(kind==='trip'){
@@ -241,6 +267,10 @@ function update({kind,id,changes}){
   if(kind==='offices')valid(result.opens<result.closes,'El cierre debe ser posterior a la apertura.');
   const section=panel[kind]??={};
   section[id]={...section[id],...edit};
+  if(kind==='cities'||kind==='resorts'||kind==='places'){
+    destinationTree(C);
+    return ({cities:'Ciudad',resorts:'Zona turística',places:'Destino'})[kind]+' · '+(result.name||result.zoneName||title);
+  }
   return String(title);
 }
 function changeDay({id,pkg,date,mode,seats,time}){
