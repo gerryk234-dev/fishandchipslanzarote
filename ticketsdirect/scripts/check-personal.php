@@ -88,11 +88,23 @@ $phone=TD_ADMIN_ONLINE?$setup['whatsapp']:'+447700900123';
 trial_reject(fn()=>$act(['channel'=>'whatsapp','recipient'=>'+447700900555']));
 $wa=$act(['channel'=>'whatsapp','recipient'=>$phone]);
 $key=explode('download=',$wa['url'])[1];
+expect_trial(str_contains($wa['message'],"\n\n".$wa['url']."#pdf\n\nTickets Direct"));
+parse_str(parse_url($wa['url'].'#pdfPRUEBA',PHP_URL_QUERY),$joined);
+expect_trial($joined['download']===$key);
+foreach([$key,$key.'PRUEBA',$key."PRUEBA\n",$key."\r\n",$key."\u{200B}",$key."\u{00A0}"] as $raw){
+    expect_trial(delivery_download_key($raw)===$key);
+    expect_trial(delivery_file($db,delivery_download_key($raw))['number']===$t['document']['number']);
+}
+foreach([null,[$key],'',substr($key,1),$key.'0',$key.'PRUEBAX',$key.'extra',$key."\0"] as $raw)
+    expect_trial(delivery_download_key($raw)===null);
+expect_trial(!delivery_file($db,delivery_download_key(($key[0]==='0'?'1':'0').substr($key,1).'PRUEBA')));
 expect_trial(delivery_file($db,$key)['number']===$t['document']['number']);
 if(TD_ADMIN_ONLINE){
     expect_trial($first['state']===($disabled?'smtp_off':'smtp_ok'));
     expect_trial($act(['attempt'=>2])['state']===($disabled?'smtp_off':'smtp_rejected')&&$calls===($disabled?0:2));
     expect_trial(str_starts_with($wa['chat'],'https://wa.me/447700900111?text=')&&str_contains(rawurldecode($wa['chat']),$wa['url']));
+    parse_str(parse_url($wa['chat'],PHP_URL_QUERY),$chat);
+    expect_trial($chat['text']===$wa['message']);
     parse_str(parse_url($first['gmail'],PHP_URL_QUERY),$query);
     $link=explode('download=',$query['body'])[1];
     expect_trial($query['to']===$setup['email']&&delivery_file($db,$link)['attachment']===$first['pdf']);
@@ -100,6 +112,7 @@ if(TD_ADMIN_ONLINE){
     expect_trial(!delivery_file($db,$link));
 }else expect_trial(!$wa['chat']&&isset($first['eml'])&&!isset($first['gmail'])&&$calls===0);
 office_action($db,['action'=>'officeCancel','ref'=>$ref,'revision'=>1,'reason'=>'QA'],'QA');
+expect_trial(!delivery_file($db,delivery_download_key($key.'PRUEBA')));
 expect_trial(!delivery_file($db,$key));
 trial_reject(fn()=>$act(['attempt'=>3]));
 echo 'PASS private trial '.(TD_ADMIN_ONLINE?($disabled?'no mail':'mock'):'local').PHP_EOL;

@@ -55,7 +55,6 @@ function delivery_text(array $d,string $lang,string $channel):array {
         $parts[]=$file;
         $parts[]='Tickets Direct · Lanzarote';
     }else{
-        $parts[]='Tickets Direct · Lanzarote';
         $parts[]=$download;
     }
     return ['subject'=>$subject,'text'=>implode("\n\n",$parts)];
@@ -174,7 +173,8 @@ function delivery_action(PDO $db,array $req,string $actor,string $origin,string 
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     if($link)$url=$origin.'/admin/?download='.$secret;
     if(!$mail){
-        $message=$draft['text']."\n".$url;
+        // Keep the link on its own line. A fragment also isolates the key if a chat joins two messages.
+        $message=$draft['text']."\n\n".$url."#pdf\n\nTickets Direct · Lanzarote";
         return ['state'=>$state,'created'=>$now,'actor'=>$actor,'url'=>$url,'message'=>$message,'chat'=>$send?'https://wa.me/'.substr($to,1).'?text='.rawurlencode($message):null];
     }
     if(!$send)return ['state'=>'demo','created'=>$now,'actor'=>$actor,'pdf'=>$pdf,'eml'=>base64_encode("To: $to\r\nSubject: ".$mime['subject']."\r\n".$mime['headers']."\r\n\r\n".$mime['body'])];
@@ -208,9 +208,16 @@ function delivery_file(PDO $db,string $secret):?array {
         delivery_preview()?'preview':'disabled'])->fetch(PDO::FETCH_ASSOC);
     return $row?:null;
 }
+function delivery_download_key($raw):?string {
+    // Older WhatsApp messages could run directly into the next PRUEBA heading.
+    // Match all 64 digits and only recognised copy artefacts, never truncate arbitrary input.
+    if(!is_string($raw)||strlen($raw)>128)return null;
+    return preg_match('/\A([a-f0-9]{64})(?:PRUEBA)?[\s\p{Z}\x{200B}\x{200E}\x{200F}\x{FEFF}]*\z/u',$raw,$m)?$m[1]:null;
+}
 function delivery_download(string $dir,$secret):void {
     header('X-Robots-Tag: noindex, nofollow, noarchive');
-    if(is_string($secret)&&preg_match('/^[a-f0-9]{64}$/D',$secret)&&in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)){
+    $secret=delivery_download_key($secret);
+    if($secret!==null&&in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)){
         try{
             $db=ledger_db($dir,false);
             $file=$db?delivery_file($db,$secret):null;

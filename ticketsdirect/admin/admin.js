@@ -540,7 +540,7 @@ async function deliveryDialog(ref,line,channel,personalTest=false){
  <input type="${mail?'email':'tel'}" name="recipient" maxlength="${mail?254:35}" value="${esc(draft.recipient)}" ${personalTest?'readonly':'required'} autocomplete="off"></label>
  <small>${personalTest?(draft.realTest?'Solo se usará tu destino de prueba. El billete carece de validez.':'Destino ficticio. No se enviará ningún mensaje.'):'Los cambios del destinatario solo se aplican a este envío.'}</small>
  <h3>${mail?esc(draft.subject):'Mensaje para WhatsApp'}</h3>
- <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><strong>+ Enlace privado al PDF</strong>'}</p>
+ <p class="delivery-text">${esc(draft.text)}${mail?'':'<br><br><strong>+ Enlace privado al PDF</strong><br><br>Tickets Direct · Lanzarote'}</p>
  ${draft.sender?`<p>Remitente · <strong>${esc(draft.sender)}</strong></p>${draft.smtpReady?'':'<p class="notice">El correo directo está desactivado. Puedes preparar un borrador de Gmail con el enlace al PDF.</p>'}`:''}
  <p>${mail?(draft.sender&&!draft.smtpReady?'El envío se confirma en Gmail.':'El correo incluye el PDF adjunto.'):draft.demo?'Se generará un mensaje de ejemplo.':'El envío se confirma en el chat de WhatsApp.'}</p>
  ${again?`<details class="delivery-history" open><summary>Historial de esta versión · ${draft.history.length}</summary>${draft.history.map(x=>`<p>${esc(deliveryStates[x.state])} · ${esc(x.destination)}<br><small>${recordDate(x.created)} · ${esc(x.actor)}</small></p>`).join('')}</details>`:''}
