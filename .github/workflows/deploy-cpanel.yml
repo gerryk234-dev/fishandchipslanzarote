@@ -162,7 +162,7 @@ jobs:
           bye
           EOF
             DEPLOY_PREVIEW=1 node build.mjs
-            node scripts/check-seo.mjs
+            DEPLOY_PREVIEW=1 node scripts/check-seo.mjs
           fi
           lftp <<EOF
           source $ssh_dir/session
