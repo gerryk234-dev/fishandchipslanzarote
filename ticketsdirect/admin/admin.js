@@ -371,10 +371,40 @@ function dialog(title,subtitle,body,save,submit='Guardar cambios'){
    }catch(err){report(err)}finally{busy=false;btn.disabled=false;btn.innerHTML=old}
  };
 }
+const descriptionLanguages={'Español':'es','Inglés':'en','Alemán':'de'};
+function editorNavigation(kind,tabs){
+ if(tabs.length<2)return '';
+ const languages=kind==='trip'?tabs.filter(k=>Object.hasOwn(descriptionLanguages,k)):[];
+ const sections=tabs.filter(k=>!languages.includes(k));
+ if(languages.length)sections.splice(1,0,'Descripciones');
+ const bar=`<div class="tabs">${sections.map(k=>`<button type="button" data-tab="${esc(k)}">${languages.length&&k==='Descripciones'?icon('Globe'):''}${esc(k)}</button>`).join('')}</div>`;
+ if(!languages.length)return bar;
+ return `<div class="trip-nav">${bar}
+   <div class="description-picker" role="group" aria-labelledby="description-language" hidden>
+    <strong id="description-language">Idioma de la descripción</strong>
+    <div>${languages.map(k=>`<button type="button" data-tab="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join('')}</div>
+   </div>
+ </div>`;
+}
 function showTab(k){
- $$('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==k);
- $$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(k===b.dataset.tab)));
- $('.contents').scrollTop=0;
+ const picker=$('#form .description-picker');
+ let section=k;
+ if(picker){
+   if(k==='Descripciones')k=picker.dataset.current||picker.querySelector('button').dataset.tab;
+   picker.hidden=!Object.hasOwn(descriptionLanguages,k);
+   if(!picker.hidden){
+     section='Descripciones';
+     picker.dataset.current=k;
+     picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===k)));
+   }
+ }
+ $$('#form [data-panel]').forEach(p=>p.hidden=p.dataset.panel!==k);
+ $$('#form .tabs [data-tab]').forEach(b=>{
+   const selected=section===b.dataset.tab;
+   b.setAttribute(picker?'aria-pressed':'aria-selected',String(selected));
+   if(selected&&picker)b.scrollIntoView({block:'nearest',inline:'nearest'});
+ });
+ $('#form .contents').scrollTop=0;
 }
 function tripVideoEditor(field,limits){
  const root=$('#trip-videos-editor'),list=root.querySelector('.clip-list');
@@ -454,7 +484,8 @@ function field(f){
   <div class="clip-add"><button type="button" data-clip="add">${icon('Video')} Añadir enlace</button><button type="button" data-clip="upload">Subir archivo</button></div>
   <p class="hint clip-limits"></p><p class="hint">Los cambios se publican al guardar. Quitar un vídeo lo retira solo de esta excursión. El archivo se conserva para poder deshacer el cambio.</p></div>`;
  const name=`name="${esc(f.key)}" ${f.required?'required':''} ${f.readonly?'readonly':''}`;
- const title=esc(f.label);
+ const language=f.key.startsWith('overview.')&&Object.hasOwn(descriptionLanguages,f.tab)?f.tab.toLocaleLowerCase('es'):'';
+ const title=language?'Descripción en '+language:esc(f.label);
  if(f.type==='check')return `<label class="check"><input type="checkbox" ${name} ${f.value?'checked':''}>${title}</label>`;
  if(f.type==='image')return `<p>${title} · Selecciona una foto para la portada de la ficha.</p><div class="photos">${f.options.map(([src,thumb],i)=>`<label><input type="radio" ${name} value="${esc(src)}" ${f.value===src?'checked':''}><img loading="lazy" src="${esc(thumb)}" alt="Foto ${i+1}"></label>`).join('')}</div>`;
  const input=f.type==='area'?`<textarea rows="5" ${name}>${esc(f.value)}</textarea>`:f.type==='select'?`<select ${name}>${choices(f.options,f.value)}</select>`:
@@ -473,7 +504,7 @@ async function edit(kind,id,start){
  const trip=kind==='trip'&&db.trips.find(t=>t.slug===id);
  const intro=kind==='trip'&&id==='new'?'La ficha se creará en esta copia. Añade después las fechas en Calendario.':descriptions[kind]||'';
  dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
- `${tabs.length>1?`<div class="tabs">${tabs.map(k=>`<button type="button" data-tab="${k}">${k}</button>`).join('')}</div>`:''}
+ `${editorNavigation(kind,tabs)}
  ${intro?`<p class="hint">${esc(intro)}</p>`:''}
  ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Las tarifas marcadas ES o EN/DE son independientes. El cambio de tarifa sustituye los precios por fecha de esa modalidad en los idiomas vinculados. Revisa también los precios escritos en las descripciones.</p>':''}
  ${k==='General'&&trip?`<div class="editHero">${tripCell(trip)}${link('Ver ficha',trip.url)}</div>`:''}
@@ -499,6 +530,12 @@ async function edit(kind,id,start){
      if(!response.ok||!result.saved)throw Error(result.error||'No se ha podido guardar el vídeo. Comprueba el tamaño y vuelve a intentarlo.');
    }else await api('update',{kind,id,changes,version:db.version});
  },id==='new'?'Crear y guardar':'Guardar cambios');
+ if($('#form .description-picker')){
+   for(const panel of $$('#form [data-panel]')){
+     const language=descriptionLanguages[panel.dataset.panel];
+     if(language)panel.querySelectorAll('input,textarea').forEach(input=>input.lang=language);
+   }
+ }
  const clips=def.fields.find(f=>f.type==='videos');
  if(clips)readVideos=tripVideoEditor(clips,def.videoLimits);
  showTab(tabs.includes(start)?start:tabs[0]);

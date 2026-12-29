@@ -198,3 +198,26 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
 .clip-top [data-clip=remove] { color: #983819; }
 .clip-add { margin: 16px 0; }
 .clip-empty { padding: 24px 12px; color: var(--muted); text-align: center; background: var(--soft); border-radius: 12px; }
+/* Trip descriptions share a section, with a separate language choice. */
+.trip-nav{position:sticky;top:0;z-index:2;background:white}
+.trip-nav .tabs{position:static;gap:clamp(6px,1vw,12px)}
+.trip-nav .tabs button[aria-pressed=true]{border-color:var(--lava);color:var(--lava)}
+.trip-nav .tabs .ico{width:16px;height:16px}
+.trip-nav button:focus-visible{outline-offset:-3px}
+.description-picker{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;background:var(--soft);border-radius:12px;padding:10px 12px;color:var(--deep);font-size:14px}
+.trip-nav:has(.description-picker:not([hidden])) .tabs{margin-bottom:12px}
+.description-picker>div{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:white}
+.description-picker button{flex:1;padding:7px 13px;border:0;border-radius:8px;color:var(--sea);min-height:36px}
+.description-picker button[aria-pressed=true]{color:white;background:var(--sea)}
+#form:has(.trip-nav) .contents{scroll-padding-top:62px}
+#form:has(.description-picker:not([hidden])) .contents{scroll-padding-top:140px}
+@media(max-width:600px){
+ .description-picker{padding:10px}
+ .description-picker>div{width:100%;gap:2px}
+ .description-picker button{padding:7px 4px;font-size:13px;min-height:40px}
+ #form:has(.description-picker:not([hidden])) .contents{scroll-padding-top:170px}
+}
+@media(max-height:570px){
+ .trip-nav{position:static}
+ #form:has(.trip-nav) .contents{scroll-padding-top:0}
+}
