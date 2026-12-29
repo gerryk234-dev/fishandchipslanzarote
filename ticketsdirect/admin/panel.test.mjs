@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {loadCatalog} from '../src/lib/catalog.mjs';
 import {applySchedule,applyCatalogue,copyBlocks} from '../src/lib/management.mjs';
 const read=name=>JSON.parse(fs.readFileSync('src/data/'+name+'.json','utf8'));
@@ -37,4 +38,17 @@ test('Una compilación no publica archivos de administración',()=>{
  assert(fs.readFileSync('dist/sw.js','utf8').includes('u.pathname.startsWith("/admin")'));
  const C=loadCatalog('src/data');
  assert.equal(JSON.parse(fs.readFileSync('dist/data/finder.json')).trips.length,C.tours.length+C.enquiryTours.length);
+});
+test('Cada idioma de una excursión tiene sus propios campos de descripción',()=>{
+ const id=read('catalog').trips[0].slug;
+ const {fields}=JSON.parse(execFileSync(process.execPath,['admin/catalogue.mjs'],{
+   input:JSON.stringify({action:'editor',kind:'trip',id}),encoding:'utf8'
+ }));
+ for(const [lang,tab] of Object.entries({es:'Español',en:'Inglés',de:'Alemán'})){
+   const keys=fields.filter(f=>f.tab===tab).map(f=>f.key);
+   assert(keys.includes('overview.'+lang),tab);
+   assert(keys.includes('name.'+lang),tab);
+   assert(keys.every(k=>k.endsWith('.'+lang)),tab);
+   assert.equal(new Set(keys).size,keys.length);
+ }
 });
