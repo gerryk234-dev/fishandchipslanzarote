@@ -1,3 +1,4 @@
+import {publishFiles} from '../src/lib/publish-preview.mjs';
 import fs from 'node:fs';
 import {tripVideos, validateVideos} from '../src/lib/trip-videos.mjs';
 import {randomUUID,createHash} from 'node:crypto';
@@ -260,50 +261,7 @@ function changeDay({id,pkg,date,mode,seats,time}){
 function publishPreview(stage,prior){
   const root=fs.realpathSync(process.env.TD_ONLINE_ROOT);
   valid(root==='/home/fishandchipslanz/realistic-navy-boar.192-250-229-19.cpanel.site');
-  const files=[];
-  function gather(path){
-    for(const entry of fs.readdirSync(stage+path,{withFileTypes:true})){
-      const relative=path+'/'+entry.name;
-      if(entry.isDirectory())gather(relative);
-      if(!entry.isFile()||!(/\.(?:html|json|xml|webmanifest|txt)$/.test(relative)||relative==='/sw.js'))continue;
-      valid(!/\/(?:\.|api\/|admin\/|local\/)/i.test(relative)&&!relative.includes('\\'));
-      files.push(relative);
-    }
-  }
-  gather('');
-  valid(files.includes('/index.html')&&files.includes('/data/finder.json')&&files.length>500);
-  const updated=[];
-  const ensureDir=(parent,dir)=>{
-    let at=parent;
-    for(const part of dir.split('/').filter(Boolean)){
-      at+='/'+part;
-      if(!fs.existsSync(at)){fs.mkdirSync(at);if(parent===root)fs.chmodSync(at,0o755)}
-      valid(fs.realpathSync(at)===at&&fs.statSync(at).isDirectory());
-    }
-  };
-  fs.mkdirSync(prior);
-  try{
-    for(const relative of files){
-      const dir=relative.slice(0,relative.lastIndexOf('/'));
-      ensureDir(root,dir);
-      const dest=root+relative,src=stage+relative;
-      const existed=fs.existsSync(dest);
-      if(existed){
-        valid(fs.realpathSync(dest)===dest&&fs.statSync(dest).isFile());
-        ensureDir(prior,dir);
-        fs.copyFileSync(dest,prior+relative);
-      }
-      fs.chmodSync(src,0o644);
-      fs.renameSync(src,dest);
-      updated.push([relative,existed]);
-    }
-  }catch(error){
-    for(const [rel,existed] of updated.reverse()){
-      if(existed)fs.renameSync(prior+rel,root+rel);
-      else fs.unlinkSync(root+rel);
-    }
-    throw error;
-  }
+  publishFiles(root,stage,prior);
 }
 function persist(req){
   valid(req.version===rev(),'Hay cambios nuevos. Recarga el panel antes de guardar.');
