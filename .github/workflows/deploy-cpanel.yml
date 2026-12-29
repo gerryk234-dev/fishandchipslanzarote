@@ -198,4 +198,10 @@ jobs:
           sha256sum dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
           cmp dist/index.html "$RUNNER_TEMP/ticketsdirect-index.html"
           grep -q 'name="robots" content="noindex"' dist/index.html
+          for file in admin/seo.js data/seo-routes.json sitemap.xml; do
+            src="dist/$file"
+            if [[ "$file" == admin/* ]]; then src="$file"; fi
+            curl --fail --silent --show-error --retry 3 --max-time 25 -H 'Cache-Control: no-cache' "$SITE_URL/$file?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/seo-check"
+            cmp "$src" "$RUNNER_TEMP/seo-check"
+          done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/trip/buggy-tour-costa-teguise/")" = 301

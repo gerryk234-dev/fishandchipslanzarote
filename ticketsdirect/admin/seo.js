@@ -43,9 +43,12 @@ export async function mountSEO(root,{api,db,esc,notify,refresh,online}){
  function redraw(){
    const q=$('#s-query').value.toLowerCase(),lang=$('#s-lang').value,state=$('#s-state').value;
    const hits=pages.filter(p=>(!lang||p.lang===lang)&&[p.title,p.path,p.settings.keyword,p.h1].join(' ').toLowerCase().includes(q)&&(!state||({listed:p.listed,issues:p.issues.length,drop:p.metrics?.before>p.metrics?.clicks,edited:Object.keys(p.settings).length,excluded:!p.listed})[state]));
-   $('#s-count').textContent=hits.length+' páginas por prioridad';
+   $('#s-count').textContent=hits.length===1?'1 página':hits.length+' páginas por prioridad';
    list.innerHTML=hits.map(p=>`<button type="button" aria-pressed="${p===current}" data-url="${esc(p.path)}">${p.lang.toUpperCase()} · ${esc(p.h1)}<small>${esc(p.path)}</small><small>${esc(meter(p.metrics))}</small>${p.issues.length?`<small class="s-warn">${esc(p.issues.join(' · '))}</small>`:''}</button>`).join('');
-   if(!current&&hits.length)open(hits[0]);
+   if(!dirty&&!hits.includes(current)){
+     if(hits.length)open(hits[0]);
+     else{current=null;box.textContent='Sin resultados. Revisa los filtros de búsqueda.'}
+   }
  }
  function open(p){
    if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return;
