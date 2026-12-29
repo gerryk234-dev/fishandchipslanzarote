@@ -221,3 +221,26 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
  .trip-nav{position:static}
  #form:has(.trip-nav) .contents{scroll-padding-top:0}
 }
+
+/* Orden de la galería y de los vídeos de cada excursión */
+.photo-item{position:relative;min-width:0;border-radius:11px}
+.photo-item label,.clip-top{cursor:grab;user-select:none;-webkit-user-select:none}
+.photo-item label,.photo-item img{display:block}
+.photo-item img{pointer-events:none}
+.photo-item input{z-index:1;cursor:pointer}
+.photo-num{position:absolute;bottom:8px;left:8px;padding:2px 8px;border-radius:7px;background:#082f3edd;color:white;font-size:13px;font-weight:700;pointer-events:none}
+.media-grip,.clip-top .media-grip{display:inline-grid;place-items:center;cursor:grab;touch-action:none;width:36px;height:36px;padding:0;border:1px solid #dfe6e7;border-radius:10px;background:white;color:var(--sea)}
+.media-grip[hidden]{display:none}
+.media-grip span{width:14px;height:21px;background:radial-gradient(circle,currentColor 1.7px, transparent 2px) 0 0/7px 7px}
+.photo-item .media-grip{position:absolute;right:7px;top:7px;box-shadow:0 1px 5px #142b3840}
+.clip-top strong{margin-right:auto;touch-action:none}
+.media-source{opacity:.42}
+.media-target{outline:4px solid var(--sea);outline-offset:2px}
+.media-target input:checked+img{outline:0}
+.media-ghost{position:fixed;top:0;left:0;z-index:10;pointer-events:none;overflow:hidden;border-radius:12px;background:var(--sea);color:white;box-shadow:0 7px 24px #09202b55;font-weight:700;border:3px solid white;padding:10px 24px;opacity:.92}
+.media-ghost:has(img){padding:0}
+.media-ghost img{display:block;width:120px;height:78px;object-fit:cover}
+.order-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.other-covers{margin-top:20px}
+.other-covers summary{cursor:pointer;color:var(--sea);font-weight:600}
+@media(pointer:coarse){.media-grip,.clip-top .media-grip{width:42px;height:42px}}

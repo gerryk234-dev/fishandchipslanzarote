@@ -34,6 +34,21 @@ function newTrip(n,images){
     types:[n.category],destinations:[],activities:[],languages:[],pickups:[],images:[{...image,alt:n.en}],modified:n.created};
 }
 
+// The gallery has its own order. Keep the card cover and curated photo indices intact.
+export function galleryPhotos(t,panel) {
+  const order=panel.trip?.[t.slug]?.photoOrder;
+  const photos=new Map(t.images.map(image=>[image.src,image]));
+  if(!order)return [...photos.values()];
+  const media=new Map((panel.media||[]).map(image=>[image.src,image]));
+  const sorted=[];
+  for(const src of order){
+    const image=photos.get(src)||media.get(src);
+    if(image)sorted.push(image);
+    photos.delete(src);
+  }
+  return [...sorted,...photos.values()];
+}
+
 export function applyCatalogue({panel:p,raw,site,categories,resorts,places,profiles,pk}){
   const images=raw.trips.flatMap(t=>t.images).concat(p.media||[]);
   for(const n of Object.values(p.newTrips||{})) raw.trips.push(newTrip(n,images));

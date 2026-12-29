@@ -52,3 +52,22 @@ test('Cada idioma de una excursión tiene sus propios campos de descripción',()
    assert.equal(new Set(keys).size,keys.length);
  }
 });
+test('La galería mantiene el orden guardado sin sustituir la portada ni perder fotos nuevas',async()=>{
+ const {galleryPhotos}=await import('../src/lib/management.mjs');
+ const t={slug:'demo',images:['cover','a','b','new'].map(src=>({src}))};
+ const panel={media:[{src:'unused'},{src:'upload'}],trip:{demo:{photoOrder:['b','upload','gone','a','cover']}}};
+ assert.deepEqual(galleryPhotos(t,{}),t.images);
+ assert.deepEqual(galleryPhotos(t,panel).map(i=>i.src),['b','upload','a','cover','new']);
+ assert.deepEqual(t.images.map(i=>i.src),['cover','a','b','new']);
+});
+test('El editor entrega la galería de la ficha separada de las otras portadas',()=>{
+ const t=read('catalog').trips.find(t=>t.images.length>=3);
+ const {fields}=JSON.parse(execFileSync(process.execPath,['admin/catalogue.mjs'],{
+   input:JSON.stringify({action:'editor',kind:'trip',id:t.slug}),encoding:'utf8'
+ }));
+ const cover=fields.find(f=>f.key==='cover'),order=fields.find(f=>f.key==='photoOrder');
+ assert.deepEqual(cover.gallery,order.value);
+ assert(order.value.includes(cover.value));
+ assert.equal(order.value.length,new Set(order.value).size);
+ assert(order.value.every(src=>cover.options.some(([option])=>option===src)));
+});

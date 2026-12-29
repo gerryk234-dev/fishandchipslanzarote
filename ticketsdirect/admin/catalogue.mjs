@@ -3,7 +3,7 @@ import {tripVideos, validateVideos} from '../src/lib/trip-videos.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {loadCatalog,formatDuration} from '../src/lib/catalog.mjs';
-import {applyPages,applySchedule,copyBlocks} from '../src/lib/management.mjs';
+import {applyPages,applySchedule,copyBlocks,galleryPhotos} from '../src/lib/management.mjs';
 import {experiences} from '../src/content/experiences.mjs';
 import {guides} from '../src/content/guides.mjs';
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -98,7 +98,12 @@ function editor(kind,id){
         add(field,name+' · '+c.label+' (€)',c.price,'number',{required:true,min:c.price>0?.01:0,max:100000,step:.01,readonly:fixed});
       }
     }
-    tab='Galería';images(x.images,x.images[0]?.src);
+    tab='Galería';
+    const gallery=galleryPhotos(x,panel);
+    images(gallery,x.images[0]?.src);
+    const order=gallery.map(i=>i.src);
+    fields.at(-1).gallery=order;
+    add('photoOrder','Orden de las fotos',order,'order');
     const original=C.raw.trips.find(t=>t.id===x.id);
     for(const l of Object.keys(lang)){
       tab=lang[l];text('name.'+l,'Nombre de la excursión',original.name[l],l!=='de');
@@ -166,6 +171,11 @@ function editor(kind,id){
 
 function parseField(f,input){
   const reject='Revisa «'+f.label+'».';
+  if(f.type==='order'){
+    const available=new Set(f.value);
+    valid(Array.isArray(input)&&input.length===available.size&&input.every(src=>available.delete(src)),reject);
+    return input;
+  }
   if(f.type==='videos'){
     const videos=validateVideos(input);
     for(const video of videos)if(video.url.startsWith('/')){

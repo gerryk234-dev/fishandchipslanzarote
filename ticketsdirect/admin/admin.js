@@ -406,6 +406,120 @@ function showTab(k){
  });
  $('#form .contents').scrollTop=0;
 }
+const grip = '<button type="button" class="media-grip" title="Arrastrar o mover con las flechas del teclado"><span aria-hidden="true"></span></button>';
+function sortableMedia(list,photo,refresh){
+ const scroll=list.closest('.contents');
+ const items=()=>[...list.children];
+ const status=document.createElement('span');
+ status.className='order-status';
+ status.setAttribute('role','status');
+ list.after(status);
+ function number(){
+   refresh?.();
+   const all=items();
+   all.forEach((item,i)=>{
+     const handle=item.querySelector('.media-grip');
+     handle.hidden=all.length<2;
+     handle.setAttribute('aria-label',`Mover ${photo?'foto':'vídeo'} ${i+1} de ${all.length} con las flechas`);
+     if(photo){
+       item.querySelector('.photo-num').textContent=i+1;
+       item.querySelector('input').setAttribute('aria-label','Portada · Foto '+(i+1));
+     }
+   });
+ }
+ function move(item,target){
+   const all=items(),from=all.indexOf(item),to=all.indexOf(target);
+   if(to<0||from===to)return;
+   if(from<to)target.after(item);else target.before(item);
+   dirty=true;number();
+   status.textContent=(photo?'Foto':'Vídeo')+' en posición '+(to+1)+' de '+all.length;
+ }
+ list.addEventListener('keydown',e=>{
+   const handle=e.target.closest('.media-grip');
+   if(!handle||busy)return;
+   const cols=photo?getComputedStyle(list).gridTemplateColumns.split(' ').length:1;
+   const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[e.key];
+   if(!step)return;
+   e.preventDefault();
+   const item=handle.closest('.photo-item,.clip-row'),all=items();
+   move(item,all[all.indexOf(item)+step]);
+   handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest'});
+ });
+ list.addEventListener('pointerdown',e=>{
+   if(busy||!e.isPrimary||e.button!==0||list.children.length<2)return;
+   if(e.target.closest('input,a,button:not(.media-grip)'))return;
+   const item=e.target.closest('.photo-item,.clip-row');
+   if(!item||(!photo&&!e.target.closest('.clip-top')))return;
+   if(photo&&e.pointerType==='touch'&&!e.target.closest('.media-grip'))return;
+   const {clientX:x,clientY:y,pointerId:id}=e;
+   const ctrl=new AbortController(), options={signal:ctrl.signal};
+   let ghost,target,frame,px=x,py=y;
+   function draw(){
+     const bounds=scroll.getBoundingClientRect();
+     const top=Math.max(bounds.top,scroll.querySelector('.tabs').getBoundingClientRect().bottom);
+     const speed=py<top+32?-1:py>bounds.bottom-32?1:0;
+     if(speed)scroll.scrollTop+=speed*10;
+     ghost.style.transform='translate('+Math.round(px-ghost.offsetWidth/2)+'px,'+Math.round(py-ghost.offsetHeight/2)+'px)';
+     const rect=list.getBoundingClientRect();
+     let next=null,best=Infinity;
+     if(px>=rect.left-15&&px<=rect.right+15&&py>=rect.top-16&&py<=rect.bottom+16){
+       for(const row of items()){
+         const b=row.getBoundingClientRect();
+         const distance=photo?Math.hypot(px-b.left-b.width/2,py-b.top-b.height/2):Math.max(0,b.top-py,py-b.bottom);
+         if(distance<best){best=distance;next=row}
+       }
+     }
+     if(target!==next){
+       target?.classList.remove('media-target');
+       target=next;
+       if(target&&target!==item)target.classList.add('media-target');
+     }
+     frame=requestAnimationFrame(draw);
+   }
+   function end(commit){
+     ctrl.abort();cancelAnimationFrame(frame);
+     if(!ghost)return;
+     if(list.hasPointerCapture(id))list.releasePointerCapture(id);
+     ghost.remove();item.classList.remove('media-source');target?.classList.remove('media-target');
+     if(commit&&target)move(item,target);
+   }
+   window.addEventListener('pointermove',ev=>{
+     if(ev.pointerId!==id)return;
+     px=ev.clientX;py=ev.clientY;
+     if(ghost||Math.hypot(px-x,py-y)<5)return;
+     list.setPointerCapture(id);
+     ghost=document.createElement('div');
+     ghost.className='media-ghost';
+     ghost.setAttribute('aria-hidden','true');
+     if(photo)ghost.append(item.querySelector('img').cloneNode());
+     else ghost.textContent=item.querySelector('strong').textContent;
+     modal.append(ghost);item.classList.add('media-source');draw();
+   },options);
+   window.addEventListener('pointerup',ev=>{
+     if(ev.pointerId!==id)return;
+     if(ghost){px=ev.clientX;py=ev.clientY;cancelAnimationFrame(frame);draw()}
+     end(true);
+   },options);
+   const cancel=()=>end(false);
+   window.addEventListener('pointercancel',cancel,options);
+   window.addEventListener('blur',cancel,options);
+   modal.addEventListener('close',cancel,options);
+   list.addEventListener('lostpointercapture',ev=>{if(ev.target===list)cancel()},options);
+   window.addEventListener('keydown',ev=>{
+     if(ev.key==='Escape'){ev.preventDefault();cancel()}
+   },{...options,capture:true});
+ });
+ number();
+ return number;
+}
+function galleryField(f,name){
+ const photos=new Map(f.options);
+ const extras=f.options.filter(([src])=>!f.gallery.includes(src));
+ const radio=src=>`<label><input type="radio" ${name} value="${esc(src)}" ${f.value===src?'checked':''}><img draggable="false" loading="lazy" src="${esc(photos.get(src))}" alt=""></label>`;
+ return `<p class="hint">Arrastra las fotos para ordenarlas. En móvil usa el asa de puntos. La primera abre la galería y el círculo elige la portada de las tarjetas.</p>
+ <div class="photos photo-order">${f.gallery.map(src=>`<div class="photo-item">${radio(src)}<span class="photo-num"></span>${grip}</div>`).join('')}</div>
+ ${extras.length?`<details class="other-covers"><summary>Otras fotos disponibles para portada</summary><div class="photos">${extras.map(([src],i)=>radio(src).replace('alt=""','alt="Foto adicional '+(i+1)+'"')).join('')}</div></details>`:''}`;
+}
 function tripVideoEditor(field,limits){
  const root=$('#trip-videos-editor'),list=root.querySelector('.clip-list');
  const mb=n=>Math.floor(n/1048576*10)/10;
@@ -425,7 +539,7 @@ function tripVideoEditor(field,limits){
    row.className='clip-row';
    const stored=item.url?.startsWith('/assets/img/panel/');
    const action=(key,text,glyph)=>`<button type="button" data-clip="${key}" aria-label="${text}" title="${text}">${glyph}</button>`;
-   row.innerHTML=`<div class="clip-top"><strong></strong><div>${action('up','Subir posición','↑')}${action('down','Bajar posición','↓')}${action('remove','Quitar de la ficha','Quitar')}</div></div>
+   row.innerHTML=`<div class="clip-top">${grip}<strong></strong><div>${action('up','Subir posición','↑')}${action('down','Bajar posición','↓')}${action('remove','Quitar de la ficha','Quitar')}</div></div>
      ${upload?'<label>Archivo de vídeo<input required type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>':
      stored?`<input type="hidden" class="clip-url" value="${esc(item.url)}">${link('Ver archivo guardado',item.url)}`:
      `<label>Enlace del vídeo<input class="clip-url" type="url" required maxlength="1500" placeholder="https://…" value="${esc(item.url||'')}"></label>`}
@@ -445,7 +559,8 @@ function tripVideoEditor(field,limits){
    };
    list.append(row);return row;
  }
- field.value.forEach(item=>append(item));renumber();
+ field.value.forEach(item=>append(item));
+ const numberClips=sortableMedia(list,false,renumber);
  root.onclick=e=>{
    const btn=e.target.closest('[data-clip]');
    if(!btn||busy)return;
@@ -460,7 +575,7 @@ function tripVideoEditor(field,limits){
      else row.nextElementSibling.after(row);
      row.scrollIntoView({block:'nearest'});
    }
-   dirty=true;renumber();
+   dirty=true;numberClips();
  };
  return files=>{
    let bytes=0;
@@ -479,7 +594,7 @@ function tripVideoEditor(field,limits){
 }
 function field(f){
  if(f.type==='videos')return `<div id="trip-videos-editor">
-  <p class="hint">Añade hasta 12 vídeos debajo de las fotos y la presentación. Puedes pegar enlaces de YouTube, Shorts, Vimeo o vídeos MP4 y WebM por HTTPS.</p>
+  <p class="hint">Arrastra el asa de puntos para ordenar los vídeos. Puedes añadir hasta 12. Puedes pegar enlaces de YouTube, Shorts, Vimeo o vídeos MP4 y WebM por HTTPS.</p>
   <div class="clip-list"></div><p class="clip-empty">Esta excursión aún no tiene vídeos.</p>
   <div class="clip-add"><button type="button" data-clip="add">${icon('Video')} Añadir enlace</button><button type="button" data-clip="upload">Subir archivo</button></div>
   <p class="hint clip-limits"></p><p class="hint">Los cambios se publican al guardar. Quitar un vídeo lo retira solo de esta excursión. El archivo se conserva para poder deshacer el cambio.</p></div>`;
@@ -487,6 +602,8 @@ function field(f){
  const language=f.key.startsWith('overview.')&&Object.hasOwn(descriptionLanguages,f.tab)?f.tab.toLocaleLowerCase('es'):'';
  const title=language?'Descripción en '+language:esc(f.label);
  if(f.type==='check')return `<label class="check"><input type="checkbox" ${name} ${f.value?'checked':''}>${title}</label>`;
+ if(f.type==='order')return '';
+ if(f.type==='image'&&f.gallery)return galleryField(f,name);
  if(f.type==='image')return `<p>${title} · Selecciona una foto para la portada de la ficha.</p><div class="photos">${f.options.map(([src,thumb],i)=>`<label><input type="radio" ${name} value="${esc(src)}" ${f.value===src?'checked':''}><img loading="lazy" src="${esc(thumb)}" alt="Foto ${i+1}"></label>`).join('')}</div>`;
  const input=f.type==='area'?`<textarea rows="5" ${name}>${esc(f.value)}</textarea>`:f.type==='select'?`<select ${name}>${choices(f.options,f.value)}</select>`:
  `<input type="${f.type}" ${name} value="${esc(f.value)}" ${f.type==='number'?`min="${f.min}" max="${f.max}" step="${f.key==='hours'?'any':f.step}"`:''}>`;
@@ -517,6 +634,11 @@ async function edit(kind,id,start){
        if(JSON.stringify(videos)!==JSON.stringify(f.value))changes.videos=videos;
        continue;
      }
+     if(f.type==='order'){
+       const order=$$('#form .photo-order input').map(i=>i.value);
+       if(order.some((src,i)=>src!==f.value[i])||'cover' in changes)changes.photoOrder=order;
+       continue;
+     }
      const value=f.type==='check'?data.has(f.key):data.get(f.key);
      if(f.type==='area'&&value===String(f.value).replaceAll('\r',''))continue;
      if(!f.readonly&&(id==='new'||String(value)!==String(f.value)))changes[f.key]=value;
@@ -536,6 +658,8 @@ async function edit(kind,id,start){
      if(language)panel.querySelectorAll('input,textarea').forEach(input=>input.lang=language);
    }
  }
+ const gallery=$('#form .photo-order');
+ if(gallery)sortableMedia(gallery,true);
  const clips=def.fields.find(f=>f.type==='videos');
  if(clips)readVideos=tripVideoEditor(clips,def.videoLimits);
  showTab(tabs.includes(start)?start:tabs[0]);

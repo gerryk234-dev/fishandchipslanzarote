@@ -11,7 +11,7 @@ import { popularCopy } from "./src/content/popular.mjs";
 import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
-import { applyPages, applySchedule } from "./src/lib/management.mjs";
+import { applyPages, applySchedule, galleryPhotos } from "./src/lib/management.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
@@ -1254,7 +1254,7 @@ function tourDescription(lang, t) {
 }
 
 function tourGallery(lang, tour, category) {
-  const [hero, ...photos] = tour.images;
+  const [hero, ...photos] = galleryPhotos(tour, C.panel);
   if (!hero) return `<div class="tour-hero art-${category.color}">${icon(category.icon, "art-icon big")}</div>`;
   const [open, close, back, next, failed] = galleryLabels[lang];
   const [previousThumb, nextThumb] = {
@@ -1265,7 +1265,7 @@ function tourGallery(lang, tour, category) {
   const arrow = (direction, label) => `<button type="button" class="rail-btn ${direction}" aria-label="${label}">
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
   </button>`;
-  const photo = (im, i) => `<button type="button" class="g-photo" data-photo="${esc(im.src)}" data-thumb="${esc(im.thumb)}" aria-haspopup="dialog" aria-label="${open} ${i+1} / ${tour.images.length}">
+  const photo = (im, i) => `<button type="button" class="g-photo" data-photo="${esc(im.src)}" data-thumb="${esc(im.thumb)}" aria-haspopup="dialog" aria-label="${open} ${i+1} / ${photos.length+1}">
     <img ${i ? 'loading="lazy"' : 'class="g-main" fetchpriority="high"'} src="${esc(i ? im.thumb : im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${i ? 560 : im.w}" height="${i ? 350 : im.h}">
   </button>`;
   return `<div class="gallery">
