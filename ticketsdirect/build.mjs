@@ -987,10 +987,10 @@ const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
 
 function homeHero(lang) {
   const L = T[lang];
-  const [heading, sub, prev, next, adult] = {
-    en: ["Find your Lanzarote trip", "Book direct with the locals since", "Previous experience", "Next experience", "per adult"],
-    es: ["Excursiones en Lanzarote", "Reserva local directa desde", "Experiencia anterior", "Experiencia siguiente", "por adulto"],
-    de: ["Ausflüge auf Lanzarote", "Direkt vor Ort buchen seit", "Vorheriges Erlebnis", "Nächstes Erlebnis", "pro Erwachsenem"],
+  const [heading, prev, next, adult] = {
+    en: ["Excursions in", "Previous experience", "Next experience", "per adult"],
+    es: ["Excursiones en", "Experiencia anterior", "Experiencia siguiente", "por adulto"],
+    de: ["Ausflüge auf", "Vorheriges Erlebnis", "Nächstes Erlebnis", "pro Erwachsenem"],
   }[lang];
   const buttons = [];
   const cards = experiences.map((item, i) => {
@@ -1012,8 +1012,8 @@ function homeHero(lang) {
       </div>
       <div class="experience-copy">
         <p class="experience-label">${title} &nbsp; / &nbsp; ${esc(duration)}</p>
-        <h2>${first} <em>${accent}</em></h2>
-        <p class="experience-pitch">${text}</p>
+        <h2 class="sr">${first} ${accent}</h2>
+        <p class="sr">${text}</p>
         <div class="experience-offer">
           <a class="btn" href="${url(lang, "tour", slug)}">${action}<span aria-hidden="true">→</span></a>
           <span><strong>${L.from} ${price(lang, t.price)}</strong> ${esc(unit)}</span>
@@ -1021,20 +1021,23 @@ function homeHero(lang) {
       </div>
     </article>`;
   }).join("\n");
-  return `<h1 class="sr">${esc(L.heroTitle)}</h1>
-<section class="experiences" aria-label="${esc(L.nav.excursions)}">
+  const quick = ["Timanfaya", "La Graciosa", { es:"Delfines", en:"Dolphins", de:"Delfine" }[lang]];
+  return `<section class="experiences" aria-label="${esc(L.nav.excursions)}">
   <div class="experience-stage" aria-live="polite">${cards}</div>
+  <div class="home-finder wrap">
+    <div class="island-search">
+      <h1>${heading} <em>Lanzarote</em></h1>
+      ${finder(lang)}
+      <div class="quick-trips">${quick.map(q => `<a href="${url(lang,"tours")}?q=${encodeURIComponent(q)}">${q}</a>`).join("")}</div>
+    </div>
+  </div>
   <div class="experience-controls wrap" hidden>
     <button type="button" data-step="-1" aria-label="${prev}">←</button>
     <div class="experience-list">${buttons.join("")}</div>
     <button type="button" data-step="1" aria-label="${next}">→</button>
   </div>
 </section>
-<script>${heroScript}</script>
-<div class="home-finder wrap">
-  <div><h2>${heading}</h2><p>${sub} ${site.foundingYear}</p></div>
-  ${finder(lang)}
-</div>`;
+<script>${heroScript}</script>`;
 }
 
 function areaTripCard(lang, item, trip, first) {
