@@ -83,8 +83,24 @@ function render(){
 const go=(k)=>{if(location.hash==='#'+k)route();else location.hash=k};
 const heading=(h,sub,extra='')=>`<div class="heading"><div><h1>${esc(h)}</h1><p>${esc(sub)}</p></div><div class="actions">${extra}</div></div>`;
 const cardHead=(label,to='',action='Ver todo')=>`<div class="cardhead"><h2>${label}</h2>${to?`<a href="#${to}">${action} ${icon('ArrowRight')}</a>`:''}</div>`;
-const available=(t,date)=>t.packages.some(p=>p.dates.some(d=>d[0]===date&&!d[4]));
-const selling=t=>t.paused?'paused':t.price==null?'request':t.packages.some(p=>p.dates.some(d=>!d[4]&&d[0]>=plus(db.today,t.cutoff)))?'open':'nodates';
+// The booking API and calendar use the same master package, date and Canary Islands time.
+function slotInfo(t,p,date,row){
+ const prefix=p.id+':'+date+':',stock=db.calendar?.slots||{};
+ const times=row?(row[2].length?row[2]:['']):Object.keys(stock).filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length));
+ return times.map((hour,i)=>{
+  const {booked=0,held=0}=stock[prefix+hour]||{};
+  const limit=row?.[3]?.[i]??row?.[1]??null;
+  const left=limit==null?null:Math.max(0,limit-booked-held);
+  const state=t.paused?'En pausa':p.blocked?'Bajo consulta':p.changes[date]?.closed?'Cerrada':!row?'Sin salida':
+   live&&!row[5]?'Sin cupo asignado':date<plus(db.today,t.cutoff)||date===db.today&&hour&&hour<=db.calendar?.clock?'Fuera de plazo':
+   row[4]||left===0?'Agotada':left!=null&&left<(p.minimum||1)?'Sin mínimo':'Programada';
+  return {hour,booked,held,limit,left,state};
+ });
+}
+const dayOpen=(t,p,row)=>slotInfo(t,p,row[0],row).some(s=>s.state==='Programada');
+const available=(t,date)=>t.packages.some(p=>p.dates.some(d=>d[0]===date&&dayOpen(t,p,d)));
+const nextDate=t=>t.packages.map(p=>p.dates.find(d=>dayOpen(t,p,d))?.[0]).filter(Boolean).sort()[0];
+const selling=t=>t.paused?'paused':t.price==null?'request':nextDate(t)?'open':'nodates';
 const saleLabel={paused:'En pausa',request:'Bajo consulta',open:'Con fechas',nodates:'Sin próximas fechas'};
 const tripCell=t=>`<div class="tour"><img src="${esc(t.photo)}" loading="lazy" alt=""><div><strong>${esc(t.name)}</strong><small>${esc(t.cat)} · ${esc(t.duration)}</small></div></div>`;
 function home(){
@@ -120,7 +136,7 @@ function tripList(){
  const rows=db.trips.filter(t=>(!cat||t.cat===cat)&&(!filter||selling(t)===filter)&&includes([t.name,t.en,t.ref,t.slug,t.id].join(' '),query));
  $('#count').textContent=rows.length+' excursiones';
  return !rows.length?empty('No hay excursiones con esos filtros.'):table(['Excursión','Desde','Próxima salida','Venta',''],rows.map(t=>{
- const next=t.packages.flatMap(p=>p.dates.filter(d=>!d[4]&&d[0]>=plus(db.today,t.cutoff)).map(d=>d[0])).sort()[0];
+ const next=nextDate(t);
  return `<tr><td><button class="row" data-action="edit:trip:${t.slug}:${active==='rates'?'Tarifas':''}">${tripCell(t)}</button></td><td>${t.price?money(t.price):'—'}</td><td>${t.packages.length?button(next?fmt(next):'Calendario','schedule:'+t.slug,'CalendarDays','plain'):'—'}</td><td>${tag(saleLabel[selling(t)],selling(t))}</td><td>${button(active==='rates'?'Tarifas':'Editar','edit:trip:'+t.slug+(active==='rates'?':Tarifas':''),'Pencil')}</td></tr>`;
  }).join(''));
 }
@@ -249,7 +265,7 @@ function clients(){
 
 function calendar(){
  const opts=db.trips.filter(t=>t.packages.length).sort((a,b)=>a.name.localeCompare(b.name)).map(t=>[t.slug,t.name]);
- return heading('Calendario de salidas','Horario de Canarias · Importación del '+fmt(db.imported,{dateStyle:'long'})+'. Los cupos son manuales.',button('Gestionar salida','addDate','Plus','primary'))+
+ return heading('Calendario de salidas','Hora de Canarias. Las plazas libres descuentan reservas y retenciones de pago. Actualización automática cada 15 segundos.',button('Gestionar salida','addDate','Plus','primary'))+
  `<section class="card"><div class="bar"><input aria-label="Fecha" type="date" id="day" min="${db.today}" value="${day}"><select class="wide" aria-label="Excursión" id="picked">${choices([['','Todas las excursiones'],...opts],picked)}</select></div>
  <div class="week">${Array.from({length:7},(_,i)=>plus(day,i)).map(d=>`<button data-action="date:${d}"><small>${fmt(d,{weekday:'short'})}</small><b>${fmt(d)}</b><small>${db.trips.filter(t=>(!picked||picked===t.slug)&&available(t,d)).length} excurs.</small></button>`).join('')}</div>
  <div class="pad">${cardHead(fmt(day,{weekday:'long',day:'numeric',month:'long'}))}</div>${calendarList()}</section>`;
@@ -260,12 +276,21 @@ function calendarList(){
   if(picked&&picked!==t.slug)continue;
   for(const p of t.packages){
     const row=p.dates.find(r=>r[0]===day),closed=p.changes[day]?.closed;
-    if(!row&&!closed&&!picked)continue;
-    const label=t.paused?'En pausa':p.blocked?'Bajo consulta':closed?'Cerrada':!row?'Sin salida':row[4]?'Agotada':plus(db.today,t.cutoff)>day?'Fuera de plazo':'Programada';
-    lines.push(`<tr><td>${tripCell(t)}<small>${esc(p.name)}</small></td><td>${row?.[2].length?row[2].map(esc).join(' · '):'—'}</td><td>${row?.[1]??(row?'Sin indicar':'—')}</td><td>${tag(label,label==='Programada'?'open':'pending')}</td><td>${!t.paused&&!p.blocked?button('Gestionar','day:'+t.slug+':'+p.id,'Pencil'):''}</td></tr>`);
+    const slots=slotInfo(t,p,day,row);
+    if(!row&&!closed&&!picked&&!slots.length)continue;
+    if(!slots.length)slots.push({state:t.paused?'En pausa':p.blocked?'Bajo consulta':closed?'Cerrada':'Sin salida'});
+    for(const s of slots){
+     const sold=s.booked?db.bookings.filter(b=>b.status==='confirmed'&&b.items.some(item=>
+      item.date===day&&(item.time||'')===s.hour&&(item.pkgId===p.id||p.translations?.includes(item.pkgId)))):[];
+     const refs=sold.map(b=>button(b.reference,'booking:'+b.reference,'','plain')).join(' ');
+     const capacity=!row?'—':s.limit==null?'Sin cupo indicado':s.left+' / '+s.limit;
+     lines.push(`<tr><td>${tripCell(t)}<small>${esc(p.name)}</small></td><td>${esc(s.hour||'—')}</td><td><strong>${capacity}</strong></td>
+      <td>${s.booked??'—'}${refs?`<div>${refs}</div>`:''}</td><td>${s.held??'—'}</td>
+      <td>${tag(s.state,s.state==='Programada'?'open':'pending')}</td><td>${!t.paused&&!p.blocked?button('Gestionar','day:'+t.slug+':'+p.id,'Pencil'):''}</td></tr>`);
+    }
   }
  }
- return lines.length?table(['Excursión y modalidad','Horas','Plazas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
+ return lines.length?table(['Excursión y modalidad','Hora','Libres / cupo','Reservadas','Retenidas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
 }
 const descriptions={
  hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',resorts:'Contenido y SEO de las zonas de recogida.',places:'Contenido y SEO de los lugares de interés.'
@@ -700,10 +725,12 @@ function editDay(slug,pkg){
  function redraw(){
    const t=list.find(t=>t.slug===$('#tour').value),p=t.packages.find(p=>p.id===Number($('#pkg').value)),date=$('#date').value;
    const row=p.dates.find(d=>d[0]===date),closed=p.changes[date]?.closed;
+   const minimum=Math.max(1,...slotInfo(t,p,date,row).map(s=>s.booked+s.held));
    $('#slot').innerHTML=closed?'<p class="notice">Se volverán a habilitar los horarios de esta fecha.</p><input type="hidden" name="mode" value="restore">':
    `<label>Acción<select name="mode" id="mode">${choices(row?[['set','Actualizar plazas por horario'],['close','Cerrar todas las salidas del día']]:[['set','Añadir salida']])}</select></label>
     ${row?`<p>${esc(row[2].join(' · ')||'Sin horario fijo')}</p>`:'<label>Hora (opcional)<input type="time" name="time"></label>'}
-    <label id="seatField">Plazas disponibles por horario<input type="number" min="1" max="5000" name="seats" value="${row?.[1]||''}" required></label>
+    <label id="seatField">Cupo total por horario<input type="number" min="${minimum}" max="5000" name="seats" value="${row?.[1]??''}" required>
+     <small>Incluye las plazas reservadas y retenidas. Mínimo actual por horario · ${minimum}.</small></label>
     <p class="hint">Las opciones marcadas ES o EN/DE tienen calendarios independientes. Las demás se aplican a todos los idiomas. La antelación mínima es de ${t.cutoff} días.</p>`;
    if($('#mode'))$('#mode').onchange=e=>{$('#seatField').hidden=$('#seatField input').disabled=e.target.value==='close'};
  }
@@ -722,12 +749,27 @@ function csv(){
 let operationVersion='',checking=false;
 async function refresh(){db=await api('snapshot');operationVersion='';shell();render()}
 async function checkOperations(){
- if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!['home','bookings','tickets','office','payments','clients'].includes(active))return;
+ const watches=()=>['home','bookings','tickets','office','payments','clients','trip','rates','calendar'].includes(active);
+ if(checking||document.hidden||busy||dirty||!db||document.querySelector('dialog[open]')||!watches())return;
  const initial=db;
  checking=true;
  try{
   const result=await api('operations',{version:operationVersion});
-  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!['home','bookings','tickets','office','payments','clients'].includes(active))return;
+  if(result.unchanged||db!==initial||busy||dirty||document.querySelector('dialog[open]')||!watches())return;
+  if(!db.readonly&&(result.catalogueVersion!==db.version||result.calendar.today!==db.today)){
+   const updated=await api('snapshot');
+   if(db!==initial||busy||dirty||document.querySelector('dialog[open]'))return;
+   db=updated;operationVersion='';
+   if(day<db.today)day=db.today;
+   if(picked&&!db.trips.some(t=>t.slug===picked))picked='';
+   render();return;
+  }
+  // Keep the search, report filters and calendar controls intact on clock-only polls.
+  const before=db.calendar?.clock,now=result.calendar.clock;
+  const departurePassed=before!==now&&db.trips.some(t=>t.packages.some(p=>
+   p.dates.find(d=>d[0]===db.today)?.[2].some(h=>h>before&&h<=now)));
+  const inventoryChanged=departurePassed||JSON.stringify(db.calendar?.slots)!==JSON.stringify(result.calendar.slots);
+  db.calendar=result.calendar;
   operationVersion=result.version;
   const officeChanged=JSON.stringify(db.office)!==JSON.stringify(result.office);
   db.office=result.office;
@@ -737,9 +779,11 @@ async function checkOperations(){
   const newest=result.bookings[0]?.reference;
   const added=changed&&newest&&!db.bookings.some(b=>b.reference===newest);
   db.bookings=result.bookings;db.payments.rows=result.rows;
-  if(active==='bookings'&&changed)redrawBookings();
+  if(active==='calendar'&&(inventoryChanged||changed))render();
+  else if(['trip','rates'].includes(active)&&inventoryChanged)$('#list').innerHTML=tripList();
+  else if(active==='bookings'&&changed)redrawBookings();
   else if(active==='tickets'&&(changed||officeChanged))redrawTickets();
-  else if(active==='home'&&changed||active==='clients'&&changed||active==='payments'&&(transactions||changed))render();
+  else if(active==='home'&&(changed||inventoryChanged)||active==='clients'&&changed||active==='payments'&&(transactions||changed))render();
   if(added)notify('Nueva reserva · '+newest);
  }catch{notify('No se han podido actualizar las reservas. Se volverá a intentar.')}
  finally{checking=false}
@@ -771,7 +815,7 @@ async function handle(str){
    if(active!=='calendar'){history.replaceState(null,'','#calendar');active='calendar';picked=''}
    day=a;render();
  }
- if(action==='schedule'){history.replaceState(null,'','#calendar');active='calendar';picked=a;day=db.today;render();window.scrollTo(0,0)}
+ if(action==='schedule'){history.replaceState(null,'','#calendar');active='calendar';picked=a;day=nextDate(db.trips.find(t=>t.slug===a))||db.today;render();window.scrollTo(0,0)}
  if(action==='day')editDay(a,b);
  if(action==='addDate')editDay(picked);
  if(action==='csv')csv();

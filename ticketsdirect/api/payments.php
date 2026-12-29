@@ -86,18 +86,30 @@ function pay_reserve(PDO $db,array $p,array $slots): void {
         pay_query($db,'INSERT INTO td_slots (slot_id,reference,units) VALUES (?,?,?)',[$slot,$p['reference'],$v['units']]);
     }
 }
+// Slot keys are shared across translations. A captured payment replaces the hold, never adds to it.
+function pay_occupancy(PDO $db,?string $package=null):array {
+    if($package!==null)td_check(ctype_digit($package));
+    $filter=$package===null?'':'s.slot_id LIKE ? AND ';
+    $args=$package===null?[]:[$package.':%'];
+    $args[]=time();
+    $q=pay_query($db,"SELECT s.slot_id,
+        SUM(CASE WHEN p.state='paid' THEN s.units ELSE 0 END) AS booked,
+        SUM(CASE WHEN p.state='paid' THEN 0 ELSE s.units END) AS held
+        FROM td_slots s JOIN td_payments p ON p.reference=s.reference
+        LEFT JOIN bookings b ON b.reference=p.reference WHERE ".$filter."
+        ((p.state IN ('creating','open') AND p.expires>?) OR p.state IN ('capturing','review')
+        OR (p.state='paid' AND b.status<>'cancelled')) GROUP BY s.slot_id ORDER BY s.slot_id",$args);
+    $counts=[];
+    foreach($q as $r)$counts[$r['slot_id']]=['booked'=>(int)$r['booked'],'held'=>(int)$r['held']];
+    return $counts;
+}
 // Public schedule exposes only remaining quantities for the requested trip.
 function pay_schedule(array $trip,?PDO $db,bool $live): array {
     $occupied=[];
     if($db){
         foreach($trip['packages'] as $pkg){
             $id=$pkg['stockId']??$pkg['id'];
-            td_check(ctype_digit((string)$id));
-            $q=pay_query($db,"SELECT s.slot_id,SUM(s.units) AS qty FROM td_slots s JOIN td_payments p ON p.reference=s.reference
-                LEFT JOIN bookings b ON b.reference=p.reference WHERE s.slot_id LIKE ?
-                AND ((p.state IN ('creating','open') AND p.expires>?) OR p.state IN ('capturing','review')
-                OR (p.state='paid' AND b.status<>'cancelled')) GROUP BY s.slot_id",[$id.':%',time()]);
-            foreach($q as $r)$occupied[$r['slot_id']]=(int)$r['qty'];
+            foreach(pay_occupancy($db,(string)$id) as $key=>$used)$occupied[$key]=$used['booked']+$used['held'];
         }
     }
     foreach($trip['packages'] as &$pkg){

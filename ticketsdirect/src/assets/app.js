@@ -377,7 +377,7 @@
     const pkgSel = $('select[name="pkg"]', bk);
     const total = $(".bk-total", bk);
     const wa = $("[data-wa]", bk);
-    const payment = JSON.parse(bk.dataset.payment || "null");
+    let payment = JSON.parse(bk.dataset.payment || "null");
     const first = $(".bk-row", bk);
     if (first) window.tdMeasure?.("view_item", [{ id: bk.dataset.trip, name: bk.dataset.name,
       pkgName: $(".bk-pax", bk).dataset.name, pax: [{ label: first.dataset.label, price: first.dataset.original, qty: 1 }] }]);
@@ -528,7 +528,11 @@
       guardControls();
     }
 
-    const fillDates = () => {
+    const fillDates = (keep = false) => {
+      const month = keep ? months[monthIndex] : "";
+      const previous = keep && selectedDay;
+      const chosen = keep && departure;
+      const focused = keep && calendar.contains(document.activeElement) ? document.activeElement.dataset.day : "";
       if (!avail) return;
       const pkgId = paxBox()?.dataset.id;
       const dates = avail.packages.find((pkg) => String(pkg.id) === pkgId)?.dates || [];
@@ -555,9 +559,14 @@
         }
       }
       months = [...new Set([...byDay.keys()].map(date => date.slice(0,7)))].sort();
-      monthIndex = 0;
-      selectDay("");
+      monthIndex = Math.max(0, months.indexOf(month));
+      const slots = byDay.get(previous);
+      const match = chosen && slots?.find(slot => slot.start === chosen.start);
+      selectDay(slots && (!chosen || match) ? previous : "");
+      if (match && slots.length > 1) $$("button", times)[slots.indexOf(match)].click();
       renderCalendar();
+      if (focused) ($('[data-day="' + focused + '"]:enabled', calendar) || $("[data-day]:enabled", calendar))?.focus({preventScroll:true});
+      if (previous && !selectedDay) dateSummary.textContent = t.soldOut;
     };
 
     const quote = () => {
@@ -583,6 +592,10 @@
     const update = () => {
       $$(".bk-pax", bk).forEach((b, i) => (b.hidden = i !== pkgIndex()));
       const { departure, box, units, total: sum, over, belowMin, pax } = quote();
+      if (departure) {
+        const left = ES ? "Plazas libres" : TD.lang === "de" ? "Freie Plätze" : "Places left";
+        dateSummary.textContent = departure.label + (departure.seatsLeft == null ? "" : " · " + left + " " + departure.seatsLeft);
+      }
       const amount = chargePolicy === "deposit" ? depositFor(payment, sum, units) : 0;
       total.textContent = units ? `${t.total}: ${money(sum)}${amount ? ` · ${t.depositToday}: ${money(amount)} · ${money(sum - amount)} ${t.onDay}` : ""}` : "";
       if (addBtn) {
@@ -633,20 +646,55 @@
       fillDates();
       update();
     });
-    fetch("/api/book.php?trip="+encodeURIComponent(bk.dataset.trip),{cache:"no-store"})
-      .then(async r=>{if(!r.ok||!r.headers.get("content-type")?.includes("application/json"))throw Error("schedule");return r})
-      .catch(()=>fetch(`${TD.avail || "/data/availability/"}${bk.dataset.trip}.json`))
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d) => {
-        avail = d;
-        chargePolicy = d.charge || "deposit";
-        fillDates();
-        update();
-      })
-      .catch(() => {
-        calendar.textContent = t.noDates;
-        update();
-      });
+    let refreshing = false, previousSchedule = "", updatedAt = 0;
+    async function refreshSchedule() {
+      if (refreshing) return;
+      refreshing = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch("/api/book.php?trip=" + encodeURIComponent(bk.dataset.trip), {cache:"no-store", signal:controller.signal});
+        if (!response.ok) throw Error("schedule");
+        const data = await response.json();
+        if (String(data.id) !== bk.dataset.trip || !Array.isArray(data.packages)) throw Error("schedule");
+        const signature = JSON.stringify(data);
+        const now = Date.now();
+        if (signature === previousSchedule && Math.floor(updatedAt/60000) === Math.floor(now/60000)) return;
+        const keep = !!avail;
+        avail = data;
+        chargePolicy = data.charge || "deposit";
+        payment = data.payment;
+        for (const box of $$(".bk-pax", bk)) {
+          const pkg = data.packages.find(p => String(p.id) === box.dataset.id);
+          for (const row of $$(".bk-row", box)) {
+            const fare = pkg?.categories?.find(c => String(c.id) === row.dataset.category);
+            if (fare?.price != null) row.dataset.original = fare.price;
+          }
+        }
+        fillDates(keep);
+        previousSchedule = signature;
+        updatedAt = now;
+      } catch {
+        // A static export does not know about reservations and must never reopen a closed departure.
+        avail = null;
+        previousSchedule = "";
+        months = [];
+        byDay.clear();
+        selectDay("");
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = ES ? "Reintentar" : TD.lang === "de" ? "Erneut versuchen" : "Try again";
+        retry.onclick = () => { calendar.textContent = t.checking; refreshSchedule(); };
+        calendar.replaceChildren(ES ? "No se pudieron consultar las plazas. " : TD.lang === "de" ? "Verfügbarkeit konnte nicht geprüft werden. " : "Unable to check availability. ", retry);
+      } finally {
+        clearTimeout(timeout);
+        refreshing = false;
+      }
+    }
+    refreshSchedule();
+    window.addEventListener("pageshow", e => { if (e.persisted) refreshSchedule(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSchedule(); });
+    setInterval(() => { if (!document.hidden && selectedDay) refreshSchedule(); }, 60000);
     update();
   }
 

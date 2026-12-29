@@ -110,7 +110,9 @@ if($path==='/admin/api'){
             catch(DomainException $e){fail($e->getMessage(),409);}
         }
         if($action==='operations'){
-            $data=['bookings'=>bookings($dir,$req),'rows'=>ledger_payments($dir),'office'=>office_list($dir)];
+            $data=['bookings'=>bookings($dir,$req),'rows'=>ledger_payments($dir),'office'=>office_list($dir),'calendar'=>ledger_calendar($dir)];
+            $catalogue=$base.'/src/data/management.json';
+            $data['catalogueVersion']=is_file($catalogue)?hash_file('sha256',$catalogue):hash('sha256','{}');
             $version=hash('sha256',json_encode($data,JSON_THROW_ON_ERROR));
             reply(($req['version']??'')===$version?['unchanged'=>true]:$data+['version'=>$version]);
         }
@@ -157,6 +159,11 @@ if($path==='/admin/api'){
             catch(DomainException $e){fail($e->getMessage(),409);}
         }
         if(!in_array($action,['snapshot','editor','update','undo','day','media'],true))fail('Operación no válida.');
+        if($action==='day'&&($req['mode']??'')==='set'){
+            if(!is_int($req['pkg']??null)||!is_string($req['date']??null)||!is_int($req['seats']??null))fail('Revisa la salida y el cupo.');
+            $minimum=ledger_min_capacity(ledger_calendar($dir)['slots'],$req['pkg'],$req['date']);
+            if($req['seats']<$minimum)fail("Hay un horario con $minimum plazas reservadas o retenidas. Actualiza el calendario antes de reducir el cupo.",409);
+        }
         $node=$online?panel_node():getenv('TD_NODE');
         $environment=$online?['TD_ONLINE_ROOT'=>$_SERVER['DOCUMENT_ROOT'],'LANG'=>'en_US.UTF-8','PATH'=>'/usr/bin:/bin']:null;
         $proc=proc_open([$node,$base.'/admin/catalogue.mjs'],[
@@ -170,7 +177,7 @@ if($path==='/admin/api'){
                 $fallback=json_decode(file_get_contents($base.'/admin/snapshot.json'),true);
                 $fallback['payments']=admin_payments($dir);$fallback['bookings']=bookings($dir,$req);
                 $fallback['office']=office_list($dir);
-                $fallback['readonly']=true;$fallback['reports']=$stats;reply($fallback);
+                $fallback['readonly']=true;$fallback['reports']=$stats;$fallback['calendar']=ledger_calendar($dir);reply($fallback);
             }
             throw new RuntimeException();
         }
@@ -181,6 +188,7 @@ if($path==='/admin/api'){
             $result['payments']=admin_payments($dir);
             $result['bookings']=bookings($dir,$req);
             $result['office']=office_list($dir);
+            $result['calendar']=ledger_calendar($dir);
         }
         reply($result);
     }catch(Throwable $e){error_log($e->getMessage());fail('No se pudo completar la operación. Revisa el registro del panel.',500);}
@@ -193,7 +201,7 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=pdf1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=wapdf1"></script></head>
+<script type="module" src="/admin/admin.js?v=slots1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

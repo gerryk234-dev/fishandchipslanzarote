@@ -24,6 +24,13 @@ function vercelRes(res) {
 http
   .createServer(async (req, res) => {
     const u = new URL(req.url, `http://${req.headers.host}`);
+    // This static development server has no checkout database. Keep its sample dates isolated here.
+    if (req.method === "GET" && u.pathname === "/api/book.php" && /^\d{1,14}$/.test(u.searchParams.get("trip") || "")) {
+      const file = path.join(dist, "data", "availability", u.searchParams.get("trip") + ".json");
+      if (!fs.existsSync(file)) return vercelRes(res).status(404).json({error:"trip"});
+      res.writeHead(200, {"content-type":TYPES[".json"], "cache-control":"no-store"});
+      return fs.createReadStream(file).pipe(res);
+    }
     if (u.pathname.startsWith("/api/")) {
       const name = u.pathname.slice(5).replace(/[^a-z0-9-]/gi, "");
       const file = path.join(root, "api", `${name}.js`);

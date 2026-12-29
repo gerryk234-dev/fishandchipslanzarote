@@ -27,6 +27,29 @@ function ledger_db(string $dir,bool $init=true): ?PDO {
     refund_schema($db);
     return $db;
 }
+function ledger_calendar(string $dir):array {
+    $clock=new DateTimeImmutable('now',new DateTimeZone('Atlantic/Canary'));
+    $calendar=['today'=>$clock->format('Y-m-d'),'clock'=>$clock->format('H:i'),'slots'=>[]];
+    $db=ledger_db($dir,false);
+    if(!$db)return $calendar;
+    if($db->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'&&!$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='td_slots'")->fetchColumn())return $calendar;
+    if(!function_exists('pay_occupancy')){
+        $api=defined('TD_ADMIN_ONLINE')&&TD_ADMIN_ONLINE?$_SERVER['DOCUMENT_ROOT'].'/api':dirname(__DIR__).'/dist/api';
+        require_once $api.'/payments.php';
+    }
+    foreach(pay_occupancy($db) as $key=>$counts){
+        // A reservation also has per-fare rows. Only the departure row counts towards capacity.
+        if(preg_match('/^\d+:(\d{4}-\d{2}-\d{2}):(?:\d{2}:\d{2})?$/D',$key,$m)&&$m[1]>=$calendar['today'])
+            $calendar['slots'][$key]=$counts;
+    }
+    return $calendar;
+}
+function ledger_min_capacity(array $slots,int $package,string $day):int {
+    $min=0;
+    foreach($slots as $key=>$counts)if(str_starts_with($key,$package.':'.$day.':'))
+        $min=max($min,$counts['booked']+$counts['held']);
+    return $min;
+}
 function ledger_payments(string $dir): array {
     $db=ledger_db($dir);
     if(!$db)return [];

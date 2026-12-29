@@ -40,8 +40,10 @@ const schedule=t=>[...(departures.trips[t.id]||[]),...(departures.trips[t.bookin
  const es=t.bookingEs?.price.packages.find(s=>links.packages[s.id]===pkg.id);
  const translated=unlinked(t).find(s=>s.id===pkg.id);
  const name=es?.name||(translated?'ES · '+translated.name:(t.bookingEs?'EN/DE · ':'')+(t.packages.find(x=>x.id===pkg.id)?.name||'Estándar'));
- const dates=pkg.dates.filter(d=>d.date>=today).map(d=>[d.date,d.seatsLeft,d.times.map(s=>s.start),d.times.map(s=>s.seatsLeft),!!(d.seatsLeft===0||/closed|unavailable|sold.out|cancelled/i.test(d.status||'')||d.times.length&&d.times.every(s=>s.seatsLeft===0))]);
- return {id:pkg.id,name,dates,blocked:links.packagesOnRequest.includes(pkg.id),changes:panel.days?.[t.slug]?.[pkg.id]||{}};
+ const dates=pkg.dates.filter(d=>d.date>=today).map(d=>[d.date,d.seatsLeft,d.times.map(s=>s.start),d.times.map(s=>s.seatsLeft),!!(d.seatsLeft===0||/closed|unavailable|sold.out|cancelled/i.test(d.status||'')||d.times.length&&d.times.every(s=>s.seatsLeft===0)),!!d.localAllocation]);
+ const minimum=(translated||t.packages.find(s=>s.id===pkg.id))?.minTravellers||1;
+ const translations=t.bookingEs?.price.packages.filter(s=>links.packages[s.id]===pkg.id).map(s=>s.id)||[];
+ return {id:pkg.id,name,dates,minimum,translations,blocked:links.packagesOnRequest.includes(pkg.id),changes:panel.days?.[t.slug]?.[pkg.id]||{}};
 });
 function snapshot(){
  const trips=rows.map(t=>({id:t.id,slug:t.slug,name:t.name.es,en:t.name.en,ref:t.bookingRules.code||t.id,photo:t.images[0]?.thumb,price:t.price,
