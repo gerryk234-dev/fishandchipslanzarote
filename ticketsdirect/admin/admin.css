@@ -187,3 +187,14 @@ textarea{resize:vertical;line-height:1.6}input[type=checkbox],input[type=radio]{
 .pdf-actions button.primary{padding:8px 13px}
 @media(max-width:1220px){.pdf-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pdf-actions{grid-column:1/-1;justify-content:flex-start}}
 @media(max-width:640px){.pdf-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:16px}.pdf-actions{margin-top:6px}.pdf-actions button.primary{flex:1}.delivery-body .ticket-summary button{width:100%}}
+#trip-videos-editor { padding-block: 4px; }
+.clip-row { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #f7faf9; min-width: 0; }
+.clip-row summary { color: var(--sea); cursor: pointer; margin-top: 12px; font-size: .94rem; font-weight: 600; }
+.clip-row input:not([type=checkbox]) { min-width: 0; max-width: 100%; background: white; }
+.clip-row label { min-width: 0; }
+.clip-top, .clip-top>div, .clip-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.clip-top { justify-content: space-between; color: var(--sea); margin-bottom: 12px; }
+.clip-top button { padding: 6px 12px; }
+.clip-top [data-clip=remove] { color: #983819; }
+.clip-add { margin: 16px 0; }
+.clip-empty { padding: 24px 12px; color: var(--muted); text-align: center; background: var(--soft); border-radius: 12px; }

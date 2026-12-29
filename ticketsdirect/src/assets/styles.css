@@ -420,6 +420,40 @@ select { appearance: none; width: 100%; padding: 11px 36px 11px 12px; border: 1p
 
 /* tour page */
 .gallery { margin-bottom: 20px; }
+/* Per-trip video previews use catalogue photos until playback. */
+.trip-videos { margin-block: 22px 30px; scroll-margin-top: 90px; }
+.trip-videos h2 { font-size: clamp(1.2rem, 2vw, 1.5rem); margin: 0 0 12px; }
+.trip-video-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(215px,100%),1fr)); gap: 12px; }
+.trip-video {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  isolation: isolate; overflow: hidden; min-height: 158px; border-radius: 17px; background: var(--navy-2); color: white;
+  padding: 16px; gap: 24px; cursor: pointer; border: 0; font: 1rem/1.26 var(--ff-body); text-align: left;
+}
+.trip-video:only-child { min-height: clamp(178px, 18vw, 246px); }
+.trip-video img, .trip-video::after { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trip-video::after { content: ""; z-index: -1; background: linear-gradient(175deg, #090e3433 20%, #080c31ee); }
+.trip-video-play { border-radius: 50%; display: grid; place-items: center; width: 44px; height: 44px; background: var(--yellow); color: var(--navy); }
+.trip-video-play svg { width: 22px; height: 22px; fill: currentColor; }
+.trip-video:is(:hover,:focus-visible) .trip-video-play { background: white; }
+.trip-video:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.trip-video-text { overflow-wrap: anywhere; }
+.trip-video-text small { font-size: .79rem; font-weight: 700; color: var(--yellow); display: block; margin-bottom: 5px; }
+.trip-player { width: min(94vw, 940px); max-width: 100%; max-height: 94dvh; margin: auto; padding: 0; border: 0; border-radius: 18px; color: white; background: var(--navy-2); }
+.trip-player::backdrop { background: #070724df; }
+.trip-player.portrait { width: min(94vw, 460px); }
+.trip-video-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 18px; overflow-wrap: anywhere; }
+.trip-video-head button { flex: none; width: 44px; height: 44px; border-radius: 50%; color: white; font-size: 1.6rem; background: #ffffff19; border: 1px solid #ffffff50; cursor: pointer; }
+.trip-screen { background: black; aspect-ratio: 16/9; width: 100%; max-height: max(115px, 90dvh - 130px); }
+.portrait .trip-screen { aspect-ratio: 9/16; }
+.trip-screen :is(video,iframe) { display: block; width: 100%; height: 100%; border: 0; }
+.trip-player a { display: inline-flex; color: var(--yellow); padding: 13px 18px; font-weight: 650; }
+.trip-player p { margin: 12px 18px 0; }
+html:has(.trip-player[open]) { overflow: hidden; }
+@media (max-width: 540px) {
+  .trip-video-list { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(82%, 275px); overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px; }
+  .trip-video-list:has(> :only-child) { grid-auto-columns: 100%; }
+  .trip-video { scroll-snap-align: start; }
+}
 .g-cover { position: relative; touch-action: pan-y pinch-zoom; }
 .g-cover .g-photo { aspect-ratio: 16 / 9; background: var(--sand-2); }
 .g-cover .rail-btn { top: 50%; transform: translateY(-50%); background: rgb(255 255 255 / 92%); box-shadow: 0 2px 10px #10103433; }

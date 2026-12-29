@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { popularCopy } from "./src/content/popular.mjs";
 import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
+import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
 import { applyPages, applySchedule } from "./src/lib/management.mjs";
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
@@ -1326,7 +1327,6 @@ function tourPage(lang, t) {
     ? {es:"El punto de encuentro depende del viento. No incluye traslado.",en:"The meeting point depends on wind conditions. Transfers are not included.",de:"Der Treffpunkt hängt vom Wind ab. Kein Transfer inklusive."}
     : direct ? {es:"Encuentro en el puerto. Sin recogida en el hotel.",en:"Meet at the harbour. No hotel pickup.",de:"Treffpunkt am Hafen. Keine Hotelabholung."}
     : {es:"Consulta el punto de encuentro y las condiciones del traslado en la ficha. Puede tener coste adicional.",en:"Check the meeting point and transfer conditions for this trip. Extra charges may apply.",de:"Bitte Treffpunkt und Transferbedingungen prüfen. Es können Zusatzkosten anfallen."};
-  const yt = t.video && t.video.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1];
   const pkgTable = t.packages.filter((p) => p.categories.some((x) => x.price > 0));
   const body = `
 <div class="wrap">${bc.html}</div>
@@ -1337,9 +1337,8 @@ function tourPage(lang, t) {
     <h1>${esc(t.name[lang])}</h1>
     <ul class="facts"><li>${icon("clock")}${esc(d)}</li>${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${t.languages.length ? `<li>${icon("globe")}${esc(t.languages.join(", "))}</li>` : ""}${t.minAge ? `<li>${icon("shield")}${esc(L.minAge(t.minAge))}</li>` : ""}</ul>
     <p class="tour-lead">${esc(summary(lang, t))}</p>
+    ${videoSection(lang, t, tripVideos(t, C.panel, reels), esc, icon)}
     ${t.includes[lang].length ? `<div class="incl-top"><h2>${L.includes}</h2><ul class="ticks">${t.includes[lang].map((x) => `<li>${icon("check")}${esc(x)}</li>`).join("")}</ul></div>` : ""}
-    ${reels.some((r) => r.tour === t.slug) ? `<h2>${L.tourShorts}</h2><div class="tour-shorts">${reels.filter((r) => r.tour === t.slug).slice(0, 4).map((r) => reelCard(lang, r)).join("")}</div>` : ""}
-    ${yt && !reels.some((r) => r.tour === t.slug && r.id === yt) ? `<h2>${L.video}</h2><button class="yt" data-yt="${yt}" aria-label="${esc(L.video)}: ${esc(t.name[lang])}"><img src="https://i.ytimg.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy" width="480" height="360">${icon("play", "yt-play")}</button>` : ""}
     <div class="tour-acc">
     ${acc(L.overview, t.overview[lang] ? `<div class="prose">${t.overview[lang]}</div>` : "")}
     ${acc(labels.highlights, details.highlights?.length ? `<ul class="ticks">${details.highlights.map((item) => `<li>${icon("check")}${esc(item)}</li>`).join("")}</ul>` : "")}
@@ -1791,7 +1790,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const u = new URL(req.url);
-  if (req.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/admin") || u.pathname.startsWith("/api/")) return;
+  if (req.method !== "GET" || req.destination === "video" || req.headers.has("Range") || u.origin !== location.origin || u.pathname.startsWith("/admin") || u.pathname.startsWith("/api/")) return;
   // Availability must be fresh (seats/dates): network-first, fall back to cache offline.
   if (u.pathname.startsWith("/data/availability/")) {
     e.respondWith(

@@ -278,6 +278,53 @@
     });
   });
 
+  // Trip media is mounted only on a deliberate click. Closing releases the stream.
+  const player = $(".trip-player");
+  if (player) {
+    const screen = $(".trip-screen", player), failure = $("p", player);
+    let opener;
+    $$(".trip-video").forEach(card => card.addEventListener("click", () => {
+      opener = card;
+      const title = $("strong", card).textContent;
+      $("#trip-video-title", player).textContent = title;
+      $("a", player).href = card.dataset.video;
+      failure.hidden = true;
+      player.classList.toggle("portrait", card.dataset.vertical === "true");
+      const embed = card.dataset.player;
+      const media = document.createElement(embed ? "iframe" : "video");
+      media.title = title;
+      if (embed) {
+        media.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        media.referrerPolicy = "strict-origin-when-cross-origin";
+        media.allowFullscreen = true;
+      } else {
+        media.controls = true;
+        media.playsInline = true;
+        media.autoplay = true;
+        media.onloadedmetadata = () => player.classList.toggle("portrait", media.videoHeight > media.videoWidth);
+      }
+      media.onerror = () => { failure.hidden = false; };
+      screen.replaceChildren(media);
+      player.showModal();
+      media.src = embed || card.dataset.video;
+    }));
+    player.addEventListener("click", event => {
+      if (event.target === player || event.target.closest("button")) player.close();
+    });
+    player.addEventListener("close", () => {
+      if (player.open) return;
+      const file = $("video", screen);
+      if (file) {
+        file.onerror = file.onloadedmetadata = null;
+        file.pause();
+        file.removeAttribute("src");
+        file.load();
+      }
+      screen.replaceChildren();
+      opener?.focus({preventScroll:true});
+    });
+  }
+
   // ---- reels: play YouTube in a lightbox; other platforms open in a new tab ----
   const dlg = $("#reel-dialog");
   if (dlg && dlg.showModal) {

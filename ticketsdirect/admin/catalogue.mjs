@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {tripVideos, validateVideos} from '../src/lib/trip-videos.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {loadCatalog,formatDuration} from '../src/lib/catalog.mjs';
@@ -156,11 +157,22 @@ function editor(kind,id){
      }
    }
  }
+ if(kind==='trip'){
+   tab='Vídeos';
+   add('videos','Vídeos de la excursión',fresh?[]:tripVideos(x,panel,pages.reels),'videos');
+ }
  return {fields,title:fresh?'Nuevo registro':info(kind,x).label};
 }
 
 function parseField(f,input){
   const reject='Revisa «'+f.label+'».';
+  if(f.type==='videos'){
+    const videos=validateVideos(input);
+    for(const video of videos)if(video.url.startsWith('/')){
+      valid(fs.existsSync((process.env.TD_ONLINE_ROOT||'src')+video.url),'No se encuentra el archivo de vídeo.');
+    }
+    return videos;
+  }
   if(f.type==='check'){valid(typeof input==='boolean',reject);return input}
   valid(typeof input==='string'||typeof input==='number',reject);
   const val=String(input).trim();

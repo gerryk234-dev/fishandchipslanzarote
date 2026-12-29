@@ -57,13 +57,23 @@ if($path==='/admin/'&&isset($_GET['fh'])){
 }
 if($path==='/admin/api'){
     if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_ORIGIN']??'')!==$origin||
-       !hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_TD_PANEL']??'')||(!isset($_FILES['photo'])&&!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json')))fail('Recarga el panel para continuar.',403);
+       !hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_TD_PANEL']??'')||(!isset($_FILES['photo'])&&!isset($_POST['tripEdit'])&&!str_starts_with($_SERVER['CONTENT_TYPE']??'','application/json')))fail('Recarga el panel para continuar.',403);
     if($online&&$active){
         require __DIR__.'/host.php';
         $guard=fopen($dir.'/operations.lock','c');
         if(!$guard||!flock($guard,LOCK_EX))fail('El panel está ocupado. Vuelve a intentarlo.',503);
     }
-    if(isset($_FILES['photo'])){
+    if(isset($_POST['tripEdit'])){
+        if(!$active)fail('Accede de nuevo al panel.',401);
+        require_once $base.'/src/lib/trip-video-upload.php';
+        $createdVideos=[];
+        register_shutdown_function(static function()use(&$createdVideos){
+            foreach($createdVideos as $path)if(is_file($path))unlink($path);
+        });
+        $req=trip_video_edit($base,$online,$createdVideos);
+        $action='update';
+        $raw=json_encode($req,JSON_THROW_ON_ERROR);
+    }elseif(isset($_FILES['photo'])){
         if(!$active)fail('Accede de nuevo al panel.',401);
         require __DIR__.'/photo.php';
     }else{
@@ -196,6 +206,11 @@ if($path==='/admin/api'){
         }
         $result=json_decode($out,true,512,JSON_THROW_ON_ERROR);
         if(isset($result['error']))fail($result['error']);
+        if(isset($createdVideos)&&!empty($result['saved']))$createdVideos=[];
+        if($action==='editor'&&($req['kind']??'')==='trip'){
+            require_once $base.'/src/lib/trip-video-upload.php';
+            $result['videoLimits']=trip_video_limits();
+        }
         if($action==='snapshot'){
             $result['reports']=$stats;
             $result['payments']=admin_payments($dir);
@@ -212,9 +227,9 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
-<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=pdf1">
+<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=video1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=fh1"></script></head>
+<script type="module" src="/admin/admin.js?v=video1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

@@ -376,7 +376,83 @@ function showTab(k){
  $$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(k===b.dataset.tab)));
  $('.contents').scrollTop=0;
 }
+function tripVideoEditor(field,limits){
+ const root=$('#trip-videos-editor'),list=root.querySelector('.clip-list');
+ const mb=n=>Math.floor(n/1048576*10)/10;
+ root.querySelector('.clip-limits').textContent=`MP4 o WebM · Hasta ${mb(limits.each)} MB por archivo y ${mb(limits.total)} MB en total por guardado.`;
+ const rows=()=>[...list.children];
+ const renumber=()=>{
+   rows().forEach((row,i)=>{
+     row.querySelector('strong').textContent='Vídeo '+(i+1);
+     row.querySelector('[data-clip=up]').disabled=i===0;
+     row.querySelector('[data-clip=down]').disabled=i===list.children.length-1;
+   });
+   root.querySelectorAll('[data-clip=add],[data-clip=upload]').forEach(b=>b.disabled=list.children.length>=12);
+   root.querySelector('.clip-empty').hidden=!!list.children.length;
+ };
+ function append(item={},upload=false){
+   const row=document.createElement('section');
+   row.className='clip-row';
+   const stored=item.url?.startsWith('/assets/img/panel/');
+   const action=(key,text,glyph)=>`<button type="button" data-clip="${key}" aria-label="${text}" title="${text}">${glyph}</button>`;
+   row.innerHTML=`<div class="clip-top"><strong></strong><div>${action('up','Subir posición','↑')}${action('down','Bajar posición','↓')}${action('remove','Quitar de la ficha','Quitar')}</div></div>
+     ${upload?'<label>Archivo de vídeo<input required type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>':
+     stored?`<input type="hidden" class="clip-url" value="${esc(item.url)}">${link('Ver archivo guardado',item.url)}`:
+     `<label>Enlace del vídeo<input class="clip-url" type="url" required maxlength="1500" placeholder="https://…" value="${esc(item.url||'')}"></label>`}
+     <label class="check"><input type="checkbox" class="clip-vertical" ${item.vertical?'checked':''}>Formato vertical · Shorts</label>
+     <label>Título en español (opcional)<input maxlength="110" data-language="es" value="${esc(item.es)}" placeholder="Nombre de la excursión"></label>
+     <details><summary>Títulos en inglés y alemán</summary>
+     <label>Inglés<input maxlength="110" data-language="en" value="${esc(item.en)}"></label>
+     <label>Alemán<input maxlength="110" data-language="de" value="${esc(item.de)}"></label></details>`;
+   const url=row.querySelector('input[type=url]');
+   if(url)url.oninput=()=>{
+     if(url.value.includes('/shorts/'))row.querySelector('.clip-vertical').checked=true;
+   };
+   const file=row.querySelector('[type=file]');
+   if(file)file.onchange=()=>{
+     file.setCustomValidity(file.files[0]?.size>limits.each?'El archivo supera el límite permitido.':'');
+     file.reportValidity();
+   };
+   list.append(row);return row;
+ }
+ field.value.forEach(item=>append(item));renumber();
+ root.onclick=e=>{
+   const btn=e.target.closest('[data-clip]');
+   if(!btn||busy)return;
+   const action=btn.dataset.clip,row=btn.closest('.clip-row');
+   if(action==='add'||action==='upload'){
+     const next=append({},action==='upload');
+     next.querySelector('input').focus();
+   }else if(action==='remove'){
+     row.remove();
+   }else{
+     if(action==='up')row.previousElementSibling.before(row);
+     else row.nextElementSibling.after(row);
+     row.scrollIntoView({block:'nearest'});
+   }
+   dirty=true;renumber();
+ };
+ return files=>{
+   let bytes=0;
+   const result=rows().map((row,i)=>{
+     const file=row.querySelector('[type=file]')?.files[0];
+     if(file){
+       files.append('clip'+i,file);bytes+=file.size;
+     }
+     const item={url:row.querySelector('.clip-url')?.value.trim()||'',vertical:row.querySelector('.clip-vertical').checked};
+     row.querySelectorAll('[data-language]').forEach(input=>item[input.dataset.language]=input.value.trim());
+     return item;
+   });
+   if(bytes>limits.total)throw Error('Superas el límite total de archivos. Guarda en varias veces.');
+   return result;
+ };
+}
 function field(f){
+ if(f.type==='videos')return `<div id="trip-videos-editor">
+  <p class="hint">Añade hasta 12 vídeos debajo de las fotos y la presentación. Puedes pegar enlaces de YouTube, Shorts, Vimeo o vídeos MP4 y WebM por HTTPS.</p>
+  <div class="clip-list"></div><p class="clip-empty">Esta excursión aún no tiene vídeos.</p>
+  <div class="clip-add"><button type="button" data-clip="add">${icon('Video')} Añadir enlace</button><button type="button" data-clip="upload">Subir archivo</button></div>
+  <p class="hint clip-limits"></p><p class="hint">Los cambios se publican al guardar. Quitar un vídeo lo retira solo de esta excursión. El archivo se conserva para poder deshacer el cambio.</p></div>`;
  const name=`name="${esc(f.key)}" ${f.required?'required':''} ${f.readonly?'readonly':''}`;
  const title=esc(f.label);
  if(f.type==='check')return `<label class="check"><input type="checkbox" ${name} ${f.value?'checked':''}>${title}</label>`;
@@ -388,7 +464,12 @@ function field(f){
 async function edit(kind,id,start){
  const def=await api('editor',{kind,id});
  const tabs=[...new Set(def.fields.map(f=>f.tab))];
+ let readVideos;
  if(kind==='trip')tabs.sort((a,b)=>['Destinos','Zonas turísticas','General'].indexOf(b)-['Destinos','Zonas turísticas','General'].indexOf(a));
+ if(kind==='trip'&&tabs.includes('Vídeos')){
+   tabs.splice(tabs.indexOf('Vídeos'),1);
+   tabs.splice(1,0,'Vídeos');
+ }
  const trip=kind==='trip'&&db.trips.find(t=>t.slug===id);
  const intro=kind==='trip'&&id==='new'?'La ficha se creará en esta copia. Añade después las fechas en Calendario.':descriptions[kind]||'';
  dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
@@ -398,16 +479,28 @@ async function edit(kind,id,start){
  ${k==='General'&&trip?`<div class="editHero">${tripCell(trip)}${link('Ver ficha',trip.url)}</div>`:''}
  ${k==='Zonas turísticas'?'<p class="hint">Marca solo las zonas desde las que se sale o se ofrece recogida. El traslado puede tener coste. Lanzarote es la zona general.</p>':k==='Destinos'?'<p class="hint">Marca los lugares de la ruta. Las recogidas se indican en Zonas turísticas.</p>':''}
    ${def.fields.filter(f=>f.tab===k).map(field).join('')}</div>`).join('')}`,async data=>{
-   const changes={};
+   const changes={},files=new FormData();
    for(const f of def.fields){
+     if(f.type==='videos'){
+       const videos=readVideos(files);
+       if(JSON.stringify(videos)!==JSON.stringify(f.value))changes.videos=videos;
+       continue;
+     }
      const value=f.type==='check'?data.has(f.key):data.get(f.key);
      if(f.type==='area'&&value===String(f.value).replaceAll('\r',''))continue;
      if(!f.readonly&&(id==='new'||String(value)!==String(f.value)))changes[f.key]=value;
    }
    if(!Object.keys(changes).length)throw Error('No hay cambios que guardar.');
    if(Object.keys(changes).some(k=>k.startsWith('fare.'))&&!confirm('¿Aplicar las nuevas tarifas a todas las fechas de estas modalidades?'))throw Error('Tarifas sin modificar.');
-   await api('update',{kind,id,changes,version:db.version});
+   if(!files.keys().next().done){
+     files.append('tripEdit',JSON.stringify({action:'update',kind,id,changes,version:db.version}));
+     const response=await fetch(endpoint,{method:'POST',headers:{'X-TD-Panel':$('meta[name=csrf]').content},body:files});
+     const result=await response.json().catch(()=>({}));
+     if(!response.ok||!result.saved)throw Error(result.error||'No se ha podido guardar el vídeo. Comprueba el tamaño y vuelve a intentarlo.');
+   }else await api('update',{kind,id,changes,version:db.version});
  },id==='new'?'Crear y guardar':'Guardar cambios');
+ const clips=def.fields.find(f=>f.type==='videos');
+ if(clips)readVideos=tripVideoEditor(clips,def.videoLimits);
  showTab(tabs.includes(start)?start:tabs[0]);
 }
 function refundLabel(r){
