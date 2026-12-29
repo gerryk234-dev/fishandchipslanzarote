@@ -9,8 +9,8 @@
   const heading = results.querySelector("h3");
   const grid = results.querySelector(".area-cards");
   const cards = new Map([...grid.children].map(card => [card.dataset.pick, card]));
-  // Keep the floating chat launcher clear of the buttons at the bottom of the viewport.
-  const chat = document.querySelector(".chat-fab");
+  // Recalculate the exclusion area when the back-to-top button appears.
+  const chat = document.querySelector(".floating-actions");
   if (chat && "IntersectionObserver" in window) {
     let observer;
     const watchControls = () => {
@@ -29,6 +29,7 @@
     };
     watchControls();
     window.addEventListener("resize", watchControls);
+    if ("ResizeObserver" in window) new ResizeObserver(watchControls).observe(chat);
   }
   const key = "td_pickup_area";
   let selected;

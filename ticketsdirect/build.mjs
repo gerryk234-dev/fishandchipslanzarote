@@ -871,6 +871,7 @@ function footer(lang) {
 
 function chatWidget(lang, home) {
   const c = T[lang].chat;
+  const back = { en: "Back to top", es: "Volver arriba", de: "Nach oben" }[lang];
   return `<div id="td-chat" class="chat" data-lang="${lang}" role="dialog" aria-label="${esc(c.title)}" hidden>
   <div class="chat-head"><strong>${icon("chat")}${c.title}</strong><button class="chat-x" aria-label="Close">×</button></div>
   <div class="chat-log" aria-live="polite"><div class="msg bot">${esc(c.hello)}</div></div>
@@ -879,7 +880,12 @@ function chatWidget(lang, home) {
   <a class="chat-human" href="https://wa.me/${site.whatsapp}" rel="noopener" target="_blank">${icon("wa")}${c.human}</a>
 </div>
 ${home ? homeReelDialog(lang) : `<dialog id="reel-dialog" class="reel-dialog"><div class="reel-frame"></div><p class="reel-actions"><a class="btn small" data-book href="#">${T[lang].bookThis}</a> <a class="btn ghost small" data-out href="#" target="_blank" rel="noopener">${T[lang].watchOn} YouTube</a> <button class="btn ghost small" data-close type="button">×</button></p></dialog>`}
-<button id="td-chat-open" class="chat-fab">${icon("chat")}<span>${c.open}</span></button>`;
+<div class="floating-actions">
+  <button type="button" class="back-top" aria-label="${back}" title="${back}" hidden>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+  </button>
+  <button type="button" id="td-chat-open" class="chat-fab" aria-label="${esc(c.open)}">${icon("chat")}<span>${c.open}</span></button>
+</div>`;
 }
 
 const pages = [];

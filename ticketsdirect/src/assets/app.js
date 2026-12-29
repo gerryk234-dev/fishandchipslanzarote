@@ -65,7 +65,21 @@
     $$("[data-count]").forEach((el) => co.observe(el));
   }
   const head = $(".site-head");
-  addEventListener("scroll", () => head?.classList.toggle("scrolled", scrollY > 10), { passive: true });
+  const backTop = $(".back-top");
+  const syncScroll = () => {
+    head?.classList.toggle("scrolled", scrollY > 10);
+    const hide = scrollY < Math.min(360, innerHeight * 0.6);
+    if (backTop && backTop.hidden !== hide) backTop.hidden = hide;
+  };
+  addEventListener("scroll", syncScroll, { passive: true });
+  addEventListener("pageshow", syncScroll);
+  addEventListener("resize", syncScroll);
+  syncScroll();
+  backTop?.addEventListener("click", () => {
+    head?.querySelector(".logo")?.focus({ preventScroll: true });
+    // The site's scroll-behavior respects the user's reduced-motion preference.
+    window.scrollTo({ top: 0, left: 0 });
+  });
 
   // ---- swipe rails ----
   $$("[data-rail]").forEach((r) => {
@@ -515,7 +529,7 @@
         bookBox.style.setProperty("--booking-height", bookBox.offsetHeight + "px");
       }).observe(bookBox);
     }
-    const help = $("#td-chat-open");
+    const help = $(".floating-actions");
     if (help) {
       const guardControls = () => {
         const rect = help.getBoundingClientRect();

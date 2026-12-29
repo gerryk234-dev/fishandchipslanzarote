@@ -42,11 +42,11 @@
   controls.hidden = false;
   show(current);
   if ("ResizeObserver" in window) new ResizeObserver(centreButton).observe(rail);
-  // Keep the floating chat button off the selector on short screens.
+  // Keep both floating actions clear of the selector on short screens.
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(([entry]) => {
       hero.classList.toggle("controls-at-edge", entry.intersectionRatio < 1 && entry.boundingClientRect.top > 0);
-    }, { rootMargin: "0px 0px -78px 0px", threshold: [0, 1] });
+    }, { rootMargin: "0px 0px -132px 0px", threshold: [0, 1] });
     observer.observe(controls);
   }
   controls.addEventListener("click", e => {
