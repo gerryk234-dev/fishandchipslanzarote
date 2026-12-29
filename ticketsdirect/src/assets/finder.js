@@ -232,7 +232,8 @@ export function createFinder({trips,picks={}}) {
   return function search(input="",state={},now=new Date()){
     const q=input.trim().slice(0,160);
     const pool=entries.filter(t=>(!state.tag||t.tags.includes(state.tag))&&(!state.cat||t.cats.includes(state.cat))&&
-      (!state.destination||t.destinations.includes(+state.destination))&&
+      (!state.city||t.cities?.includes(state.city))&&(!state.area||t.areas?.includes(state.area))&&
+      (!state.destination||(state.city||state.area?t.visits?.includes(String(state.destination)):t.destinations.includes(+state.destination)))&&
       (!state.resort||t.resorts.includes(state.resort))&&(!state.max||(t.price!=null&&t.price<=+state.max)));
     const full=words(q);
     const exact=pool.filter(t=>full&&(t.titles.includes(full)||words(t.code)===full||words(t.slug)===full||String(t.id)===full));
@@ -284,6 +285,27 @@ function mount(form) {
   const chips=[...document.querySelectorAll("#filters .chips button")], grid=document.querySelector("#results .cards");
   const cards=new Map([...document.querySelectorAll("#results .card")].map(c=>[c.dataset.slug,c]));
   const params=new URLSearchParams(location.search);
+  // Keep the full set outside the selects. Removing unrelated options also
+  // works in mobile pickers that ignore hidden attributes on option elements.
+  const {city,area,destination}=form.elements;
+  const areas=Array.from(area?.options||[]), destinations=Array.from(destination?.options||[]);
+  function restrict(select,source,match){
+    const value=select.value;
+    const items=source.slice(1).filter(o=>match(o.dataset));
+    select.replaceChildren(...(items.length?[source[0],...items]:[new Option(select.dataset.empty,"")]));
+    select.disabled=!items.length;
+    select.value=items.some(o=>o.value===value)?value:"";
+  }
+  function cascade(){
+    if(!city||!area||!destination)return;
+    restrict(area,areas,d=>!city.value||d.city===city.value);
+    restrict(destination,destinations,d=>(!city.value||d.city===city.value)&&(!area.value||d.area===area.value));
+  }
+  city?.addEventListener("change",()=>{area.value="";destination.value="";cascade()});
+  area?.addEventListener("change",()=>{destination.value="";cascade()});
+  form.addEventListener("reset",()=>queueMicrotask(cascade));
+  window.addEventListener("pageshow",e=>{if(e.persisted){cascade();if(listing)render();else paintFilters()}});
+
   let tag="", active=-1, search, pending, timer, open=false;
   const node=(name,cls,value="")=>{const el=document.createElement(name);el.className=cls;el.textContent=value;return el};
   const text=q.placeholder;
@@ -425,11 +447,12 @@ function mount(form) {
   if(listing){
     q.value=(params.get("q")||"").slice(0,160);
     for(const f of fields)if([...f.options].some(o=>o.value===params.get(f.name)))f.value=params.get(f.name);
+    cascade();
     for(const b of chips){
       if(b.dataset.value===params.get("tag"))tag=b.dataset.value;
       b.onclick=()=>{tag=b.dataset.value;render()};
     }
-    reset.onclick=()=>{form.reset();q.value="";tag="";showOptions(false);render()};
+    reset.onclick=()=>{form.reset();cascade();q.value="";tag="";showOptions(false);render()};
     if(fields.some(f=>f.value))showOptions(true);
     render();
   } else {

@@ -32,6 +32,17 @@ for (const lang of ["/", "/es/", "/de/"]) {
     assert(search(label).hits.length, lang + label);
   }
   const listing = read(lang+"trip/index.html");
+  for(const page of [html,listing]){
+    const fields=['city','area','destination'].map(name=>page.indexOf('name="'+name+'"'));
+    assert(fields[0]>0&&fields[0]<fields[1]&&fields[1]<fields[2]);
+    const options=[...page.matchAll(/<option value="([^"]+)" data-city="([^"]+)" data-area="([^"]+)">/g)];
+    assert(options.length>0);
+    for(const [,destination,city,area] of options){
+      assert(page.includes('<option value="'+area+'" data-city="'+city+'">'),area);
+      const expected=trips.filter(t=>t.visits.includes(destination));
+      assert.deepEqual(search('',{city,area,destination}).hits.map(t=>t.slug).sort(),expected.map(t=>t.slug).sort(),destination);
+    }
+  }
   assert.equal((listing.match(/class="card rv"/g)||[]).length, trips.length);
   assert(listing.includes('/assets/finder.js?'));
 }

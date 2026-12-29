@@ -18,7 +18,9 @@ import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDura
 import { buildRedirectRows, toHtaccess } from "./src/lib/redirects.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+import {finderTree} from './src/lib/finder-tree.mjs';
 const C = loadCatalog(path.join(here, "src/data"));
+const searchTree=finderTree(C);
 const { site, tours, enquiryTours, tourBy, categories, catBy, resorts, places, offices, destinations } = C;
 const filters = archives(C.raw);
 for(const a of filters.filter(a=>a.field==="pickups")){
@@ -999,8 +1001,8 @@ function finder(lang, listing = false) {
       <button class="btn finder-go" type="submit" aria-label="${search}">${icon("search")}<span>${search}</span></button>
     </div>
     <div id="finder-options" hidden>
-      <label><span>${L.stay}</span><select name="resort" data-filter="resort"><option value="">${L.resortAny}</option>${zones.map(r => `<option value="${r.slug}">${esc(C.locTerm[r.wp].name[lang])}</option>`).join("")}</select></label>
-      <label><span>${lang==="es"?"Destino":lang==="de"?"Ziel":"Destination"}</span><select name="destination" data-filter="destination"><option value="">${lang==="es"?"Todos los destinos":lang==="de"?"Alle Ziele":"All destinations"}</option>${[...destinations].sort((a,b)=>a.name[lang].localeCompare(b.name[lang],lang)).map(d=>`<option value="${d.id}">${esc(d.name[lang])}</option>`).join("")}</select></label>
+      ${searchTree.fields(lang,esc)}
+      <label><span>${{es:"Zona de recogida",en:"Pick-up area",de:"Abholgebiet"}[lang]}</span><select name="resort" data-filter="resort"><option value="">${L.resortAny}</option>${zones.map(r => `<option value="${r.slug}">${esc(C.locTerm[r.wp].name[lang])}</option>`).join("")}</select></label>
       <label><span>${L.nav.activities}</span><select name="cat" data-filter="cat"><option value="">${L.catAny}</option>${mainCats.map(c => `<option value="${c.slug}">${esc(catName(lang, c))}</option>`).join("")}</select></label>
       ${listing ? `<label><span>${L.maxPrice}</span><select name="max" data-filter="max"><option value="">—</option>${[50,70,100,150,250].map(n => `<option value="${n}">${price(lang, n)}</option>`).join("")}</select></label>` : ""}
     </div>
@@ -1946,7 +1948,7 @@ ${destinations.map((d) => `- [${d.name.en}](${abs(destUrl("en", d))})`).join("\n
 }
 
 function dataFiles() {
-  write("/data/finder.json", JSON.stringify(searchIndex({ trips: [...tours].sort(byPopularity).concat(enquiryTours), catalogue: C, url, summary, availabilityFor })));
+  write("/data/finder.json", JSON.stringify(searchIndex({ trips: [...tours].sort(byPopularity).concat(enquiryTours), catalogue: C, url, summary, availabilityFor, searchTree })));
   for (const lang of LANGS) {
     const data = {
       lang,

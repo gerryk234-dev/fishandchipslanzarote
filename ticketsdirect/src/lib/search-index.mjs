@@ -20,13 +20,14 @@ function calendar(packages) {
   return spans;
 }
 
-export function searchIndex({ trips, catalogue, url, summary, availabilityFor }) {
+export function searchIndex({ trips, catalogue, url, summary, availabilityFor, searchTree }) {
   const { resorts, destTerm, locTerm } = catalogue;
   const langs = ["en", "es"];
   const terms = (ids, byId) => ids.flatMap(id => langs.map(l => byId[id]?.name[l])).filter(Boolean);
   return {
     picks: Object.fromEntries(resorts.map(r => [r.slug, r.picks])),
     trips: trips.map(t => ({
+      ...searchTree.classify(t),
       slug: t.slug, name: [t.name.en, t.name.es], code: t.bookingRules.code, id: t.id, child: !!t.child,
       link: ["en", "es", "de"].map(l => url(l, "tour", t.slug)), image: t.images[0]?.thumb,
       price: t.price, unit: t.unit, hours: t.hours, minAge: t.minAge,
