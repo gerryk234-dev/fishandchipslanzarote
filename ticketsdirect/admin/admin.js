@@ -293,7 +293,7 @@ function calendarList(){
  return lines.length?table(['Excursión y modalidad','Hora','Libres / cupo','Reservadas','Retenidas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
 }
 const descriptions={
- hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',resorts:'Contenido y SEO de las zonas de recogida.',places:'Contenido y SEO de los lugares de interés.'
+ hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',resorts:'Zonas de salida, puntos de encuentro y recogidas. Para cambiar una asignación, abre Excursiones y edita la ficha.',places:'Lugares que se visitan. Para cambiar una asignación, abre Excursiones y edita la ficha. Las islas también agrupan los destinos que contienen.'
 };
 function section(){
  const extra=['review','pickup'].includes(active)?button(active==='review'?'Añadir reseña':'Añadir punto','edit:'+active+':new','Plus','primary'):'';
@@ -373,6 +373,7 @@ function field(f){
 async function edit(kind,id,start){
  const def=await api('editor',{kind,id});
  const tabs=[...new Set(def.fields.map(f=>f.tab))];
+ if(kind==='trip')tabs.sort((a,b)=>['Destinos','Zonas turísticas','General'].indexOf(b)-['Destinos','Zonas turísticas','General'].indexOf(a));
  const trip=kind==='trip'&&db.trips.find(t=>t.slug===id);
  const intro=kind==='trip'&&id==='new'?'La ficha se creará en esta copia. Añade después las fechas en Calendario.':descriptions[kind]||'';
  dialog(id==='new'?({trip:'Nueva excursión',review:'Nueva reseña',pickup:'Nuevo punto'})[kind]:def.title,title(kind)+' · '+env,
@@ -380,7 +381,8 @@ async function edit(kind,id,start){
  ${intro?`<p class="hint">${esc(intro)}</p>`:''}
  ${tabs.map(k=>`<div data-panel="${k}">${k==='Tarifas'?'<p class="hint">Las tarifas marcadas ES o EN/DE son independientes. El cambio de tarifa sustituye los precios por fecha de esa modalidad en los idiomas vinculados. Revisa también los precios escritos en las descripciones.</p>':''}
  ${k==='General'&&trip?`<div class="editHero">${tripCell(trip)}${link('Ver ficha',trip.url)}</div>`:''}
- ${def.fields.filter(f=>f.tab===k).map(field).join('')}</div>`).join('')}`,async data=>{
+ ${k==='Zonas turísticas'?'<p class="hint">Marca solo las zonas desde las que se sale o se ofrece recogida. El traslado puede tener coste. Lanzarote es la zona general.</p>':k==='Destinos'?'<p class="hint">Marca los lugares de la ruta. Las recogidas se indican en Zonas turísticas.</p>':''}
+   ${def.fields.filter(f=>f.tab===k).map(field).join('')}</div>`).join('')}`,async data=>{
    const changes={};
    for(const f of def.fields){
      const value=f.type==='check'?data.has(f.key):data.get(f.key);

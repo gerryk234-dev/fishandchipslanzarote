@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readPanel, applyCatalogue } from "./management.mjs";
+import { applyGeography, completeSections } from "./geography.mjs";
 import { localiseSpanish } from "./catalog-es.mjs";
 
 // WordPress "activities" term ids → our filter tags.
@@ -19,7 +20,10 @@ export function loadCatalog(dataDir) {
   const profiles = read("offices.json").offices, pk = read("pickups.json");
   const raw = read("catalog.json");
   const links = read("wordpress-schedule-links.json");
-  applyCatalogue({panel,raw,site,categories,resorts,places,profiles,pk,links});
+  const areas=completeSections(raw.terms.location,resorts);
+  const placePages=completeSections(raw.terms.destination,places);
+  applyCatalogue({panel,raw,site,categories,resorts:areas,places:placePages,profiles,pk,links});
+  applyGeography(raw,panel);
   for (const t of raw.trips) {
     const es = t.bookingEs;
     if (!es) continue;
@@ -56,7 +60,7 @@ export function loadCatalog(dataDir) {
   const offices = profiles.filter((o) => o.physical !== false);
 
   const catByWp = Object.fromEntries(categories.map((c) => [c.wp, c]));
-  const resortByWp = Object.fromEntries(resorts.map((r) => [r.wp, r]));
+  const resortByWp = Object.fromEntries(areas.map((r) => [r.wp, r]));
   const placeByWp = Object.fromEntries(places.map((p) => [p.wp, p]));
   const terms = raw.terms;
   const termById = (tax) => Object.fromEntries((terms[tax] || []).map((t) => [t.id, t]));
@@ -119,7 +123,7 @@ export function loadCatalog(dataDir) {
         minAge: t.minAge,
         destinations: t.destinations.filter((d) => destTerm[d]),
         pickups: t.pickups.filter((l) => locTerm[l]),
-        resorts: t.pickups.map((l) => resortByWp[l]?.slug).filter(Boolean),
+        resorts: t.pickups.filter(l=>l!==324).map((l) => resortByWp[l]?.slug).filter(Boolean),
         languages: t.languages.map((l) => langTerm[l]?.name?.en).filter(Boolean),
         images: t.images,
         video: t.video,
@@ -144,8 +148,8 @@ export function loadCatalog(dataDir) {
   const tourBy = Object.fromEntries([...tours, ...enquiryTours].map((t) => [t.slug, t]));
   const catBy = Object.fromEntries(categories.map((c) => [c.slug, c]));
   const destinations = (terms.destination || [])
-    .filter((d) => d.path?.en && tours.some((t) => t.destinations.includes(d.id)))
-    .map((d) => ({ ...d, curated: placeByWp[d.id] || null }));
+    .filter((d) => d.path?.en && d.count)
+    .map((d) => ({ ...d, curated: placeByWp[d.id] || null, page: placePages.find(p=>p.wp===d.id) }));
 
   // Any {en, es, …} language map gets de/it/fr filled from English until it is translated.
   const fillLang = (o, seen = new Set()) => {
@@ -156,9 +160,9 @@ export function loadCatalog(dataDir) {
     // fall through to the generator's localised title templates instead of showing English).
     for (const [k, v] of Object.entries(o)) if (!["path", "h1", "meta"].includes(k)) fillLang(v, seen);
   };
-  [site, categories, resorts, places, destinations].forEach((x) => fillLang(x));
+  [site, categories, areas, placePages, destinations, terms.location].forEach((x) => fillLang(x));
 
-  return { panel, site, raw, categories, resorts, places, offices, profiles, pickupPoints: pk.points || [], tours, enquiryTours, tourBy, catBy, destinations, destTerm, locTerm, placeByWp, importedAt: raw.importedAt };
+  return { panel, site, raw, categories, areas, placePages, resorts, places, offices, profiles, pickupPoints: pk.points || [], tours, enquiryTours, tourBy, catBy, destinations, destTerm, locTerm, placeByWp, importedAt: raw.importedAt };
 }
 
 export function bookingForLanguage(tour, lang) {

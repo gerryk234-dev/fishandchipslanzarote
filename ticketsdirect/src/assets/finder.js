@@ -130,10 +130,10 @@ function calendarFilters(q, now) {
 function interpret(input, now) {
   const tests = [];
   let cheap=false;
-  const origin=fold(input).match(/\b(?:desde|from|recogida en|pickup in|pick up in|ab|von)\s+(playa blanca|costa teguise|puerto del carmen|pdc)\b/);
+  const origin=fold(input).match(/\b(?:desde|from|recogida en|pickup in|pick up in|ab|von)\s+(playa blanca|costa teguise|puerto del carmen|pdc|arrecife|playa honda|puerto calero|yaiza|uga|orzola|caleta de famara)\b/);
   if(origin){
     const resort=origin[1]==="pdc"?"puerto-del-carmen":origin[1].replaceAll(" ","-");
-    tests.push(t=>t.resorts.includes(resort)||t.titles.some(v=>v.includes(resort.replaceAll("-"," "))));
+    tests.push(t=>t.resorts.includes(resort));
   }
   const calendar=calendarFilters(fold(input).replace(/(\d),(\d)/g,"$1.$2")
     .replace(/\b(\d+)\s*[- ](hour|minute|hora|minuto)\b/g,"$1 $2")
@@ -232,6 +232,7 @@ export function createFinder({trips,picks={}}) {
   return function search(input="",state={},now=new Date()){
     const q=input.trim().slice(0,160);
     const pool=entries.filter(t=>(!state.tag||t.tags.includes(state.tag))&&(!state.cat||t.cats.includes(state.cat))&&
+      (!state.destination||t.destinations.includes(+state.destination))&&
       (!state.resort||t.resorts.includes(state.resort))&&(!state.max||(t.price!=null&&t.price<=+state.max)));
     const full=words(q);
     const exact=pool.filter(t=>full&&(t.titles.includes(full)||words(t.code)===full||words(t.slug)===full||String(t.id)===full));

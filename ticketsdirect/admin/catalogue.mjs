@@ -20,7 +20,7 @@ applySchedule(C,departures,links);
 const options=list=>list.map(x=>[x.slug,x.name.es||x.name]);
 const cats=C.categories.filter(c=>!c.secondary).map(c=>[c.wp,c.name.es]);
 const groups={
-  categories:C.categories,places:C.places,resorts:C.resorts,offices:C.offices,
+  categories:C.categories,places:C.placePages,resorts:C.areas,offices:C.offices,
   hero:experiences,guides,posts:pages.posts,reels:pages.reels,legal:pages.legalPages,
   site:[C.site],promo:[pages.promo],trip:rows,
   review:Object.entries(panel.review||{}).map(([id,e])=>({...e,id})),
@@ -30,6 +30,11 @@ const key=x=>String(x.slug?.en||x.slug||x.id||'main');
 function info(kind,x){
  const id=key(x);
  const label=x.name?.es||x.name||x.title?.es||(Array.isArray(x.es)&&x.es[1])||x.es?.title||x.es||x.author||x.code||'Anuncio de promoción';
+ if(kind==='resorts'||kind==='places'){
+   const field=kind==='resorts'?'pickups':'destinations';
+   const related=rows.filter(t=>t[field].includes(x.wp));
+   return {id,label,hint:related.length+' asignaciones directas · '+related.map(t=>t.name.es).join(' · ').slice(0,112),image:related[0]?.images[0]?.thumb};
+ }
  const hint=x.streetAddress||x.meta?.es||x.description?.es||x.text?.es||x.text||x.address||x.es?.meta||'';
  const image=x.image?.src||x.src||C.tourBy[x.tour]?.images[0]?.thumb;
  return {id,label,hint:typeof hint==='string'?hint.slice(0,120):'',image,disabled:x.disabled};
@@ -106,6 +111,13 @@ function editor(kind,id){
  }else if(['categories','resorts','places'].includes(kind)){
     if(kind==='categories')multi('name','Nombre');
     multi('h1','Título principal');multi('meta','Descripción SEO',true);multi('intro','Introducción',true);
+    if(kind==='places'){
+      const d=C.destTerm[x.wp];
+      for(const l of Object.keys(lang)){
+        tab=lang[l];
+        add('body.'+l,'Sobre el destino · texto por párrafos',panel.places?.[id]?.['body.'+l]??plain(d.description[l]||d.description.en),'area');
+      }
+    }
  }else if(kind==='offices'){
     for(const [k,label] of Object.entries({name:'Nombre',phone:'Teléfono',streetAddress:'Dirección',locality:'Localidad',postalCode:'Código postal'}))text(k,label,x[k]);
     add('mapsUrl','Google Maps',x.mapsUrl,'url');for(const k of ['opens','closes'])add(k,k==='opens'?'Apertura':'Cierre',x.hours?.[k],'time',{required:true});
@@ -126,7 +138,7 @@ function editor(kind,id){
  }else if(kind==='pickup'){
     text('es','Nombre en español',x.es);text('en','Nombre en inglés',x.en);text('address','Dirección',x.address);
     select('kind','Tipo',x.kind||'pickup',[['pickup','Recogida'],['meeting','Punto de encuentro']]);
-    select('tour','Excursión',x.tour,options(rows));select('resort','Zona',x.resort,options(C.resorts));
+    select('tour','Excursión',x.tour,options(rows));select('resort','Zona',x.resort,options(C.areas.map(a=>({...a,name:a.name.es||a.name}))));
     add('time','Hora (opcional)',x.time,'time');num('lat','Latitud',x.lat,-90,90,.000001);num('lng','Longitud',x.lng,-180,180,.000001);
     add('disabled','Ocultar punto',!!x.disabled,'check');
  }
@@ -135,6 +147,14 @@ function editor(kind,id){
       tab=lang[block.key.split('.')[1]];
       add(block.key,block.label,block.text,'area',{required:true});
     }
+ }
+ if(kind==='trip'){
+   for(const [field,heading,terms] of [['pickups','Zonas turísticas',C.raw.terms.location],['destinations','Destinos',C.raw.terms.destination]]){
+     tab=heading;
+     for(const term of [...terms].sort((a,b)=>a.name.es.localeCompare(b.name.es,'es'))){
+       add(field+'.'+term.id,term.name.es,!!x[field]?.includes(term.id),'check');
+     }
+   }
  }
  return {fields,title:fresh?'Nuevo registro':info(kind,x).label};
 }

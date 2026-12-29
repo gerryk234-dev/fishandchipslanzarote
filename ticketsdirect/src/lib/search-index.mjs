@@ -31,6 +31,7 @@ export function searchIndex({ trips, catalogue, url, summary, availabilityFor })
       link: ["en", "es", "de"].map(l => url(l, "tour", t.slug)), image: t.images[0]?.thumb,
       price: t.price, unit: t.unit, hours: t.hours, minAge: t.minAge,
       tags: t.tags, cats: t.cats, resorts: t.resorts, languages: t.languages,
+      destinations: [...new Set(t.destinations.flatMap(id=>[id,destTerm[id]?.parent]).filter(Boolean))],
       places: [...new Set(terms(t.destinations, destTerm))].join(" "),
       pickups: [...new Set([...terms(t.pickups, locTerm), ...t.pickupPoints.map(p => p.name?.en || p.name)])].join(" "),
       details: langs.flatMap(l => [summary(l, t), ...t.itinerary[l].map(i => i.title), ...t.includes[l]]).join(" ").replace(/<[^>]+>/g, " "),
