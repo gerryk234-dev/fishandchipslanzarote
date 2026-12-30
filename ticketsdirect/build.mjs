@@ -910,6 +910,7 @@ function localLinks(body) {
     (_, attr, route, suffix) => attr + '="' + (oldTripTo[route] || oldTripTo[route + "/"] || route) + suffix + '"');
 }
 import {seoRoutes} from "./src/lib/seo.mjs";
+import {tripAdvice} from './src/content/trip-guidance.mjs';
 import {editorialPages} from "./src/content/seo-pages.mjs";
 const seo = seoRoutes(C.panel.seo,SITE);
 const editorial=editorialPages();
@@ -1337,6 +1338,7 @@ function tourPage(lang, t) {
   const extras = Object.values(details.extras || {});
   const cutoff = t.bookingRules.cutoff;
   const mapUrl = details.map?.iframe?.match(/\bsrc=["'](https:\/\/(?:www\.)?google\.[a-z.]+\/maps\/[^"']+)["']/i)?.[1];
+  const advice = tripAdvice(lang, t, tourBy, url, esc);
   const ownFaqs = t.faqs[lang];
   const cancellation = t.info[lang].find(([label]) => /cancel|storn/i.test(label));
   const cancelText = cancellation ? cancellation.join(": ") : "";
@@ -1368,6 +1370,7 @@ function tourPage(lang, t) {
     <p class="tour-lead">${esc(summary(lang, t))}</p>
     ${videoSection(lang, t, tripVideos(t, C.panel, reels), esc, icon)}
     ${t.includes[lang].length ? `<div class="incl-top"><h2>${L.includes}</h2><ul class="ticks">${t.includes[lang].map((x) => `<li>${icon("check")}${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${advice.html}
     <div class="tour-acc">
     ${acc(L.overview, t.overview[lang] ? `<div class="prose">${t.overview[lang]}</div>` : "")}
     ${acc(labels.highlights, details.highlights?.length ? `<ul class="ticks">${details.highlights.map((item) => `<li>${icon("check")}${esc(item)}</li>`).join("")}</ul>` : "")}
@@ -1388,7 +1391,7 @@ function tourPage(lang, t) {
     <p>${esc(L.onRequestLead)}</p>
     <a class="btn wa block" id="book" href="${waTour(lang, t)}" rel="noopener" target="_blank">${icon("wa")}${L.ask}</a>
     <a class="btn ghost block" href="tel:${site.phoneHref}">${icon("phone")}${site.phone}</a>
-    <ul class="bb-trust"><li>${icon("pin")}${lang !== "es" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
+    <ul class="bb-trust"><li>${icon("pin")}${lang !== "es" && lang !== "de" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" && lang !== "de" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
   </aside>` : `<aside class="book-box" aria-label="${L.book}">
     <p class="bb-price"><span>${L.from}</span> <strong>${price(lang, t.price)}</strong> <small>${esc(unitLabel(lang, t) || UNIT[lang]["per-person"])}</small></p>
     <p class="bb-meta">${icon("clock")}${esc(d)}</p>
@@ -1404,17 +1407,17 @@ function tourPage(lang, t) {
       <a class="btn block disabled" data-book href="${bookingUrl(lang)}" aria-disabled="true" rel="noopener">${L.bk.add}</a>
       <a class="btn wa block" data-wa href="${waTour(lang, t)}" rel="noopener" target="_blank">${icon("wa")}${L.ask}</a>
     </form>
-    <ul class="bb-trust">${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${paymentText ? `<li>${icon("check")}${esc(paymentText)}</li>` : ""}<li>${icon("pin")}${lang !== "es" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
+    <ul class="bb-trust">${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${paymentText ? `<li>${icon("check")}${esc(paymentText)}</li>` : ""}<li>${icon("pin")}${lang !== "es" && lang !== "de" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" && lang !== "de" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
   </aside>`}
 </article>
 ${t.price == null ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></span><a class="btn" href="#book">${L.ask}</a></div>` : `<div class="mobile-book"><span><small>${L.from}</small> <strong>${price(lang, t.price)}</strong></span><a class="btn" href="#book">${L.book}</a></div>`}
 <section class="wrap section"><h2>${L.related}</h2>${cardGrid(lang, [...related, ...fill])}</section>`;
   page({
     lang, path: url(lang, "tour", t.slug), alt, ogType: "product", ogImage: t.images[0]?.src,
-    title: C.panel.trip?.[t.slug]?.["title."+lang] || (lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`),
+    title: C.panel.trip?.[t.slug]?.["title."+lang] || (lang === "de" && t.seo.de?.title === t.name.de ? t.name.de : null) || (lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`),
     description: tourDescription(lang, t),
     body,
-    ld: [tourLd(lang, t), bc.ld, faqLd(faqs)],
+    ld: [tourLd(lang, t), bc.ld, faqLd([...advice.faq, ...faqs])],
   });
 }
 
@@ -1455,7 +1458,7 @@ function resortPage(lang, r) {
 <section class="wrap section page-head"><p class="eyebrow">${icon("pin")}${esc(r.name)}, Lanzarote</p><h1>${esc(h1)}</h1><p class="lead">${esc(r.intro[lang])}</p></section>
 ${r.thingsToDo?.[lang] ? `<section class="wrap section"><h2>${lang === "es" ? `Qué hacer en ${r.name}` : lang === "de" ? `Was man in ${r.name} unternehmen kann` : `Things to do in ${r.name}`}</h2><div class="prose prose-wrap">${r.thingsToDo[lang]}</div></section>` : ""}
 <section class="wrap split">
-  <div><h2>${lang !== "es" ? `Our top picks from ${r.name}` : lang === "de" ? `Unsere Empfehlungen ab ${r.name}` : `Nuestras recomendaciones desde ${r.name}`}</h2>${cardGrid(lang, picks)}</div>
+  <div><h2>${lang !== "es" && lang !== "de" ? `Our top picks from ${r.name}` : lang === "de" ? `Unsere Empfehlungen ab ${r.name}` : `Nuestras recomendaciones desde ${r.name}`}</h2>${cardGrid(lang, picks)}</div>
   <aside class="side"><h2>${L.distances}</h2><table class="dist"><tbody>${r.distances[lang].map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</tbody></table>
   <h2>${L.officeHere}</h2>${officeList(lang, local)}</aside>
 </section>

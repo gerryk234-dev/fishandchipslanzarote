@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {germanTrips} from "../content/trips-de.mjs";
 import {prepareFares} from "./fares.mjs";
 import path from "node:path";
 import { readPanel, applyCatalogue } from "./management.mjs";
@@ -25,6 +26,27 @@ export function loadCatalog(dataDir) {
   // separate outings, so no single number of continuous hours applies.
   const twoDayPacks = new Set([5759,5761,5668,5766,5780,5793,5789,5971,6027,6039]);
   for(const trip of raw.trips){
+    const de=germanTrips[trip.id];
+    if(de){
+      trip.name.de ||= de[0];
+      trip.seo.de = {title:trip.name.de,description:de[1],...trip.seo.de};
+    }
+    // Remove the imported duplicate and off-topic question before applying editor changes.
+    if(trip.slug==='sea-trekkin'){
+      for(const lang of ['en','es']){
+        if(!Array.isArray(trip.faqs?.[lang]))continue;
+        trip.faqs[lang]=trip.faqs[lang].filter(([question])=>![
+          'Can i go straight to the dive center.', '¿Puedo ir directamente al centro de buceo.',
+          'Can pregnant women go on the submarine?', '¿Pueden subir al submarino las mujeres embarazadas?'
+        ].includes(question)).map(([question,answer])=>{
+          if(question==='Can i go straight to the dive center?')return ['Can I go straight to the dive centre?', 'Yes. Bring your booking confirmation and ticket to the dive centre.'];
+          if(question==='How deep does do we go?')return ['How deep is the underwater walk?',answer];
+          if(question==='How long is the activity?' && answer.includes('around 2 hours'))return ['How much time should I allow for transfers?', 'The underwater walk takes about 45 minutes. Check the pick-up and return times for your resort before making other plans.'];
+          if(question==='¿Cuánto dura la actividad?' && answer.includes('unas 2 horas'))return ['¿Cuánto tiempo debo reservar para los traslados?', 'La caminata bajo el agua dura unos 45 minutos. Consulta la hora de recogida y regreso de tu zona antes de organizar otros planes.'];
+          return [question,answer];
+        });
+      }
+    }
     if(twoDayPacks.has(trip.id) && trip.hours===2 && trip.duration?.unit==='hours'){
       trip.duration={period:2,unit:'days'};
       trip.hours=null;
