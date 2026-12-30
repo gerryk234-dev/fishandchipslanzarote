@@ -58,7 +58,9 @@ export const seoPages = {
  '/es/destinations/lanzarote-es/las-grietas-canyons-es/':['Las Grietas de Lanzarote y rutas por el paisaje volcánico','¿Quieres recorrer los pasillos volcánicos de Las Grietas? Comprueba las paradas a pie de cada ruta en buggy antes de elegir una excursión.']
 };
 import {bookingSections} from './booking-guides.mjs';
+import {visitorSections} from './visitor-guides.mjs';
 const byRoute = {
+ ...visitorSections,
  ...bookingSections,
  ...secondSections,
  '/excursions-from/playa-blanca/boat-trips/':['Where will you board?', 'For a short trip, the two-hour catamaran sails from Playa Blanca harbour towards Papagayo. For the water sports cruise, check your meeting point and the departure harbour on your ticket before setting off.', [['Papagayo mini cruise','/trip/playa-blanca-to-papagayo-beach-catamaran-mini-cruise/'],['Cruise with water sports','/trip/boat-cruise-watersports/']]],

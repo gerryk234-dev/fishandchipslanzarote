@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {germanTripDetails} from "../content/trip-details-de.mjs";
 import {germanOverviews} from "../content/overview-de.mjs";
 import {germanTrips} from "../content/trips-de.mjs";
 import {prepareFares} from "./fares.mjs";
@@ -178,8 +179,8 @@ export function loadCatalog(dataDir) {
         includes: both(t.includes),
         excludes: both(t.excludes),
         itinerary: both(t.itinerary),
-        faqs: both(t.faqs),
-        info: both(t.info),
+        faqs: both(germanTripDetails(t.faqs,'faqs')),
+        info: both(germanTripDetails(t.info,'info')),
         cat: primary.slug,
         cats: [...new Set(cats.map((c) => c.slug))],
         tags: [...new Set(tags)],

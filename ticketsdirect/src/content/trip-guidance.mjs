@@ -1,6 +1,8 @@
 // Links use catalogue identities so each installation keeps its own public routes.
 import {bookingQuestions} from './booking-guides.mjs';
+import {visitorQuestions} from './visitor-guides.mjs';
 export const tripGuidance = {
+  ...visitorQuestions,
   ...bookingQuestions,
   'sea-trekkin': {
     en: ['How does Sea Trek differ from a scuba dive?', 'After a briefing, you walk on the seabed wearing a Sea Trek helmet. The underwater walk lasts about 45 minutes. Allow extra time for the equipment fitting and transfers. With a try dive, you learn to use scuba equipment instead.', 'Try scuba diving', 'See the seabed from a submarine'],

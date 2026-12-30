@@ -7,15 +7,30 @@ import {auditSEO} from '../admin/seo.mjs';
 import {archives} from '../src/lib/archives.mjs';
 import {formatDuration} from '../src/lib/catalog.mjs';
 import {seoPages} from '../src/content/seo-pages.mjs';
+import {germanTripDetails} from '../src/content/trip-details-de.mjs';
+test('Las traducciones respetan los cambios de respuesta y la edición del panel',()=>{
+ const field={en:[['How far are the pickup points?', 'Meeting points tend to be within 5 to 10 minutes of walking distance if not across the road.']]};
+ const q=germanTripDetails(field,'faqs');
+ assert.match(q.de[0][0],/Abholpunkt/);
+ const spaced=field.en.map(([q,a])=>[q,a.replace(' to ','\n to\u00a0')]);
+ assert.deepEqual(germanTripDetails({en:spaced},'faqs').de,q.de);
+ assert.equal(q.en,field.en);
+ const altered={en:[[field.en[0][0],'Check the new meeting point.']]};
+ assert.deepEqual(germanTripDetails(altered,'faqs').de,altered.en);
+ const manual={...field,de:[['Frage','Antwort']]};
+ assert.equal(germanTripDetails(manual,'faqs'),manual);
+ assert.deepEqual(germanTripDetails({en:[['Time of Day','Morning']]},'info').de,[['Tageszeit','Vormittags']]);
+});
 import {germanTrips} from '../src/content/trips-de.mjs';
 import {tripGuidance} from '../src/content/trip-guidance.mjs';
 import {germanOverviews} from '../src/content/overview-de.mjs';
 import {bookingSections,bookingQuestions} from '../src/content/booking-guides.mjs';
+import {visitorSections,visitorQuestions} from '../src/content/visitor-guides.mjs';
 test('Cada comparativa tiene enlaces distintos en su idioma y se publica una sola vez',()=>{
  const pages=auditSEO({}).pages;
  const byPath=new Map(pages.map(p=>[p.path,p]));
- const guides=new Map(Object.entries(bookingSections).map(([id,[heading,,links]])=>[heading,{id,links}]));
- assert.equal(guides.size,Object.keys(bookingSections).length);
+ const guides=new Map(Object.entries({...bookingSections,...visitorSections}).map(([id,[heading,,links]])=>[heading,{id,links}]));
+ assert.equal(guides.size,Object.keys(bookingSections).length+Object.keys(visitorSections).length);
  const found=new Set();
  for(const p of pages){
    const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
@@ -34,7 +49,17 @@ test('Cada comparativa tiene enlaces distintos en su idioma y se publica una sol
    }
  }
  assert.equal(found.size,guides.size);
- for(const [slug,info] of Object.entries(bookingQuestions)){
+ if(!fs.existsSync('src/data/management.json')){
+   const counts=new Map();
+   for(const p of pages.filter(p=>p.listed)){
+     const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
+     const answers=html.match(/<section class="trip-advice">/g)||[];
+     const sections=html.match(/<section class="wrap section"><h2>[^<]+<\/h2><p>[^<]+<\/p><p class="pills">/g)||[];
+     counts.set(p.path,answers.length+sections.length);
+   }
+   for(const [route,n] of counts)assert.equal(n,1,route);
+ }
+ for(const [slug,info] of Object.entries({...bookingQuestions,...visitorQuestions})){
    assert.equal(tripGuidance[slug],info);
    assert.equal(new Set(info.related).size,2,slug);
    assert(!info.related.includes(slug));
