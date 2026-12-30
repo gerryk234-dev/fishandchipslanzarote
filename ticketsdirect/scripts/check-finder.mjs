@@ -15,23 +15,26 @@ for (const t of trips) {
 }
 for (const lang of ["/", "/es/", "/de/"]) {
   const html = read(lang+"index.html");
-  const hero = html.match(/<section class="experiences"[^>]*>([\s\S]*?)<\/section>/)?.[1];
-  assert(hero?.includes('class="home-finder wrap"'), lang + " search must be inside the hero");
+  const hero = html.match(/<section class="hero"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert(hero?.includes('<form class="finder"'), lang + " search must be inside the hero");
   assert.equal((html.match(/<form class="finder"/g)||[]).length, 1);
   assert(hero.includes('name="q"') && hero.includes('id="finder-options" hidden'));
   for (const field of ["resort", "destination", "cat"]) {
     assert(hero.indexOf('name="q"') < hero.indexOf('name="'+field+'"'), lang + field);
   }
-  const quick = hero.match(/<div class="quick-trips">([\s\S]*?)<\/div>/)?.[1] || "";
+  const listing = read(lang+"trip/index.html");
+  const quick = hero.match(/<p class="hero-chips">([\s\S]*?)<\/p>/)?.[1] || "";
   const links = [...quick.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
-  assert.equal(links.length, 3);
+  const tags = new Set(["family","couples","adventure","island-hop","rainy-day"]);
   for (const [, href, label] of links) {
     const url = new URL(href, "https://example.test");
     assert.equal(url.pathname, lang+"trip/");
-    assert.equal(url.searchParams.get("q"), label);
-    assert(search(label).hits.length, lang + label);
+    const tag=url.searchParams.get("tag");
+    assert(tags.delete(tag) && listing.includes('data-value="'+tag+'"'),lang+label);
+    const matches=search("",{tag}).hits;
+    assert(matches.length && matches.every(t=>t.tags.includes(tag)),lang+label);
   }
-  const listing = read(lang+"trip/index.html");
+  assert.equal(tags.size,0);
   for(const page of [html,listing]){
     const fields=['city','area','destination'].map(name=>page.indexOf('name="'+name+'"'));
     assert(fields[0]>0&&fields[0]<fields[1]&&fields[1]<fields[2]);
