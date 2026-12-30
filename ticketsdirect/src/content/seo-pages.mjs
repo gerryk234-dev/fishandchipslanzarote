@@ -57,7 +57,9 @@ export const seoPages = {
  '/destinations/lanzarote/las-grietas-canyons/':['Las Grietas, Lanzarote · Walking and Buggy Route Guide','Looking for the volcanic passages of Las Grietas? Check the walking stops on each buggy itinerary before choosing your route in Lanzarote.'],
  '/es/destinations/lanzarote-es/las-grietas-canyons-es/':['Las Grietas de Lanzarote y rutas por el paisaje volcánico','¿Quieres recorrer los pasillos volcánicos de Las Grietas? Comprueba las paradas a pie de cada ruta en buggy antes de elegir una excursión.']
 };
+import {bookingSections} from './booking-guides.mjs';
 const byRoute = {
+ ...bookingSections,
  ...secondSections,
  '/excursions-from/playa-blanca/boat-trips/':['Where will you board?', 'For a short trip, the two-hour catamaran sails from Playa Blanca harbour towards Papagayo. For the water sports cruise, check your meeting point and the departure harbour on your ticket before setting off.', [['Papagayo mini cruise','/trip/playa-blanca-to-papagayo-beach-catamaran-mini-cruise/'],['Cruise with water sports','/trip/boat-cruise-watersports/']]],
  '/es/excursiones-desde/playa-blanca/excursiones-en-barco/':['¿Dónde se embarca?', 'El minicrucero de dos horas a Papagayo sale del puerto de Playa Blanca. Para el crucero con deportes acuáticos, comprueba en el billete tanto el punto de encuentro como el puerto de salida antes de desplazarte.',[['Minicrucero a Papagayo','/es/trip/mini-crucero-en-catamaran-de-playa-blanca-a-playa-papagayo/'],['Crucero con deportes acuáticos','/es/trip/crucero-en-barco-deportes-acuaticos/']]],

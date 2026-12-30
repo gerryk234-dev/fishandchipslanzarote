@@ -10,6 +10,36 @@ import {seoPages} from '../src/content/seo-pages.mjs';
 import {germanTrips} from '../src/content/trips-de.mjs';
 import {tripGuidance} from '../src/content/trip-guidance.mjs';
 import {germanOverviews} from '../src/content/overview-de.mjs';
+import {bookingSections,bookingQuestions} from '../src/content/booking-guides.mjs';
+test('Cada comparativa tiene enlaces distintos en su idioma y se publica una sola vez',()=>{
+ const pages=auditSEO({}).pages;
+ const byPath=new Map(pages.map(p=>[p.path,p]));
+ const guides=new Map(Object.entries(bookingSections).map(([id,[heading,,links]])=>[heading,{id,links}]));
+ assert.equal(guides.size,Object.keys(bookingSections).length);
+ const found=new Set();
+ for(const p of pages){
+   const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
+   for(const [,heading,pills] of html.matchAll(/<section class="wrap section"><h2>([^<]+)<\/h2><p>[^<]+<\/p><p class="pills">([\s\S]*?)<\/p><\/section>/g)){
+     const match=guides.get(heading.replaceAll('&amp;','&'));
+     if(!match)continue;
+     assert(!found.has(heading),heading);
+     found.add(heading);
+     assert.equal(p.lang,match.id.startsWith('/es/')?'es':'en',p.path);
+     const targets=[...pills.matchAll(/href="([^"]+)"/g)].map(x=>x[1]);
+     assert.equal(new Set(targets).size,match.links.length,heading);
+     for(const href of targets){
+       assert.notEqual(href,p.path);
+       assert.equal(byPath.get(href)?.lang,p.lang,href);
+     }
+   }
+ }
+ assert.equal(found.size,guides.size);
+ for(const [slug,info] of Object.entries(bookingQuestions)){
+   assert.equal(tripGuidance[slug],info);
+   assert.equal(new Set(info.related).size,2,slug);
+   assert(!info.related.includes(slug));
+ }
+});
 test('Las preguntas importadas no muestran intervalos de minutos concatenados',()=>{
  if(fs.existsSync('src/data/management.json'))return;
  const pages=auditSEO({}).pages;

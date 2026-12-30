@@ -1,5 +1,7 @@
 // Links use catalogue identities so each installation keeps its own public routes.
+import {bookingQuestions} from './booking-guides.mjs';
 export const tripGuidance = {
+  ...bookingQuestions,
   'sea-trekkin': {
     en: ['How does Sea Trek differ from a scuba dive?', 'After a briefing, you walk on the seabed wearing a Sea Trek helmet. The underwater walk lasts about 45 minutes. Allow extra time for the equipment fitting and transfers. With a try dive, you learn to use scuba equipment instead.', 'Try scuba diving', 'See the seabed from a submarine'],
     es: ['¿En qué se diferencia Sea Trek de un bautismo de buceo?', 'Tras las explicaciones del instructor, caminas por el fondo con un casco Sea Trek. El paseo bajo el agua dura unos 45 minutos. Cuenta también con la preparación del equipo y los traslados. En el bautismo aprendes a usar el equipo de buceo con botella.', 'Bautismo de buceo', 'Ver el fondo desde un submarino'],
