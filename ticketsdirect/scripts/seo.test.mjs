@@ -7,6 +7,34 @@ import {auditSEO} from '../admin/seo.mjs';
 import {archives} from '../src/lib/archives.mjs';
 import {formatDuration} from '../src/lib/catalog.mjs';
 import {seoPages} from '../src/content/seo-pages.mjs';
+import {germanTrips} from '../src/content/trips-de.mjs';
+import {tripGuidance} from '../src/content/trip-guidance.mjs';
+test('Las fichas alemanas tienen textos propios y se mantienen fuera del sitemap',()=>{
+ const pages=auditSEO({}).pages.filter(p=>p.lang==='de');
+ assert.equal(pages.filter(p=>p.listed).length,0);
+ const defaults=Object.values(germanTrips);
+ assert.equal(new Set(defaults.map(([name])=>name)).size,defaults.length);
+ for(const [name,description] of defaults){
+   assert(name.length<=65&&description.length>=70&&description.length<=160,name);
+   if(!fs.existsSync('src/data/management.json')){
+     assert(pages.some(x=>x.h1===name&&x.title===name&&x.description===description),name);
+   }
+ }
+});
+test('Cada respuesta editorial visible coincide con FAQPage y enlaza en su idioma',()=>{
+ const pages=auditSEO({}).pages;
+ let count=0;
+ for(const page of pages){
+   const html=fs.readFileSync('dist'+page.path+'index.html','utf8');
+   const part=html.split('<section class="trip-advice">')[1]?.split('</section>')[0];
+   if(!part)continue;
+   count++;
+   const faq=[...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m=>JSON.parse(m[1])).find(x=>x['@type']==='FAQPage');
+   if(page.types.length)assert(faq?.mainEntity.some(x=>part.includes('<h2>'+x.name+'</h2><p>'+x.acceptedAnswer.text+'</p>')),page.path);
+   for(const [,url] of part.matchAll(/href="([^"]+)"/g))assert(pages.some(x=>x.path===url&&x.lang===page.lang),url);
+ }
+ if(!fs.existsSync('src/data/management.json'))assert.equal(count,2*Object.keys(tripGuidance).length);
+});
 test('Las duraciones públicas respetan los minutos, límites y packs de días',()=>{
  const trips=[0.5,1,2,4,7,null].map((hours,id)=>({id,hours,taxonomies:{duration:[327],difficulty:[]},languages:[],duration:{unit:id===5?'days':'hours'}}));
  const groups=archives({terms:{activities:[],location:[]},trips});
