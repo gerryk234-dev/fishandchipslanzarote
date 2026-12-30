@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {germanOverviews} from "../content/overview-de.mjs";
 import {germanTrips} from "../content/trips-de.mjs";
 import {prepareFares} from "./fares.mjs";
 import path from "node:path";
@@ -26,8 +27,15 @@ export function loadCatalog(dataDir) {
   // separate outings, so no single number of continuous hours applies.
   const twoDayPacks = new Set([5759,5761,5668,5766,5780,5793,5789,5971,6027,6039]);
   for(const trip of raw.trips){
+    if(trip.id===4745 && typeof trip.overview?.en==='string'){
+      trip.overview.en=trip.overview.en.replace('<h3>Rancho Texas Park Interaction with Dolphins - SEO Optimized Description</h3>', '<h3>Meeting the dolphins at Rancho Texas</h3>');
+    }
     const de=germanTrips[trip.id];
     if(de){
+      const overview=germanOverviews[trip.id];
+      if(overview && trip.overview && !trip.overview.de){
+        trip.overview.de='<p>'+overview.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</p>';
+      }
       trip.name.de ||= de[0];
       trip.seo.de = {title:trip.name.de,description:de[1],...trip.seo.de};
     }

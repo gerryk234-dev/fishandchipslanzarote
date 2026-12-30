@@ -9,6 +9,21 @@ import {formatDuration} from '../src/lib/catalog.mjs';
 import {seoPages} from '../src/content/seo-pages.mjs';
 import {germanTrips} from '../src/content/trips-de.mjs';
 import {tripGuidance} from '../src/content/trip-guidance.mjs';
+import {germanOverviews} from '../src/content/overview-de.mjs';
+test('Cada excursión tiene un resumen propio en alemán',()=>{
+ const overviews=Object.values(germanOverviews);
+ assert.deepEqual(Object.keys(germanOverviews),Object.keys(germanTrips));
+ assert.equal(new Set(overviews).size,overviews.length);
+ if(fs.existsSync('src/data/management.json'))return;
+ const pages=auditSEO({}).pages.filter(p=>p.lang==='de');
+ for(const [id,summary] of Object.entries(germanOverviews)){
+   const page=pages.find(p=>p.title===germanTrips[id][0]);
+   assert(page && summary.length>120 && !/[<>]/.test(summary),id);
+   const html=fs.readFileSync('dist'+page.path+'index.html','utf8');
+   assert(html.includes('<p>'+summary.replaceAll('&','&amp;')+'</p>'),page.path);
+   assert(!html.includes('SEO Optimized Description'),page.path);
+ }
+});
 test('Las fichas alemanas tienen textos propios y se mantienen fuera del sitemap',()=>{
  const pages=auditSEO({}).pages.filter(p=>p.lang==='de');
  assert.equal(pages.filter(p=>p.listed).length,0);
