@@ -1295,8 +1295,14 @@ function tourGallery(lang, tour, category) {
   const arrow = (direction, label) => `<button type="button" class="rail-btn ${direction}" aria-label="${label}">
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
   </button>`;
+  // The browser may fetch the entire horizontal strip even with native lazy loading.
+  const thumbnail = (im, i) => {
+    const attrs = `"${esc(im.thumb)}" alt="${esc(im.alt || tour.name[lang])}" width="560" height="350" loading="lazy" decoding="async"`;
+    if (i <= 4) return `<img src=${attrs}>`;
+    return `<img data-near-src=${attrs}><noscript><img src=${attrs}></noscript>`;
+  };
   const photo = (im, i) => `<button type="button" class="g-photo" data-photo="${esc(im.src)}" data-thumb="${esc(im.thumb)}" aria-haspopup="dialog" aria-label="${open} ${i+1} / ${photos.length+1}">
-    <img ${i ? 'loading="lazy"' : 'class="g-main" fetchpriority="high"'} src="${esc(i ? im.thumb : im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${i ? 560 : im.w}" height="${i ? 350 : im.h}">
+    ${i ? thumbnail(im, i) : `<img class="g-main" fetchpriority="high" src="${esc(im.src)}" alt="${esc(im.alt || tour.name[lang])}" width="${im.w}" height="${im.h}">`}
   </button>`;
   return `<div class="gallery">
     <div class="g-cover">

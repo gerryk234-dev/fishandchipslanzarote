@@ -41,6 +41,9 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
     const gallery = h.split('<div class="gallery">')[1]?.split("</dialog>")[0] || "";
     const buttons = [...gallery.matchAll(/<button [^>]*data-photo="([^"]+)" data-thumb="([^"]+)"/g)];
     const images = galleries.get(p);
+    const deferred = gallery.split("<img data-near-src=").length - 1;
+    check(deferred === Math.max(0, images.length - 5) && gallery.split("<noscript><img src=").length - 1 === deferred, "Gallery thumbnail fallback " + p);
+    check(gallery.includes('class="g-main" fetchpriority="high"'), "Gallery priority " + p);
     check(gallery.includes('<dialog class="g-viewer"') && !gallery.includes('target="_blank"'), "Gallery viewer " + p);
     if (images.length > 1) {
       const [cover, rail] = gallery.split('<div class="g-rail" data-rail>');
