@@ -30,6 +30,35 @@ export function loadCatalog(dataDir) {
     if(trip.id===4745 && typeof trip.overview?.en==='string'){
       trip.overview.en=trip.overview.en.replace('<h3>Rancho Texas Park Interaction with Dolphins - SEO Optimized Description</h3>', '<h3>Meeting the dolphins at Rancho Texas</h3>');
     }
+    // The imported copy lost range separators. Only restore values confirmed
+    // by the other language, and keep variable transfer times open elsewhere.
+    for(const lang of ['en','es']){
+      for(const entry of trip.faqs?.[lang] || []){
+        if(!Array.isArray(entry) || typeof entry[1]!=='string') continue;
+        if(trip.id===4443 && lang==='en' && entry[1].includes('3035 minutes'))
+          entry[1]=entry[1].replace('3035 minutes','30–35 minutes');
+        if(!/\b1520 minutes?\b|\b1520 minutos?\b/i.test(entry[1]))continue;
+        if([4486,4513,4527,4529,4583,4585,4587].includes(trip.id) && lang==='en'){
+          entry[1]=entry[1].replace('1520','15–20');
+        }else if([4505,4535,4549,4581,4671].includes(trip.id)){
+          entry[1]=lang==='es'?'El tiempo hasta el puerto depende del punto de recogida. Consulta el horario de traslado de tu alojamiento antes de salir.':'The journey to the harbour depends on your pick-up point. Check the transfer time for your accommodation before setting off.';
+        }
+      }
+    }
+    // The imported overview and the itinerary name different departure ports.
+    // Keep operational pick-up data untouched pending operator confirmation.
+    if(trip.id===4549){
+      if(trip.overview.en?.includes('from the picturesque Marina Rubicón')){
+        trip.overview.en='<p>Spend four hours on a catamaran trip to the beaches of Papagayo. When the boat anchors in the bay, you can paddle a kayak, try stand-up paddleboarding or explore the water with a snorkel. Back on deck, the crew serves tapas and drinks.</p><p>Check your ticket for the departure harbour and the meeting point for your transfer. If you plan to travel independently, confirm the boarding location before leaving your accommodation.</p>';
+      }
+      if(trip.overview.es?.includes('Watersports.Take')){
+        trip.overview.es='<p>El catamarán navega hacia las playas de Papagayo en una salida de cuatro horas. Cuando fondea en la bahía, puedes salir en kayak, probar el paddle surf o explorar el fondo con gafas y tubo. La tripulación sirve tapas y bebidas a bordo.</p><p>Comprueba en el billete el puerto de embarque y el punto de recogida del traslado. Si vas por tu cuenta, confirma el lugar de salida antes de desplazarte.</p>';
+      }
+      for(const lang of ['en','es']){
+        const first=trip.itinerary?.[lang]?.[0];
+        if(first?.text?.includes('Puerto Calero'))first.text=lang==='es'?'Confirma el horario y el punto de recogida para el traslado al catamarán. Consulta el puerto de salida en tu billete.':'Confirm the time and meeting point for the transfer to your catamaran. Check the departure harbour on your ticket.';
+      }
+    }
     const de=germanTrips[trip.id];
     if(de){
       const overview=germanOverviews[trip.id];

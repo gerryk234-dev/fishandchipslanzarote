@@ -26,8 +26,8 @@ export const tripGuidance = {
     related: ['lanzarote-grand-tour','half-day-volcanoes-tour-2']
   },
   'boat-cruise-watersports': {
-    en: ["What can our group do during the stop at Papagayo?","The four-hour cruise from Marina Rubicón gives you a choice of kayaking, paddleboarding and snorkelling. The banana boat and Crazy Donut rides are for ages eight and up. If you prefer to stay aboard, you can have tapas and a drink on deck.","Cruise with a barbecue","Catamaran for up to 12 guests"],
-    es: ["¿Qué podemos hacer durante la parada en Papagayo?","El crucero de cuatro horas sale de Marina Rubicón. Puedes elegir entre kayak, paddle surf y esnórquel. Para subir a la banana o al Crazy Donut hay que tener al menos ocho años. También puedes quedarte en cubierta para tomar algo y probar las tapas.","Crucero con barbacoa","Catamarán de hasta 12 personas"],
+    en: ["What can our group do during the stop at Papagayo?","The four-hour cruise gives you a choice of kayaking, paddleboarding and snorkelling. The banana boat and Crazy Donut rides are for ages eight and up. If you prefer to stay aboard, you can have tapas and a drink on deck.","Cruise with a barbecue","Catamaran for up to 12 guests"],
+    es: ["¿Qué podemos hacer durante la parada en Papagayo?","Durante el crucero de cuatro horas puedes elegir entre kayak, paddle surf y esnórquel. Para subir a la banana o al Crazy Donut hay que tener al menos ocho años. También puedes quedarte en cubierta para tomar algo y probar las tapas.","Crucero con barbacoa","Catamarán de hasta 12 personas"],
     related: ["chillout-cruise-playa-blanca","boat-cruise-watersports-2"]
   },
   '40-minute-jet-ski-tour-an-unforgettable-lanzarote-adventure': {
@@ -71,8 +71,8 @@ export const tripGuidance = {
     related: ["rancho-texas-animal-splash-park-entry","aqualava-playa-blanca"]
   },
   'chillout-cruise-playa-blanca': {
-    en: ["Where should I go to join the Chillout Cruise?","Go directly to Playa Blanca harbour using the meeting details on your ticket. You arrange your own transport to and from the harbour. The four-hour trip takes you to Papagayo Bay for water activities and a barbecue lunch.","Catamaran with pick-up","Watersports from Marina Rubicón"],
-    es: ["¿Dónde embarco para el crucero Chillout?","Ve directamente al puerto de Playa Blanca siguiendo las indicaciones del billete. Organiza por tu cuenta tanto la ida al puerto como la vuelta. La salida de cuatro horas incluye actividades acuáticas en la bahía de Papagayo y una barbacoa.","Catamarán con recogida","Deportes acuáticos desde Marina Rubicón"],
+    en: ["Where should I go to join the Chillout Cruise?","Go directly to Playa Blanca harbour using the meeting details on your ticket. You arrange your own transport to and from the harbour. The four-hour trip takes you to Papagayo Bay for water activities and a barbecue lunch.","Catamaran with pick-up","Papagayo water sports cruise"],
+    es: ["¿Dónde embarco para el crucero Chillout?","Ve directamente al puerto de Playa Blanca siguiendo las indicaciones del billete. Organiza por tu cuenta tanto la ida al puerto como la vuelta. La salida de cuatro horas incluye actividades acuáticas en la bahía de Papagayo y una barbacoa.","Catamarán con recogida","Deportes acuáticos en Papagayo"],
     related: ["i-love-papagayo-catamaran-cruise","boat-cruise-watersports"]
   },
   'try-dive-jetski': {
@@ -101,8 +101,8 @@ export const tripGuidance = {
     related: ["short-south-tour-volcano","lanzarote-grand-tour"]
   },
   'boat-cruise-watersports-2': {
-    en: ["Is the jet ski included on the 12-person catamaran?","The four-hour cruise includes kayaks, paddleboards, snorkelling equipment, the banana boat and the Crazy Donut. A 20-minute jet ski ride for two carries a separate charge. Check availability before adding it to your day.","Compare the Marina Rubicón cruise","Book a separate jet ski session"],
-    es: ["¿La moto de agua está incluida en el catamarán de 12 plazas?","El crucero de cuatro horas incluye kayak, paddle surf, equipo de esnórquel, banana y Crazy Donut. La salida de 20 minutos en moto de agua para dos tiene un coste adicional. Consulta la disponibilidad si quieres añadirla.","Comparar la salida de Marina Rubicón","Reservar la moto por separado"],
+    en: ["Is the jet ski included on the 12-person catamaran?","The four-hour cruise includes kayaks, paddleboards, snorkelling equipment, the banana boat and the Crazy Donut. A 20-minute jet ski ride for two carries a separate charge. Check availability before adding it to your day.","Compare the Papagayo cruise","Book a separate jet ski session"],
+    es: ["¿La moto de agua está incluida en el catamarán de 12 plazas?","El crucero de cuatro horas incluye kayak, paddle surf, equipo de esnórquel, banana y Crazy Donut. La salida de 20 minutos en moto de agua para dos tiene un coste adicional. Consulta la disponibilidad si quieres añadirla.","Comparar el crucero a Papagayo","Reservar la moto por separado"],
     related: ["boat-cruise-watersports","jet-ski-lanzarote-20-minute-express-jet-ski-rental"]
   },
   'half-day-volcanoes-tour-2': {

@@ -10,6 +10,17 @@ import {seoPages} from '../src/content/seo-pages.mjs';
 import {germanTrips} from '../src/content/trips-de.mjs';
 import {tripGuidance} from '../src/content/trip-guidance.mjs';
 import {germanOverviews} from '../src/content/overview-de.mjs';
+test('Las preguntas importadas no muestran intervalos de minutos concatenados',()=>{
+ if(fs.existsSync('src/data/management.json'))return;
+ const pages=auditSEO({}).pages;
+ for(const p of pages){
+   const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
+   assert.doesNotMatch(html,/\b(?:1520|3035) (?:minutes|minutos)\b/i,p.path);
+   if(p.id.includes('boat-cruise-watersports/')||p.id.includes('crucero-en-barco-deportes-acuaticos/')){
+     assert.doesNotMatch(html,/Marina Rubicón|SEO Optimized Description/i,p.path);
+   }
+ }
+});
 test('Cada excursión tiene un resumen propio en alemán',()=>{
  const overviews=Object.values(germanOverviews);
  assert.deepEqual(Object.keys(germanOverviews),Object.keys(germanTrips));
