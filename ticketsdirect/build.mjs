@@ -1026,39 +1026,61 @@ function finder(lang, listing = false) {
 }
 
 
-// Calm, high-legibility hero (designed for travellers aged 40–60+): a single
-// strong photo, a large visible headline, a plain-language intro, the search
-// box and trust stats — no autoplay, rotation or motion.
+const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
+
 function homeHero(lang) {
   const L = T[lang];
-  const popular = bookableIn(lang).sort(byPopularity);
-  const hero = popular.find((t) => t.images.length)?.images[0];
-  const eyebrow = {
-    en: `Local agency · since ${site.foundingYear}`,
-    es: `Agencia local · desde ${site.foundingYear}`,
-    de: `Lokale Agentur · seit ${site.foundingYear}`,
+  const [heading, prev, next, adult] = {
+    en: ["Excursions in", "Previous experience", "Next experience", "per adult"],
+    es: ["Excursiones en", "Experiencia anterior", "Experiencia siguiente", "por adulto"],
+    de: ["Ausflüge auf", "Vorheriges Erlebnis", "Nächstes Erlebnis", "pro Erwachsenem"],
   }[lang];
-  const founded = { en: "founded in Lanzarote", es: "fundada en Lanzarote", de: "gegründet auf Lanzarote" }[lang];
-  const officesLabel = {
-    en: `offices in ${resorts.length} resorts`,
-    es: `oficinas en ${resorts.length} zonas`,
-    de: `Büros in ${resorts.length} Orten`,
-  }[lang];
-  const chips = ["family", "couples", "adventure", "island-hop", "rainy-day"];
-  return `<section class="hero"><div class="wrap hero-grid">
-  <div class="hero-copy">
-    <p class="eyebrow">${esc(eyebrow)}</p>
-    <h1>${esc(L.heroTitle)}</h1>
-    <p class="lead">${esc(L.heroLead(tours.length))}</p>
-    ${finder(lang)}
-    <p class="hero-chips">${chips.map((k) => `<a href="${url(lang, "tours")}?tag=${k}">${esc(L.filters[k])}</a>`).join("")}</p>
+  const buttons = [];
+  const cards = experiences.map((item, i) => {
+    const { slug, src, width, height, colour, focus } = item;
+    const t = bookingForLanguage(tourBy[slug], lang);
+    if (!t.price || (lang === "es" && !t.hasEs) || !fs.existsSync(path.join(previewRoot||path.join(here, "src"), src))) {
+      throw new Error(`Check featured trip and image: ${lang}/${slug}`);
+    }
+    const [tag, title, first, accent, text, action] = item[lang].map(esc);
+    const minutes = item.minutes || (!t.duration?.period && t.duration?.minutes);
+    const duration = minutes ? dur(lang, { duration: { period: minutes, unit: "minutes" } }) : dur(lang, t);
+    const unit = unitLabel(lang, t) || adult;
+    buttons.push(`<button type="button" aria-controls="experience-${i}" aria-pressed="false"><span aria-hidden="true">${String(i+1).padStart(2, "0")}</span>${tag}</button>`);
+    return `<article id="experience-${i}" class="experience" data-slug="${slug}" data-src="${esc(src)}"
+      style="--wash:${colour};--focus:${focus}%;--photo-w:${width}px;--photo-h:${height}px" ${i ? "hidden" : ""}>
+      <div class="experience-media" aria-hidden="true">
+        <img width="${width}" height="${height}" alt="" fetchpriority="high">
+        ${i ? "" : `<noscript><img src="${esc(src)}" width="${width}" height="${height}" alt=""></noscript>`}
+      </div>
+      <div class="experience-copy">
+        <p class="experience-label">${title} &nbsp; / &nbsp; ${esc(duration)}</p>
+        <h2 class="sr">${first} ${accent}</h2>
+        <p class="sr">${text}</p>
+        <div class="experience-offer">
+          <a class="btn" href="${url(lang, "tour", slug)}">${action}<span aria-hidden="true">→</span></a>
+          <span><strong>${L.from} ${price(lang, t.price)}</strong> ${esc(unit)}</span>
+        </div>
+      </div>
+    </article>`;
+  }).join("\n");
+  const quick = ["Timanfaya", "La Graciosa", { es:"Delfines", en:"Dolphins", de:"Delfine" }[lang]];
+  return `<section class="experiences" aria-label="${esc(L.nav.excursions)}">
+  <div class="experience-stage" aria-live="polite">${cards}</div>
+  <div class="home-finder wrap">
+    <div class="island-search">
+      <h1>${heading} <em>Lanzarote</em></h1>
+      ${finder(lang)}
+      <div class="quick-trips">${quick.map(q => `<a href="${url(lang,"tours")}?q=${encodeURIComponent(q)}">${q}</a>`).join("")}</div>
+    </div>
   </div>
-  <div class="hero-card">
-    ${hero ? `<img class="hero-photo" src="${esc(hero.src)}" alt="${esc(hero.alt)}" width="${hero.w}" height="${hero.h}" fetchpriority="high">` : `<div class="hero-art"></div>`}
-    <div class="hero-stat"><strong>${site.foundingYear}</strong><span>${esc(founded)}</span></div>
-    <div class="hero-stat s2"><strong>${site.officeCount}</strong><span>${esc(officesLabel)}</span></div>
+  <div class="experience-controls wrap" hidden>
+    <button type="button" data-step="-1" aria-label="${prev}">←</button>
+    <div class="experience-list">${buttons.join("")}</div>
+    <button type="button" data-step="1" aria-label="${next}">→</button>
   </div>
-</div></section>`;
+</section>
+<script>${heroScript}</script>`;
 }
 
 function areaTripCard(lang, item, trip, first) {
