@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {changeSEO,seoRoutes} from '../src/lib/seo.mjs';
 import {auditSEO} from '../admin/seo.mjs';
 import {archives} from '../src/lib/archives.mjs';
-import {formatDuration} from '../src/lib/catalog.mjs';
+import {formatDuration,loadCatalog} from '../src/lib/catalog.mjs';
 import {seoPages} from '../src/content/seo-pages.mjs';
 import {germanTripDetails} from '../src/content/trip-details-de.mjs';
 test('Las traducciones respetan los cambios de respuesta y la edición del panel',()=>{
@@ -106,6 +106,28 @@ test('Las fichas alemanas tienen textos propios y se mantienen fuera del sitemap
      assert(pages.some(x=>x.h1===name&&x.title===name&&x.description===description),name);
    }
  }
+});
+test('Las respuestas traducidas se muestran completas y coinciden con FAQPage',()=>{
+ if(fs.existsSync('src/data/management.json'))return;
+ const pages=auditSEO({}).pages.filter(p=>p.lang==='de');
+ const catalog=loadCatalog('src/data');
+ const esc=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ let count=0;
+ for(const trip of [...catalog.tours,...catalog.enquiryTours]){
+   const page=pages.find(p=>p.title===trip.name.de);
+   assert(page,trip.slug);
+   const html=fs.readFileSync('dist'+page.path+'index.html','utf8');
+   const faqs=[...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)]
+     .map(m=>JSON.parse(m[1])).filter(x=>x['@type']==='FAQPage').flatMap(x=>x.mainEntity);
+   for(const [i,[q,a]] of trip.faqs.de.entries()){
+     const [original,answer]=trip.faqs.en[i];
+     if(q===original&&a===answer)continue;
+     count++;
+     assert(html.includes('<summary>'+esc(q)+'</summary><p>'+esc(a)+'</p>'),page.path+' '+q);
+     assert(faqs.some(x=>x.name===q&&x.acceptedAnswer?.text===a),page.path+' '+q);
+   }
+ }
+ assert(count>0);
 });
 test('Cada respuesta editorial visible coincide con FAQPage y enlaza en su idioma',()=>{
  const pages=auditSEO({}).pages;
