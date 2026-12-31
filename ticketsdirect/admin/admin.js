@@ -1265,6 +1265,7 @@ async function checkOperations(){
 }
 async function handle(str){
  const [action,a,b,c]=str.split(':');
+ if(action==='frame')return editFrame(a);
  if(action==='carousel')return manageHero(a);
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
@@ -1331,6 +1332,99 @@ if(modal){
 }
 
 
+async function editFrame(slug){
+ const page={id:'home',name:'Portada',slides:db.sections.hero};
+ const slide=page.slides.find(x=>x.id===slug);
+ if(!slide)throw Error('Actualiza la portada antes de editar.');
+ const id='@frame/'+page.id+'/'+slug;
+ const model=await api('editor',{kind:'hero',id});
+ if(model.version!==db.version||model.src!==slide.image)throw Error('Hay cambios nuevos. Actualiza el panel antes de editar.');
+ const values=structuredClone(model.values);
+ let device=matchMedia('(max-width:800px)').matches?'mobile':'desktop',drag;
+ dialog('Ajustar encuadre',page.name+' · '+slide.label,`<div class="frame-editor">
+   <div class="frame-devices" role="group" aria-label="Vista previa">
+    <button type="button" data-device="desktop">Ordenador</button><button type="button" data-device="mobile">Móvil</button>
+   </div>
+   <div class="frame-stage"><div class="frame-window">
+    <img src="${esc(model.src)}" alt="${esc(slide.label)}" draggable="false">
+   </div></div>
+   <p class="frame-help">Arrastra la imagen para moverla. Aumenta el zoom para tener más margen.</p>
+   <div class="frame-controls">${[['zoom','Zoom'],['x','Horizontal'],['y','Vertical']].map(([key,title])=>
+     `<label>${title}<input type="range" min="${key==='zoom'?100:0}" max="${key==='zoom'?250:100}" step="1" data-frame="${key}"><output></output></label>`
+   ).join('')}</div>
+   <div class="frame-footer"><small></small><button type="button" data-reset-frame>${icon('RotateCcw')} Restablecer</button></div>
+ </div>`,async()=>{
+   if(!dirty)throw Error('Mueve la foto o ajusta el zoom antes de guardar.');
+   await api('update',{kind:'hero',id,version:model.version,changes:{src:model.src,...values}});
+ },'Guardar encuadre');
+ const root=$('.frame-editor'),box=root.querySelector('.frame-window'),img=box.querySelector('img');
+ const buttons=root.querySelectorAll('[data-device]'),reset=root.querySelector('[data-reset-frame]');
+ const sliders=root.querySelectorAll('[data-frame]');
+ const submit=$('#form [type=submit]');
+ const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.zoom===b.zoom;
+ const hasChanges=()=>Object.keys(values).some(key=>!same(values[key],model.values[key]));
+ function space(){
+   const w=box.clientWidth,h=box.clientHeight;
+   const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*values[device].zoom/100;
+   return {x:Math.max(0,img.naturalWidth*scale-w),y:Math.max(0,img.naturalHeight*scale-h)};
+ }
+ function draw(){
+   const v=values[device],pos=v.x+'% '+v.y+'%';
+   img.style.objectPosition=img.style.transformOrigin=pos;
+   img.style.transform='scale('+v.zoom/100+')';
+   const room=img.naturalWidth?space():{x:0,y:0};
+   for(const input of sliders){
+     const key=input.dataset.frame;
+     input.value=v[key];
+     input.nextElementSibling.textContent=v[key]+' %';
+     input.disabled=key!=='zoom'&&room[key]<.5;
+   }
+   for(const btn of buttons){
+     const key=btn.dataset.device;
+     btn.setAttribute('aria-pressed',String(key===device));
+     btn.classList.toggle('changed',!same(values[key],model.values[key]));
+   }
+   reset.disabled=same(v,model.defaults[device]);
+   dirty=hasChanges();
+   submit.disabled=!dirty||!img.naturalWidth;
+ }
+ function select(key){
+   drag=null;device=key;
+   const [w,h]=model.sizes[key];
+   box.style.aspectRatio=w+' / '+h;
+   box.style.maxWidth=Math.min(680,270*w/h)+'px';
+   root.querySelector('small').textContent=key==='mobile'?'Móvil · hasta 800 px':'Ordenador · más de 800 px';
+   reset.setAttribute('aria-label','Restablecer solo el encuadre de '+(key==='mobile'?'móvil':'ordenador'));
+   draw();
+ }
+ for(const btn of buttons)btn.onclick=()=>select(btn.dataset.device);
+ reset.onclick=()=>{values[device]={...model.defaults[device]};draw()};
+ // The shared form otherwise marks even a return to the initial value as dirty.
+ $('#form').oninput=e=>{
+   const key=e.target.dataset.frame;
+   if(key){values[device][key]=Number(e.target.value);draw()}
+ };
+ box.onpointerdown=e=>{
+   if(busy||!img.naturalWidth||!e.isPrimary||e.button!==0)return;
+   e.preventDefault();box.setPointerCapture(e.pointerId);
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:{...values[device]},room:space()};
+   box.classList.add('moving');
+ };
+ box.onpointermove=e=>{
+   if(!drag||drag.id!==e.pointerId||busy)return;
+   for(const [key,at] of [['x',e.clientX],['y',e.clientY]]){
+     if(drag.room[key]<.5)continue;
+     const percent=drag.start[key]-100*(at-drag[key])/drag.room[key];
+     values[device][key]=Math.max(0,Math.min(100,Math.round(percent)));
+   }
+   draw();
+ };
+ box.onlostpointercapture=()=>{drag=null;box.classList.remove('moving')};
+ img.onload=draw;
+ img.onerror=()=>{if(root.isConnected)report(Error('No se pudo cargar la foto para encuadrarla.'))};
+ select(device);
+}
+
 function heroPage(){
  const slides=db.sections.hero;
  return heading('Portada','Carrusel de excursiones · '+slides.length+' imágenes',button('Gestionar carrusel','carousel','Images','primary'))+
@@ -1340,7 +1434,7 @@ function heroPage(){
   <div class="hero-published">${slides.map(({id,image,label,hint},i)=>`<article>
    <div class="hero-preview"><img src="${esc(image)}" alt="" loading="lazy"><span class="photo-num">${i+1}</span></div>
    <strong>${esc(label)}</strong><small>${esc(hint)}</small>
-   <div>${button('Cambiar foto','carousel:'+id,'Images')}${button('Textos','edit:hero:'+id,'Pencil')}</div>
+   <div>${button('Cambiar foto','carousel:'+id,'Images')}${button('Textos','edit:hero:'+id,'Pencil')}${button('Encuadre','frame:'+id,'SlidersHorizontal')}</div>
   </article>`).join('')}</div>
  </section>`;
 }

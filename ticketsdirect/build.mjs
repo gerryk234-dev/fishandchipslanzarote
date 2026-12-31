@@ -12,6 +12,7 @@ import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/picku
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
 import { applyPages, applySchedule, galleryPhotos } from "./src/lib/management.mjs";
+import {frameStyles} from './src/lib/hero-framing.mjs';
 import {heroCatalogue} from './src/lib/hero-editor.mjs';
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
@@ -1070,7 +1071,7 @@ function homeHero(lang) {
     </article>`;
   }).join("\n");
   const quick = ["Timanfaya", "La Graciosa", { es:"Delfines", en:"Dolphins", de:"Delfine" }[lang]];
-  return `<section class="experiences" aria-label="${esc(L.nav.excursions)}">
+  return `${frameStyles(C.panel,'home',heroSlides)}<section class="experiences" aria-label="${esc(L.nav.excursions)}">
   <div class="experience-stage" aria-live="polite">${cards}</div>
   <div class="home-finder wrap">
     <div class="island-search">

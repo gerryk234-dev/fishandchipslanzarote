@@ -79,7 +79,15 @@ function snapshot(){
 }
 const plain=s=>String(s||'').replace(/<\/(p|h\d|li)>|<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim();
 const lang={es:'Español',en:'Inglés',de:'Alemán'};
+import {frameEditor,saveFrame} from '../src/lib/hero-framing.mjs';
+function frameTarget(id){
+ const [,scope,slug,...rest]=id.split('/');
+ valid(!rest.length&&slug&&scope);
+ const slides=scope==='home'?carousel.slides:null;
+ return [panel,scope,slides?.find(x=>x.slug===slug)];
+}
 function editor(kind,id){
+ if(kind==='hero'&&typeof id==='string'&&id.startsWith('@frame/'))return {...frameEditor(...frameTarget(id)),version:rev()};
  if(kind==='hero'&&id==='@carousel')return {...heroEditor(carousel),version:rev()};
  valid(Object.hasOwn(groups,kind));
  const fresh=id==='new'&&['trip','review','pickup','cities','resorts'].includes(kind);
@@ -235,6 +243,7 @@ function parseField(f,input){
 function isDay(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s}
 function update({kind,id,changes}){
   valid(typeof id==='string'&&typeof kind==='string'&&Object.hasOwn(groups,kind)&&!Object.hasOwn(Object.prototype,id));
+  if(kind==='hero'&&id.startsWith('@frame/'))return saveFrame(...frameTarget(id),changes);
   if(kind==='hero'&&id==='@carousel')return saveHero(panel,carousel,changes?.slides);
   const {fields,title}=editor(kind,id);
   const edit={};

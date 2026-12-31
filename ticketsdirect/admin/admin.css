@@ -339,3 +339,30 @@ nav [data-page=places]{padding-left:39px}
  #form:has(.hero-grid-edit) .modalfoot button{padding:10px;font-size:13px}
 }
 @media(max-width:355px){.hero-grid-edit{grid-template-columns:1fr}}
+
+/* Hero framing is scoped to the editor. */
+.hero-published button[data-action^="frame:"]{width:100%;margin-top:4px;justify-content:center;color:var(--sea)}
+.frame-editor{padding-top:16px}
+.frame-devices{display:flex;gap:4px;margin:0 auto 14px;padding:4px;border-radius:12px;width:fit-content;background:var(--soft)}
+.frame-devices button{position:relative;min-width:120px;justify-content:center;background:transparent;border:none;padding:9px 18px}
+.frame-devices button[aria-pressed=true]{color:white;background:var(--deep)}
+.frame-devices .changed::after{content:"";position:absolute;right:7px;top:7px;border-radius:50%;width:6px;height:6px;background:#f69643}
+.frame-stage{display:flex;align-items:center;justify-content:center;background:#eaf0f1;border-radius:12px;overflow:hidden}
+.frame-window{position:relative;width:100%;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:var(--deep)}
+.frame-window.moving{cursor:grabbing}
+.frame-window img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.frame-window.moving:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 33.15%,#fffb 33.33%,transparent 33.5%,transparent 66.5%,#fffb 66.67%,transparent 66.85%),linear-gradient(transparent 33%,#fffb 33.33%,transparent 33.66%,transparent 66.33%,#fffb 66.67%,transparent 67%)}
+.frame-help{font-size:13px;color:var(--muted);margin:12px 0}
+.frame-controls label{display:grid;grid-template-columns:84px minmax(0,1fr) 54px;gap:10px;align-items:center;margin:0;font-size:14px}
+.frame-controls output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.frame-controls input[type=range]{accent-color:var(--sea);border:none;margin:0;padding:0;min-width:0;height:39px;cursor:pointer}
+.frame-controls input:disabled{opacity:.55;cursor:default}
+.frame-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:8px}
+.frame-footer button{font-size:13px;padding:7px 10px}
+#form:has(.frame-editor) .modalhead small{display:block;max-height:3em;overflow:auto}
+@media(max-width:480px){
+ .frame-devices button{min-width:100px;font-size:13px}
+ .frame-controls label{grid-template-columns:69px minmax(0,1fr) 44px;gap:7px;font-size:13px}
+ #form:has(.frame-editor) .modalfoot button{padding:10px 12px;font-size:13px}
+ .frame-footer small{font-size:12px}
+}
