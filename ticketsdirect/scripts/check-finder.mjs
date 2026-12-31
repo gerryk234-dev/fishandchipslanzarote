@@ -24,11 +24,12 @@ for (const lang of ["/", "/es/", "/de/"]) {
   }
   assert(hero.includes('class="experience-stage"') && hero.includes('class="experience-controls wrap"'));
   const banners = [...hero.matchAll(/<article id="(experience-\d+)" class="experience" data-slug="([^"]+)" data-src="([^"]+)"/g)];
-  assert(banners.length > 1, lang + " panorama must contain multiple experiences");
+  assert(banners.length >= 1, lang + " panorama must contain an experience");
+  assert.equal(new Set(banners.map(b=>b[2])).size,banners.length,lang+" duplicate slides");
   for (const [,id,slug,src] of banners) {
     assert(hero.includes('aria-controls="'+id+'"'), id);
     assert(trips.some(t=>t.slug===slug), slug);
-    assert(fs.existsSync("dist"+src), src);
+    assert(fs.existsSync("dist"+src) || (process.env.DEPLOY_PREVIEW==="1" && /^\/assets\/img\/panel\/[a-f0-9-]{36}\.webp$/.test(src)), src);
   }
   const quick = hero.match(/<div class="quick-trips">([\s\S]*?)<\/div>/)?.[1] || "";
   const links = [...quick.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];

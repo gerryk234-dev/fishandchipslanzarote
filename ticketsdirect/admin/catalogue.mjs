@@ -6,6 +6,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {loadCatalog,formatDuration} from '../src/lib/catalog.mjs';
 import {applyPages,applySchedule,copyBlocks,galleryPhotos} from '../src/lib/management.mjs';
+import {heroCatalogue,heroEditor,saveHero} from '../src/lib/hero-editor.mjs';
 import {experiences} from '../src/content/experiences.mjs';
 import {guides} from '../src/content/guides.mjs';
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
@@ -18,6 +19,7 @@ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Atlantic/Canary'});
 const pages={experiences,guides,reviews:data('reviews'),promo:data('promo'),posts:data('posts').posts,
   reels:data('reels').items,legalPages:data('legal').pages};
 applyPages(panel,pages);
+const carousel=heroCatalogue(C,experiences);
 const departures=data('departures');
 applySchedule(C,departures,links);
 const options=list=>list.map(x=>[x.slug,x.name.es||x.name]);
@@ -27,7 +29,7 @@ const tree=destinationTree(C);
 const groups={
   standards:[{id:'main',name:'Tarifas estándar y extras'}],
   categories:C.categories,...tree,offices:C.offices,
-  hero:experiences,guides,posts:pages.posts,reels:pages.reels,legal:pages.legalPages,
+  hero:carousel.slides,guides,posts:pages.posts,reels:pages.reels,legal:pages.legalPages,
   site:[C.site],promo:[pages.promo],trip:rows,
   review:Object.entries(panel.review||{}).map(([id,e])=>({...e,id})),
   pickup:Object.entries(panel.pickup||{}).map(([id,e])=>({...e,id}))
@@ -35,6 +37,7 @@ const groups={
 const key=x=>String(x.slug?.en||x.slug||x.id||'main');
 function info(kind,x){
  const id=key(x);
+ if(kind==='hero')return {id,label:carousel.options.get(id).name,image:x.src,hint:x.es[0]+' · '+x.es[1]};
  if(Object.hasOwn(tree,kind)){
    const {label,city,zone,wp,ref}=x;
    const parent=tree.cities.find(c=>c.id===city).label;
@@ -77,6 +80,7 @@ function snapshot(){
 const plain=s=>String(s||'').replace(/<\/(p|h\d|li)>|<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll('&nbsp;',' ').trim();
 const lang={es:'Español',en:'Inglés',de:'Alemán'};
 function editor(kind,id){
+ if(kind==='hero'&&id==='@carousel')return {...heroEditor(carousel),version:rev()};
  valid(Object.hasOwn(groups,kind));
  const fresh=id==='new'&&['trip','review','pickup','cities','resorts'].includes(kind);
  const x=fresh?{}:groups[kind].find(t=>key(t)===id);
@@ -231,6 +235,7 @@ function parseField(f,input){
 function isDay(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s}
 function update({kind,id,changes}){
   valid(typeof id==='string'&&typeof kind==='string'&&Object.hasOwn(groups,kind)&&!Object.hasOwn(Object.prototype,id));
+  if(kind==='hero'&&id==='@carousel')return saveHero(panel,carousel,changes?.slides);
   const {fields,title}=editor(kind,id);
   const edit={};
   for(const [k,v] of Object.entries(changes)){
@@ -337,6 +342,7 @@ function persist(req){
   }
   // prior is a generated directory in the private preview, never a source folder.
   try{fs.rmSync(prior,{recursive:true,force:true})}catch{}
+  if(req.action==='media')return {saved:true,version:rev(),image:panel.media[0]};
   return {saved:true};
 }
 try{

@@ -97,7 +97,7 @@ function render(){
   }).catch(()=>{root.textContent='No se pudo cargar FareHarbor. Recarga el panel.'});
   return;
  }
- const page=({home,trip:trips,rates:trips,standards:standardsPage,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,media:library,payments:paymentsPage})[active]||section;
+ const page=({home,trip:trips,rates:trips,standards:standardsPage,bookings,tickets:ticketLibrary,office:officePage,clients,calendar,history:historyView,hero:heroPage,media:library,payments:paymentsPage})[active]||section;
  $('#view').innerHTML=page();wire();
  if(active==='home')mountReports($('#reports'),db.reports,env);
 }
@@ -139,8 +139,8 @@ function home(){
  <div class="chart">${dates.map((d,i)=>`<button data-action="date:${d}" title="${fmt(d)} · ${counts[i]} excursiones"><b>${counts[i]}</b><span style="height:${Math.max(3,counts[i]/max*125)}px"></span><small>${i?fmt(d,{weekday:'short',day:'numeric'}):'Hoy'}</small></button>`).join('')}</div></div></section>
  <section class="card"><div class="pad">${cardHead('Para revisar')}<div class="checks">
  ${[['Reservas pendientes',pending.length,'bookings/pending','Tickets'],['Sin próximas fechas',list.filter(t=>selling(t)==='nodates').length,'trip/nodates','CalendarDays'],['Bajo consulta',list.filter(t=>selling(t)==='request').length,'trip/request','CircleHelp'],['Ventas en pausa',list.filter(t=>t.paused).length,'trip/paused','Clock3']].map(([s,n,k,i])=>`<a href="#${k}">${icon(i)}${s}<b>${n}</b>${icon('ChevronRight')}</a>`).join('')}</div></div></section></div>
- <section class="card pad">${cardHead('Excursiones destacadas','trip','Ver catálogo')}
- <div class="features">${db.sections.hero.slice(0,4).map(h=>list.find(t=>t.slug===h.id)).filter(Boolean).map(t=>`<button data-action="edit:trip:${t.slug}"><img src="${esc(t.photo)}" alt=""><strong>${esc(t.name)}</strong><small>${esc(t.duration)} · Desde ${money(t.price)}</small></button>`).join('')}</div></section>
+ <section class="card pad">${cardHead('Excursiones destacadas','hero','Gestionar portada')}
+ <div class="features">${db.sections.hero.slice(0,4).map(h=>{const t=list.find(t=>t.slug===h.id);return t&&{...t,photo:h.image}}).filter(Boolean).map(t=>`<button data-action="edit:trip:${t.slug}"><img src="${esc(t.photo)}" alt=""><strong>${esc(t.name)}</strong><small>${esc(t.duration)} · Desde ${money(t.price)}</small></button>`).join('')}</div></section>
  <section class="card pad">${cardHead('Últimas reservas','bookings')}${bookingList(db.bookings.slice(0,5))}</section>
  <p class="fine">Datos de prueba de ${env}. Calendario importado el ${fmt(db.imported,{dateStyle:'long'})}. Consulta los pagos y su entorno en Pagos.</p>`;
 }
@@ -398,7 +398,7 @@ function calendarList(){
  return lines.length?table(['Excursión y modalidad','Hora','Libres / cupo','Reservadas','Retenidas','Estado',''],lines.join('')):empty('Sin salidas programadas para este día.');
 }
 const descriptions={
- hero:'Textos de las experiencias destacadas en la portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',cities:'Organiza las zonas y sus destinos. Pulsa el nombre para editar o el número de zonas para abrirlas.',resorts:'Cada zona pertenece a una ciudad. Las zonas nuevas sirven para clasificar destinos. Las recogidas se configuran por separado.',places:'Elige una ciudad y una zona para cada destino. Las recogidas y los itinerarios se conservan.'
+ hero:'Textos del carrusel por idioma. Para cambiar la excursión o la foto usa Gestionar carrusel en Portada.',pickup:'Puntos de encuentro y recogida asignados a cada excursión.',review:'Añade únicamente opiniones reales con su autor y fuente.',promo:'Anuncio de código promocional. Por sí solo no aplica descuentos en el pago.',offices:'Direcciones, teléfonos y horarios de los puntos de venta.',site:'Identidad, datos de contacto y redes sociales.',guides:'Titulares, introducciones, SEO y bloques de texto de las guías.',posts:'Títulos, SEO y bloques de texto. Se conservan las galerías y los enlaces.',legal:'Títulos y bloques sencillos de las páginas legales.',reels:'Títulos de los vídeos asociados al catálogo.',categories:'Nombres, introducciones y SEO de las categorías.',cities:'Organiza las zonas y sus destinos. Pulsa el nombre para editar o el número de zonas para abrirlas.',resorts:'Cada zona pertenece a una ciudad. Las zonas nuevas sirven para clasificar destinos. Las recogidas se configuran por separado.',places:'Elige una ciudad y una zona para cada destino. Las recogidas y los itinerarios se conservan.'
 };
 const levels=['cities','resorts','places'];
 function hierarchyFilters(level,city='',zone=''){
@@ -543,7 +543,7 @@ function dialog(title,subtitle,body,save,submit='Guardar cambios'){
     busy=true;btn.disabled=true;btn.textContent='Guardando…';$('#modal [role=alert]').textContent='';
     const response=await save(new FormData(f));
     dirty=false;
-    if(levels.includes(active)&&!response?.showResult){
+    if((levels.includes(active)||active==='hero')&&!response?.showResult){
       btn.textContent='Actualizando catálogo…';
       try{await refresh()}catch{
         modal.close();notify('Cambios guardados. Recarga el panel para ver la lista actualizada.');return;
@@ -610,7 +610,7 @@ function sortableMedia(list,photo,refresh){
      handle.setAttribute('aria-label',`Mover ${photo?'foto':'vídeo'} ${i+1} de ${all.length} con las flechas`);
      if(photo){
        item.querySelector('.photo-num').textContent=i+1;
-       item.querySelector('input').setAttribute('aria-label','Portada · Foto '+(i+1));
+       item.querySelector('input')?.setAttribute('aria-label','Portada · Foto '+(i+1));
      }
    });
  }
@@ -643,7 +643,7 @@ function sortableMedia(list,photo,refresh){
    let ghost,target,frame,px=x,py=y;
    function draw(){
      const bounds=scroll.getBoundingClientRect();
-     const top=Math.max(bounds.top,scroll.querySelector('.tabs').getBoundingClientRect().bottom);
+     const top=Math.max(bounds.top,scroll.querySelector('.tabs,.hero-bar')?.getBoundingClientRect().bottom??bounds.top);
      const speed=py<top+32?-1:py>bounds.bottom-32?1:0;
      if(speed)scroll.scrollTop+=speed*10;
      ghost.style.transform='translate('+Math.round(px-ghost.offsetWidth/2)+'px,'+Math.round(py-ghost.offsetHeight/2)+'px)';
@@ -1265,6 +1265,7 @@ async function checkOperations(){
 }
 async function handle(str){
  const [action,a,b,c]=str.split(':');
+ if(action==='carousel')return manageHero(a);
  if(action==='edit')return edit(a,b,c);
  if(action==='booking')return editBooking(a);
  if(action==='officeNew')return officeEditor();
@@ -1329,6 +1330,143 @@ if(modal){
  }catch(err){$('#view').textContent=err.message}
 }
 
+
+function heroPage(){
+ const slides=db.sections.hero;
+ return heading('Portada','Carrusel de excursiones · '+slides.length+' imágenes',button('Gestionar carrusel','carousel','Images','primary'))+
+ `<section class="card pad">
+  <div class="cardhead"><h2>Orden publicado</h2>${link('Ver portada','/es/')}</div>
+  <p>La primera visita empieza en la imagen 1. Al volver, el visitante verá la siguiente del carrusel.</p>
+  <div class="hero-published">${slides.map(({id,image,label,hint},i)=>`<article>
+   <div class="hero-preview"><img src="${esc(image)}" alt="" loading="lazy"><span class="photo-num">${i+1}</span></div>
+   <strong>${esc(label)}</strong><small>${esc(hint)}</small>
+   <div>${button('Cambiar foto','carousel:'+id,'Images')}${button('Textos','edit:hero:'+id,'Pencil')}</div>
+  </article>`).join('')}</div>
+ </section>`;
+}
+
+async function manageHero(start){
+ const model=await api('editor',{kind:'hero',id:'@carousel'});
+ if(model.version!==db.version)throw Error('Hay cambios nuevos. Actualiza el panel antes de editar.');
+ const bySlug=new Map(model.tours.map(t=>[t.slug,t]));
+ const preview=src=>`<img draggable="false" loading="lazy" src="${esc(src)}" alt="">`;
+ const card=({slug,src})=>`<div class="photo-item hero-item" data-slug="${esc(slug)}" data-src="${esc(src)}">
+   <div class="hero-preview">${preview(src)}<span class="photo-num"></span></div>${grip}
+   <strong>${esc(bySlug.get(slug).name)}</strong>
+   <div><button type="button" data-slide="edit">Cambiar</button><button type="button" data-slide="remove">Quitar</button></div>
+ </div>`;
+ dialog('Gestionar carrusel','Portada · '+env,`<div class="hero-board">
+   <div class="hero-bar"><strong></strong><button type="button" data-slide="new">${icon('Plus')} Añadir excursión</button></div>
+   <p class="hint">Arrastra las fotos para ordenarlas. En móvil usa el asa de puntos. Quitar una foto del carrusel conserva la excursión y sus imágenes.</p>
+   <div class="hero-grid-edit">${model.slides.map(card).join('')}</div>
+ </div>
+ <div class="hero-pick" hidden>
+   <button type="button" data-slide="back">${icon('ChevronLeft')} Volver sin aplicar</button>
+   <label>Excursión<select id="hero-trip"></select></label>
+   <div class="hero-selected"></div>
+   <div class="hero-sources"></div>
+   <details class="hero-upload"><summary>Subir una foto nueva</summary>
+     <p>JPG, PNG o WebP de hasta 12 MB y 16 megapíxeles. Recomendamos una foto horizontal. Al subirla se guardará en Multimedia aunque canceles la edición.</p>
+     <label>Archivo<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+     <label>Descripción de la foto<input maxlength="180" type="text"></label>
+     <button type="button" data-slide="upload">${icon('Images')} Subir y seleccionar</button>
+   </details>
+ </div>`,async()=>{
+   const slides=read();
+   if(JSON.stringify(slides)===JSON.stringify(model.slides))throw Error('No hay cambios que guardar.');
+   await api('update',{kind:'hero',id:'@carousel',changes:{slides},version:model.version});
+ },'Guardar cambios');
+
+ const form=$('#form'),board=$('.hero-board'),list=$('.hero-grid-edit'),pick=$('.hero-pick'),trip=$('#hero-trip');
+ const submit=form.querySelector('[type=submit]'),err=form.querySelector('[role=alert]');
+ const read=()=>[...list.children].map(n=>({slug:n.dataset.slug,src:n.dataset.src}));
+ const available=current=>{
+   const used=new Set(read().map(x=>x.slug));
+   return model.tours.filter(t=>current===t.slug||(!t.paused&&!used.has(t.slug)));
+ };
+ const number=sortableMedia(list,true,()=>{
+   $('.hero-bar strong').textContent=list.children.length+(list.children.length===1?' imagen':' imágenes');
+   for(const b of list.querySelectorAll('[data-slide=remove]'))b.disabled=list.children.length===1;
+   $('[data-slide=new]').disabled=!available().length;
+ });
+ let editing,src,returnScroll,previousDirty;
+ function choose(value){
+   src=value;
+   const photo=[...bySlug.get(trip.value).images,...db.media].find(x=>x.src===src);
+   $('.hero-selected').innerHTML=preview(src)+'<span>'+photo.w+' × '+photo.h+' px</span>';
+   for(const btn of pick.querySelectorAll('[data-photo]'))btn.setAttribute('aria-pressed',String(btn.dataset.photo===src));
+ }
+ function photos(value){
+   const t=bySlug.get(trip.value);
+   const group=(title,images)=>images.length?`<fieldset><legend>${title}</legend><div class="hero-options">${images.map((x,i)=>
+     `<button type="button" data-photo="${esc(x.src)}" aria-label="${esc((x.alt||title)+' · '+(i+1))}">${preview(x.thumb||x.src)}</button>`).join('')}</div></fieldset>`:'';
+   $('.hero-sources').innerHTML=group('Fotos de la excursión',t.images)+group('Multimedia',db.media.filter(m=>!t.images.some(x=>x.src===m.src)));
+   choose(value||t.src);
+ }
+ function open(item){
+   editing=item;previousDirty=dirty;returnScroll=$('#form .contents').scrollTop;
+   const current=item?.dataset.slug,options=available(current);
+   if(!options.length)return;
+   trip.innerHTML=choices(options.map(t=>[t.slug,t.name+(t.paused?' · En pausa':'')]),current||options[0].slug);
+   photos(item?.dataset.src);
+   board.hidden=true;pick.hidden=false;
+   err.textContent='';submit.textContent=item?'Aplicar al carrusel':'Añadir al carrusel';
+   $('#form .contents').scrollTop=0;trip.focus({preventScroll:true});
+ }
+ function back(apply){
+   dirty=previousDirty;
+   if(apply){
+     const slug=trip.value;
+     if(!editing||editing.dataset.slug!==slug||editing.dataset.src!==src){
+       if(editing)editing.outerHTML=card({slug,src});else list.insertAdjacentHTML('beforeend',card({slug,src}));
+       dirty=true;number();
+     }
+   }
+   board.hidden=false;pick.hidden=true;err.textContent='';
+   $('.hero-upload').open=false;
+   for(const input of pick.querySelectorAll('input'))input.value='';
+   submit.innerHTML=icon('Check')+'Guardar cambios';
+   $('#form .contents').scrollTop=returnScroll;
+   if(apply&&!editing)list.lastElementChild.scrollIntoView({block:'nearest'});
+ }
+ async function uploadHero(btn){
+   const file=pick.querySelector('input[type=file]').files[0],alt=pick.querySelector('input[type=text]').value.trim();
+   if(!file||!alt)throw Error('Elige una foto y escribe su descripción.');
+   const data=new FormData();
+   data.set('photo',file);data.set('alt',alt);data.set('version',model.version);
+   busy=true;btn.disabled=true;submit.disabled=true;pick.inert=true;
+   const old=btn.innerHTML;btn.textContent='Subiendo…';
+   try{
+     const r=await fetch(endpoint,{method:'POST',headers:{'X-TD-Panel':$('meta[name=csrf]').content},body:data});
+     const result=await r.json().catch(()=>({}));
+     if(!r.ok||!result.image||!result.version)throw Error(result.error||'No se pudo subir la foto.');
+     db.version=model.version=result.version;
+     db.media.unshift(result.image);
+     photos(result.image.src);dirty=true;
+     $('.hero-upload').open=false;$('#form .contents').scrollTop=0;
+   }finally{busy=false;btn.disabled=false;submit.disabled=false;pick.inert=false;btn.innerHTML=old}
+ }
+ trip.onchange=()=>photos();
+ form.addEventListener('submit',e=>{
+   if(pick.hidden)return;
+   e.preventDefault();e.stopImmediatePropagation();if(!busy)back(true);
+ },true);
+ form.addEventListener('click',async e=>{
+   const b=e.target.closest('[data-slide],[data-photo]');
+   if(!b||busy)return;
+   const item=b.closest('.hero-item');
+   err.textContent='';
+   if(b.dataset.photo){choose(b.dataset.photo);dirty=true;return}
+   switch(b.dataset.slide){
+     case 'new':open(null);break;
+     case 'edit':open(item);break;
+     case 'remove':if(list.children.length>1){item.remove();dirty=true;number()}break;
+     case 'back':back(false);break;
+     case 'upload':try{await uploadHero(b)}catch(error){report(error)}break;
+   }
+ });
+ if(start)open([...list.children].find(n=>n.dataset.slug===start));
+}
 
 function library(){
  const photos=[...db.media,...db.trips.map(t=>({thumb:t.photo,alt:t.name,slug:t.slug}))];

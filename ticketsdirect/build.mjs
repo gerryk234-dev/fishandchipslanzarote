@@ -12,6 +12,7 @@ import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/picku
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
 import { applyPages, applySchedule, galleryPhotos } from "./src/lib/management.mjs";
+import {heroCatalogue} from './src/lib/hero-editor.mjs';
 import { experiences } from "./src/content/experiences.mjs";
 import { guides, UPDATED } from "./src/content/guides.mjs";
 import { loadCatalog, bookingForLanguage, UNIT, formatPrice as price, formatDuration } from "./src/lib/catalog.mjs";
@@ -1026,6 +1027,7 @@ function finder(lang, listing = false) {
 }
 
 
+const heroSlides = heroCatalogue(C,experiences).slides;
 const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
 
 function homeHero(lang) {
@@ -1036,10 +1038,13 @@ function homeHero(lang) {
     de: ["Ausflüge auf", "Vorheriges Erlebnis", "Nächstes Erlebnis", "pro Erwachsenem"],
   }[lang];
   const buttons = [];
-  const cards = experiences.map((item, i) => {
+  const cards = heroSlides.map((item, i) => {
     const { slug, src, width, height, colour, focus } = item;
     const t = bookingForLanguage(tourBy[slug], lang);
-    if (!t.price || (lang === "es" && !t.hasEs) || !fs.existsSync(path.join(previewRoot||path.join(here, "src"), src))) {
+    // Uploaded photos live on cPanel and are excluded from the static deployment.
+    // On the server itself, verify the real file before publishing the edit.
+    const hosted = preview && !previewRoot && src.startsWith('/assets/img/panel/') && C.panel.media?.some(m=>m.src===src);
+    if (!t.price || (lang === "es" && !t.hasEs) || (!hosted && !fs.existsSync(path.join(previewRoot||path.join(here, "src"), src)))) {
       throw new Error(`Check featured trip and image: ${lang}/${slug}`);
     }
     const [tag, title, first, accent, text, action] = item[lang].map(esc);
