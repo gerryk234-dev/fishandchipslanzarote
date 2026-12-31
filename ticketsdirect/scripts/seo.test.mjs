@@ -71,6 +71,11 @@ test('Las preguntas importadas no muestran intervalos de minutos concatenados',(
  for(const p of pages){
    const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
    assert.doesNotMatch(html,/\b(?:1520|3035) (?:minutes|minutos)\b/i,p.path);
+   assert.doesNotMatch(html,/16:0017:00/,p.path);
+   if(/\/(?:aquapark-costa-teguise|aqualava-playa-blanca)\//.test(p.id)){
+     assert.doesNotMatch(html,/(?:from|desde) (?:Costa Teguise|Playa Blanca)[^<\n]{0,40}\b35(?:€|<)|around 4€ in a taxi|a unos 4€ en taxi/i,p.path);
+     assert.match(html,/taxi company|compañía de taxis|Taxiunternehmen/,p.path);
+   }
    if(p.id.includes('boat-cruise-watersports/')||p.id.includes('crucero-en-barco-deportes-acuaticos/')){
      assert.doesNotMatch(html,/Marina Rubicón|SEO Optimized Description/i,p.path);
    }

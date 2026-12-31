@@ -36,6 +36,20 @@ export function loadCatalog(dataDir) {
     for(const lang of ['en','es']){
       for(const entry of trip.faqs?.[lang] || []){
         if(!Array.isArray(entry) || typeof entry[1]!=='string') continue;
+        // The same Rancho Texas visit in packages 5971 and 6039 retains both time separators.
+        if([4729,4745,4747,5789].includes(trip.id) && entry[1].includes("16:0017:00")){
+          entry[1]=entry[1].replace(/^.*16:0017:00.*$/gm,lang==="es"?"La visita empieza a las 10:00 y suele terminar entre las 16:00 y las 17:00. Si has reservado un traslado, consulta en tu billete la hora de regreso.":"The visit starts at 10:00 and usually ends between 16:00 and 17:00. If you have booked a transfer, check the return time on your ticket.");
+        }
+        // Conflicting taxi quotes in the imported park FAQs. Do not change transfer rates.
+        if(trip.id===4749||trip.id===4756){
+          if(entry[1].startsWith("No, the Waterpark is less than 10 minutes away and around 4€ in a taxi.") ||
+             entry[1].startsWith("No, el Parque Acuático está a menos de 10 minutos y a unos 4€ en taxi.")){
+            entry[1]=lang==="es"?"No. Si necesitas ayuda para pedir un taxi, indícalo en las observaciones de la reserva.":"No. If you need help arranging a taxi, add a note when booking.";
+          }
+          if(["How much are the taxi costs to the park?", "¿Cuánto cuesta el taxi hasta el parque?"].includes(entry[0]) && /\b35(?:€|$)/.test(entry[1])){
+            entry[1]=lang==="es"?"La tarifa depende del punto de salida. Pide a la compañía de taxis una estimación desde tu alojamiento hasta el parque antes de viajar.":"The fare depends on your starting point. Ask the taxi company for an estimate from your accommodation to the park before travelling.";
+          }
+        }
         if(trip.id===4443 && lang==='en' && entry[1].includes('3035 minutes'))
           entry[1]=entry[1].replace('3035 minutes','30–35 minutes');
         if(!/\b1520 minutes?\b|\b1520 minutos?\b/i.test(entry[1]))continue;
