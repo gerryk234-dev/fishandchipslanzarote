@@ -310,6 +310,7 @@ select { appearance: none; width: 100%; padding: 11px 36px 11px 12px; border: 1p
 /* prose / guides */
 .prose-wrap { max-width: 860px; overflow-wrap: anywhere; }
 .prose h2 { margin-top: 1.6em; }
+.prose [id^="elementor-toc__heading-anchor-"] { scroll-margin-top: 96px; }
 .prose ul, .prose ol { padding-left: 1.2em; }
 .prose li { margin-bottom: .4em; }
 .prose .cards { margin: 16px 0 24px; }
