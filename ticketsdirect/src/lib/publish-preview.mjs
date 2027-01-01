@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // The caller authorises the public root. Resolve the new private backup directory
 // before checking its descendants against realpath (which is always absolute).
-export function publishFiles(root,stage,prior){
+export function publishFiles(root,stage,prior,selection=null,verify=null){
   const valid=ok=>{if(!ok)throw Error('Ruta o compilación de vista previa no válida')};
   const files=[];
   function gather(path){
@@ -17,6 +17,7 @@ export function publishFiles(root,stage,prior){
   }
   gather('');
   valid(files.includes('/index.html')&&files.includes('/data/finder.json')&&files.length>500);
+  if(selection)valid(selection.length && selection.every(file=>files.includes(file)));
   const updated=[];
   const ensureDir=(parent,dir)=>{
     let at=parent;
@@ -29,7 +30,7 @@ export function publishFiles(root,stage,prior){
   fs.mkdirSync(prior);
   prior=fs.realpathSync(prior);
   try{
-    for(const relative of files){
+    for(const relative of selection||files){
       const dir=relative.slice(0,relative.lastIndexOf('/'));
       ensureDir(root,dir);
       const dest=path.join(root,relative),src=path.join(stage,relative);
@@ -43,6 +44,7 @@ export function publishFiles(root,stage,prior){
       fs.renameSync(src,dest);
       updated.push([relative,existed]);
     }
+    if(verify)verify(root);
   }catch(error){
     for(const [rel,existed] of updated.reverse()){
       if(existed)fs.renameSync(prior+rel,root+rel);

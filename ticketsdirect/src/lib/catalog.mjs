@@ -96,7 +96,7 @@ export function loadCatalog(dataDir) {
       trip.name.de ||= de[0];
       trip.seo.de = {title:trip.name.de,description:de[1],...trip.seo.de};
     }
-    if (trip.id === aquaparkId) describeAquapark(trip);
+    if (trip.id === aquaparkId && !panel.aquapark2027) describeAquapark(trip);
     // Remove the imported duplicate and off-topic question before applying editor changes.
     if(trip.slug==='sea-trekkin'){
       for(const lang of ['en','es']){
@@ -135,6 +135,7 @@ export function loadCatalog(dataDir) {
   const areas=completeSections(raw.terms.location,resorts);
   const placePages=completeSections(raw.terms.destination,places);
   applyCatalogue({panel,raw,site,categories,resorts:areas,places:placePages,profiles,pk,links});
+  if (panel.aquapark2027) describeAquapark(raw.trips.find(t=>t.id===aquaparkId),panel.aquapark2027);
   applyGeography(raw,panel);
   for (const t of raw.trips) {
     const es = t.bookingEs;

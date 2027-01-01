@@ -1,3 +1,4 @@
+import {confirmedSeason,openDays,seasonText} from '../src/lib/aquapark-season.mjs';
 import {publishFiles} from '../src/lib/publish-preview.mjs';
 import fs from 'node:fs';
 import {templates,checkTemplates,initialPlan,checkPlan} from '../src/lib/fares.mjs';
@@ -306,10 +307,35 @@ function changeDay({id,pkg,date,mode,seats,time}){
   return t.name.es+' · '+date;
 }
 // Only catalogue pages and data produced by our build may reach the preview.
-function publishPreview(stage,prior){
+function aquaparkFiles(root,season){
+  const item=read(root+'/data/finder.json').trips.find(t=>t.id===4756);
+  valid(item?.slug==='aquapark-costa-teguise' && item.link.length===3);
+  const files=['/data/finder.json'];
+  const byDay=panel.days?.[item.slug]?.[4757]||{};
+  const expected=new Set(openDays(season).filter(day=>!byDay[day]?.closed));
+  for(const [date,edit] of Object.entries(byDay))if(edit.added&&!edit.closed)expected.add(date);
+  const indexed=new Set();
+  for(const [a,b] of item.days)for(let i=a;i<=b;i++)indexed.add(new Date(i*86400000).toISOString().slice(0,10));
+  for(const [id,pkg] of [[4756,4757],[7698,13204]]){
+    const path='/data/availability/'+id+'.json';
+    files.push(path);
+    const dates=read(root+path).packages.find(p=>p.id===pkg).dates.filter(d=>d.date.startsWith('2027-'));
+    valid(dates.length===Array.from(expected).filter(d=>d.startsWith('2027-')).length);
+    for(const d of dates)valid(expected.has(d.date)&&indexed.has(d.date));
+    for(const d of indexed)if(d.startsWith('2027-'))valid(expected.has(d));
+  }
+  for(const [i,lang] of ['en','es','de'].entries()){
+    const path=item.link[i]+'index.html';
+    valid(path===(lang==='en'?'':'/'+lang)+'/trip/aquapark-costa-teguise/index.html');
+    valid(fs.readFileSync(root+path,'utf8').includes(seasonText(season,lang)));
+    files.push(path);
+  }
+  return files;
+}
+function publishPreview(stage,prior,selection,verify){
   const root=fs.realpathSync(process.env.TD_ONLINE_ROOT);
   valid(root==='/home/fishandchipslanz/realistic-navy-boar.192-250-229-19.cpanel.site');
-  publishFiles(root,stage,prior);
+  publishFiles(root,stage,prior,selection,verify);
 }
 import {auditSEO,editSEO} from './seo.mjs';
 function persist(req){
@@ -317,7 +343,20 @@ function persist(req){
   fs.mkdirSync(history,{recursive:true});
   const backup=fs.existsSync(file)?fs.readFileSync(file):null;
   let next=panel,label;
-  if(req.action==='media'){
+  if(req.action==='aquaparkSeason'){
+    valid(process.env.TD_AQUAPARK_CRON==='1');
+    const season=confirmedSeason(req.es,req.en);
+    if(!season)return {status:'waiting',days:0};
+    const days=openDays(season).length;
+    if(panel.aquapark2027){
+      valid(JSON.stringify(season)===JSON.stringify(panel.aquapark2027),'review');
+      aquaparkFiles(process.env.TD_ONLINE_ROOT||'dist',season);
+      return {status:'verified',days};
+    }
+    valid(!panel.trip?.['aquapark-costa-teguise']?.paused,'paused');
+    panel.aquapark2027=season;
+    label='Aquapark Costa Teguise · Apertura oficial de 2027';
+  }else if(req.action==='media'){
     valid(typeof req.asset==='string'&&/^[a-f0-9-]{36}$/.test(req.asset));
     const base='/assets/img/panel/'+req.asset;
     const meta=read(privateDir+'/'+req.asset+'.json');
@@ -339,7 +378,9 @@ function persist(req){
     execFileSync(process.execPath,['build.mjs'],{env:{...process.env,TD_STAGE:'1',DEPLOY_PREVIEW:'1'},timeout:90000,stdio:'pipe'});
     const finder=read(stage+'/data/finder.json');
     valid(finder.trips.length>=C.raw.trips.length-Object.keys(panel.newTrips||{}).length);
-    if(process.env.TD_ONLINE_ROOT)publishPreview(stage,prior);
+    const verify=req.action==='aquaparkSeason' ? root=>aquaparkFiles(root,next.aquapark2027) : null;
+    const selection=verify?.(stage);
+    if(process.env.TD_ONLINE_ROOT)publishPreview(stage,prior,selection,verify);
     else{
       fs.renameSync('dist',prior);
       try{fs.renameSync(stage,'dist')}catch(e){fs.renameSync(prior,'dist');throw e}
@@ -351,6 +392,7 @@ function persist(req){
   }
   // prior is a generated directory in the private preview, never a source folder.
   try{fs.rmSync(prior,{recursive:true,force:true})}catch{}
+  if(req.action==='aquaparkSeason')return {status:'published',days:openDays(next.aquapark2027).length};
   if(req.action==='media')return {saved:true,version:rev(),image:panel.media[0]};
   return {saved:true};
 }

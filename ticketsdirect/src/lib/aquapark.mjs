@@ -1,7 +1,8 @@
 // Reviewed 2027-01-01. The park still lists its last season on
 // https://aquaparklanzarote.es/ and has no 2027 dates for full-day item 369843.
 // WordPress generates a rolling daily schedule even in winter. Keep the
-// imported data intact but use only departures explicitly added in the panel.
+// imported data intact and allow only confirmed dates or panel additions.
+import {seasonText} from './aquapark-season.mjs';
 export const aquaparkId = 4756;
 export const pending = {
   es: 'El parque aún no ha confirmado las fechas de 2027. Escríbenos por WhatsApp para consultar tu visita.',
@@ -15,7 +16,7 @@ const schedule = {
   de: '2026 war der Park vom 29. März bis zum 8. November von 10:00 bis 17:00 Uhr geöffnet. Vom 6. April bis zum 31. Mai war dienstags und mittwochs geschlossen, in der übrigen Saison war der Park täglich geöffnet.'
 };
 
-export function describeAquapark(trip) {
+export function describeAquapark(trip, season) {
   trip.overview.en = trip.overview.en.replace(/<p>Aquapark Costa Teguise is open from April to November[^<]*<\/p>/, '');
   trip.overview.es = trip.overview.es.replace(/ <strong>Abierto de abril a noviembre<\/strong>\s*/, '');
   const labels = {
@@ -24,7 +25,9 @@ export function describeAquapark(trip) {
     de: 'Prüfe vor deinem Besuch den Öffnungskalender für 2027.'
   };
   for (const lang of ['es','en','de']) {
-    trip.overview[lang] = (trip.overview[lang] || '') + '<p>' + schedule[lang] + '</p>';
+    const description=season ? seasonText(season,lang) : schedule[lang];
+    const current=(trip.overview[lang] || '').replace('<p>'+schedule[lang]+'</p>','');
+    trip.overview[lang]=current.includes(description) ? current : current+'<p>'+description+'</p>';
   }
   for (const lang of ['en','es']) {
     const tab = trip.details[lang].customTabs[0];

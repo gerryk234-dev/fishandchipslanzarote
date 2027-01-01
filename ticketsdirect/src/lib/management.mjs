@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {openDays} from './aquapark-season.mjs';
 import {aquaparkId} from './aquapark.mjs';
 
 // Never overwrite an import. Only the fields explicitly changed in the panel win.
@@ -162,8 +163,7 @@ export function applySchedule(C,departures,links){
     if(t.createCalendar)departures.trips[t.id]=[{id:t.price.packages[0].id,dates:[]}];
     if(p.newTrips?.[t.slug])departures.trips[t.id]=[{id:t.id,dates:[]}];
     for(const id of [t.id,t.bookingEs?.id]) for(const pkg of departures.trips[id]||[]){
-      // Aquapark has not published its 2027 season. Keep unverified WordPress
-      // slots out of the panel, finder and checkout. Staff can add verified dates below.
+      // Ignore the rolling WordPress calendar, including its legacy promotion.
       if (t.id === aquaparkId) pkg.dates = pkg.dates.filter(day => day.date >= "2028-01-01");
       if(pkg.schedulePackage)continue;
       const master=links.packages[pkg.id]||pkg.id;
@@ -172,6 +172,11 @@ export function applySchedule(C,departures,links){
       const closed=source.blocked || edit.paused || links.packagesOnRequest.includes(master);
       if(closed){pkg.dates=[];continue;}
       const byDay=changes[master]||{};
+      if(t.id===aquaparkId && pkg.id===4757){
+        for(const date of openDays(p.aquapark2027)){
+          if(!byDay[date]?.added)pkg.dates.push({date,seatsLeft:null,capacity:null,times:[],prices:[]});
+        }
+      }
       for(const [date,v] of Object.entries(byDay)){
         if(!v.added||pkg.dates.some(d=>d.date===date))continue;
         pkg.dates.push({date,seatsLeft:v.seats,capacity:v.seats,times:v.time?[{start:v.time,end:null,seatsLeft:v.seats}]:[],prices:[]});
