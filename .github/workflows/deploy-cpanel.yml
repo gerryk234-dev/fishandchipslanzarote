@@ -20,6 +20,7 @@ jobs:
     env:
       AQUAPARK_STATUS: ${{ startsWith(github.event.head_commit.message, '[aquapark-status]') }}
       SEO_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo]') }}
+      SERVICE_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [services]') }}
       PANEL_ONLY: ${{ startsWith(github.event.head_commit.message, '[panel]') }}
       SSH_HOST: s2872.fra1.stableserver.net
       SSH_USER: fishandchipslanz
@@ -206,9 +207,25 @@ jobs:
           cleanup=--delete
           if [[ "$SEO_PREVIEW" == "true" ]]; then cleanup=""; fi
           node scripts/preview-rules.mjs "$ssh_dir/before" "$ssh_dir/after"
+          # Opt-in preview for the four historical URLs. Leave unrelated media, pages
+          # and server-owned configuration in place. Upload rules only after the pages.
+          public_tree=dist
+          if [[ "$SERVICE_PREVIEW" == "true" ]]; then
+            test "$SEO_PREVIEW" = true && test -z "$cleanup" || exit 1
+            public_tree="$RUNNER_TEMP/service-preview"
+            mkdir -p "$public_tree"
+            (
+              cd dist
+              cp --parents index.html sitemap.xml data/seo-routes.json \
+                assets/previous-bookings.css assets/second-trip.js \
+                formulario-e-ticket/index.html es/formulario-e-ticket/index.html \
+                selection-of-the-departure-date-of-the-second-tour/index.html \
+                es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/index.html "$public_tree/"
+            )
+          fi
           lftp <<EOF
           source $ssh_dir/session
-          mirror --reverse --upload-older $cleanup --no-perms --no-symlinks --parallel=3 --verbose=1 --exclude '^assets/img/panel(/|$)' --exclude '(^|/)(\.well-known|cgi-bin|admin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' dist .
+          mirror --reverse --upload-older $cleanup --no-perms --no-symlinks --parallel=3 --verbose=1 --exclude '^assets/img/panel(/|$)' --exclude '(^|/)(\.well-known|cgi-bin|admin)(/|$)' --exclude '(^|/)(\.htaccess|\.user\.ini|php\.ini|config\.php)$' "$public_tree" .
           put $ssh_dir/after -o .htaccess
           bye
           EOF
@@ -229,3 +246,10 @@ jobs:
             cmp "$src" "$RUNNER_TEMP/seo-check"
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/trip/buggy-tour-costa-teguise/")" = 301
+          if [[ "$SERVICE_PREVIEW" == "true" ]]; then
+            for entry in formulario-e-ticket es/formulario-e-ticket selection-of-the-departure-date-of-the-second-tour es/seleccion-de-la-fecha-de-salida-del-segundo-viaje; do
+              curl --fail --silent --show-error --retry 3 --max-time 25 "$SITE_URL/$entry/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/td-service"
+              cmp "dist/$entry/index.html" "$RUNNER_TEMP/td-service"
+              grep -q 'name="robots" content="noindex"' "$RUNNER_TEMP/td-service"
+            done
+          fi
