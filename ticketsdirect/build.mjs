@@ -381,7 +381,7 @@ function availabilityFor(t) {
   return {
     name: t.name, payment: t.payment, cutoff: t.bookingRules?.cutoff,
     id: t.id, slug: t.slug, currency: "EUR", timezone: departures.timezone || "Atlantic/Canary",
-    importedAt: departures.importedAt || null, packages,
+    importedAt: departures.importedByTrip?.[t.id] || departures.importedAt || null, packages,
   };
 }
 const waLink = (text) => `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
@@ -1392,7 +1392,7 @@ function tourPage(lang, t) {
     ? {es:"El punto de encuentro depende del viento. No incluye traslado.",en:"The meeting point depends on wind conditions. Transfers are not included.",de:"Der Treffpunkt hängt vom Wind ab. Kein Transfer inklusive."}
     : direct ? {es:"Encuentro en el puerto. Sin recogida en el hotel.",en:"Meet at the harbour. No hotel pickup.",de:"Treffpunkt am Hafen. Keine Hotelabholung."}
     : {es:"Consulta el punto de encuentro y las condiciones del traslado en la ficha. Puede tener coste adicional.",en:"Check the meeting point and transfer conditions for this trip. Extra charges may apply.",de:"Bitte Treffpunkt und Transferbedingungen prüfen. Es können Zusatzkosten anfallen."};
-  const pkgTable = t.packages.filter((p) => !p.transferOnly && p.categories.some((x) => x.price > 0));
+  const pkgTable = t.packages.filter((p) => !p.transferOnly && !scheduleLinks.packagesOnRequest.includes(p.id) && p.categories.some((x) => x.price > 0));
   const body = `
 <div class="wrap">${bc.html}</div>
 <article class="wrap tour">

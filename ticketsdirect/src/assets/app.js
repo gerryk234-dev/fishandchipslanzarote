@@ -464,6 +464,11 @@
     const paxBox = () => $(`.bk-pax[data-pkg="${pkgIndex()}"]`, bk);
     let chargePolicy = null;
     let avail = null;
+    let packageChosen = false;
+    bk.addEventListener("change", () => { packageChosen = true; }, true);
+    bk.addEventListener("click", event => {
+      if (event.target.closest("[data-day], .bk-step, [data-times]")) packageChosen = true;
+    }, true);
     // Each date maps to the actual departures for the current package.
     const calendar = $("[data-calendar]", bk);
     const dateSummary = $("[data-date-summary]", bk);
@@ -613,8 +618,6 @@
       const chosen = keep && departure;
       const focused = keep && calendar.contains(document.activeElement) ? document.activeElement.dataset.day : "";
       if (!avail) return;
-      const pkgId = selectedPackage(paxBox());
-      const dates = avail.packages.find((pkg) => String(pkg.id) === pkgId)?.dates || [];
       const fields = new Intl.DateTimeFormat("en-GB", { timeZone: avail.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
       const local = Object.fromEntries(fields.map(({ type, value }) => [type, value]));
       const start = new Date(Date.UTC(+local.year, +local.month - 1, +local.day));
@@ -623,19 +626,39 @@
       start.setUTCDate(start.getUTCDate() + days);
       const earliest = start.toISOString().slice(0, 10);
       const now = `${local.hour}:${local.minute}`;
-      byDay.clear();
-      for (const day of dates) {
-        if (day.date < earliest || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
-        const label = new Date(`${day.date}T12:00:00`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-        const slots = day.times.length ? day.times : [{ start: null, end: null, seatsLeft: null }];
-        for (const slot of slots) {
-          if (slot.seatsLeft === 0 || (day.date === today && slot.start && slot.start <= now)) continue;
-          const text = slot.start ? `${label} · ${slot.start}${slot.end ? `–${slot.end}` : ""}` : label;
-          const seatsLeft = slot.seatsLeft ?? day.seatsLeft;
-          if (seatsLeft != null && seatsLeft < Number(paxBox().dataset.min)) continue;
-          if (!byDay.has(day.date)) byDay.set(day.date, []);
-          byDay.get(day.date).push({ ...day, label:text, remaining: slot.remaining ?? day.remaining, start: slot.start, end: slot.end, seatsLeft });
+      // Use the very same cutoff, slot and capacity rules for the selector and calendar.
+      function* availableSlots(box, id = selectedPackage(box)) {
+        const dates = avail.packages.find(pkg => String(pkg.id) === id)?.dates || [];
+        for (const day of dates) {
+          if (day.date < earliest || day.seatsLeft === 0 || /closed|unavailable|sold.out|cancelled/i.test(day.status || "")) continue;
+          for (const slot of day.times.length ? day.times : [{ start: null }]) {
+            if (day.date === today && slot.start && slot.start <= now) continue;
+            const seatsLeft = slot.seatsLeft ?? day.seatsLeft;
+            if (seatsLeft === 0 || (seatsLeft != null && seatsLeft < Number(box.dataset.min))) continue;
+            yield { day, slot, seatsLeft };
+          }
         }
+      }
+      if (pkgSel) {
+        const boxes = $$(".bk-pax", bk);
+        const open = boxes.map(box => !availableSlots(box, box.dataset.id).next().done ||
+          (!!box.dataset.transfer && !availableSlots(box, box.dataset.transfer).next().done));
+        const firstOpen = open.indexOf(true);
+        // Keep explicit selections during refresh, including a transfer or a sold-out date.
+        if (!packageChosen && !open[pkgIndex()] && firstOpen >= 0) pkgSel.value = String(firstOpen);
+        for (const option of pkgSel.options) {
+          const unavailable = firstOpen >= 0 && !open[Number(option.value)] && !option.selected;
+          option.disabled = option.hidden = unavailable;
+        }
+        // If all options are unavailable they remain useful for WhatsApp enquiries.
+        pkgSel.closest(".bk-field").hidden = [...pkgSel.options].filter(o => !o.hidden).length === 1;
+      }
+      byDay.clear();
+      for (const { day, slot, seatsLeft } of availableSlots(paxBox())) {
+        const label = new Date(day.date + "T12:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        const text = slot.start ? label + " · " + slot.start + (slot.end ? "–" + slot.end : "") : label;
+        if (!byDay.has(day.date)) byDay.set(day.date, []);
+        byDay.get(day.date).push({ ...day, label:text, remaining: slot.remaining ?? day.remaining, start: slot.start, end: slot.end, seatsLeft });
       }
       months = [...new Set([...byDay.keys()].map(date => date.slice(0,7)))].sort();
       monthIndex = Math.max(0, months.indexOf(month));
