@@ -42,6 +42,15 @@ session_name('TDPanel'.$_SERVER['SERVER_PORT']);
 session_start(['cookie_secure'=>$online,'use_strict_mode'=>1,'cookie_httponly'=>1,'cookie_samesite'=>'Strict','cookie_path'=>'/admin/','gc_maxlifetime'=>28800]);
 $_SESSION['csrf']??=bin2hex(random_bytes(24));
 $active=isset($_SESSION['access']) && $_SESSION['access']>time()-28800 && hash_equals($identityKey,$_SESSION['identity']??'');
+// Empty, script-free document for the isolated public hero inside the editor.
+if($path==='/admin/'&&isset($_GET['heroPreview'])){
+    if(!$active)fail('Accede de nuevo al panel.',401);
+    session_write_close();
+    header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'");
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><style>html{overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}</style></head><body data-preview></body></html>';
+    exit;
+}
 function reply($data,$status=200){
     http_response_code($status);header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
@@ -227,9 +236,9 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="csrf" content="<?= $_SESSION['csrf'] ?>">
 <title>Tickets Direct · <?= $mode ?></title>
-<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=frame1">
+<link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=composition1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=frame1"></script></head>
+<script type="module" src="/admin/admin.js?v=composition1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

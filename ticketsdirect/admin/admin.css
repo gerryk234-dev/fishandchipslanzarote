@@ -351,7 +351,6 @@ nav [data-page=places]{padding-left:39px}
 .frame-window{position:relative;width:100%;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:var(--deep)}
 .frame-window.moving{cursor:grabbing}
 .frame-window img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.frame-window.moving:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 33.15%,#fffb 33.33%,transparent 33.5%,transparent 66.5%,#fffb 66.67%,transparent 66.85%),linear-gradient(transparent 33%,#fffb 33.33%,transparent 33.66%,transparent 66.33%,#fffb 66.67%,transparent 67%)}
 .frame-help{font-size:13px;color:var(--muted);margin:12px 0}
 .frame-controls label{display:grid;grid-template-columns:84px minmax(0,1fr) 54px;gap:10px;align-items:center;margin:0;font-size:14px}
 .frame-controls output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
@@ -365,4 +364,37 @@ nav [data-page=places]{padding-left:39px}
  .frame-controls label{grid-template-columns:69px minmax(0,1fr) 44px;gap:7px;font-size:13px}
  #form:has(.frame-editor) .modalfoot button{padding:10px 12px;font-size:13px}
  .frame-footer small{font-size:12px}
+}
+
+/* Scale a real public viewport without reflowing the finder into the admin form. */
+dialog:has(.frame-editor){width:min(1040px,96vw)}
+.frame-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.frame-toolbar .frame-devices{margin:0}
+.frame-language{width:auto;margin:0;padding:8px 10px;font-size:14px}
+.frame-window iframe{display:block;position:absolute;inset:0;border:0;transform-origin:top left;pointer-events:none;visibility:hidden;max-width:none}
+.frame-window.composed>img{visibility:hidden}
+.frame-window.composed{max-width:100%!important;aspect-ratio:auto!important;background:#0b1536}
+.frame-editor[data-device=mobile] .frame-window.composed{max-width:390px!important}
+.frame-status{font-size:13px;color:var(--muted)}
+.frame-status:empty,.frame-status:empty + button,.frame-status:not([data-failed]) + button{display:none}
+.frame-retry{padding:5px 9px;margin:6px 0 0 6px;font-size:13px}
+.frame-controls label,.frame-settings{min-width:0}
+@media(min-width:850px){
+ .frame-editor[data-device=mobile]{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+ .frame-editor[data-device=mobile] .frame-toolbar{grid-column:1/-1}
+ .frame-editor[data-device=mobile] .frame-settings{align-self:center}
+ .frame-editor[data-device=desktop] .frame-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+ .frame-editor[data-device=desktop] .frame-controls label{grid-template-columns:auto minmax(0,1fr) 48px;gap:8px}
+}
+@media(max-width:580px){
+ .frame-toolbar .frame-devices button{padding:8px 12px;min-width:0}
+ .frame-language{max-width:104px;font-size:13px;padding:8px 4px}
+ .frame-editor{padding-top:10px}
+ .frame-editor .frame-help{margin:8px 0}
+ .frame-editor .frame-controls input[type=range]{height:34px}
+}
+@media(max-height:820px){
+ #form:has(.frame-editor) .modalhead,#form:has(.frame-editor) .modalfoot{padding-block:10px}
+ .frame-editor .frame-help{margin:7px 0}
+ .frame-editor .frame-footer{margin-top:3px}
 }

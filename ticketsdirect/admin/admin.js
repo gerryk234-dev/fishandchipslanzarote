@@ -1332,6 +1332,114 @@ if(modal){
 }
 
 
+// Use the published hero and styles from this site. The preview has its own
+// responsive viewport and cannot run analytics, submit forms or follow links.
+function heroPreview(root,page,slug,src,paint){
+ const box=root.querySelector('.frame-window'),language=root.querySelector('.frame-language');
+ const notice=root.querySelector('.frame-status');
+ const home={es:'/es/',en:'/',de:'/de/'};
+ const routes=page.url&&page.id!=='world'?{es:page.url,...db.territories.find(t=>t.id===page.id)?.path}:home;
+ for(const option of [...language.options])if(!routes[option.value])option.remove();
+ let device,view,request,disposed=false;
+ function layout(){
+   if(!view||disposed)return;
+   const {frame,hero,media,rail,button,input,placeholder}=view;
+   const [w,h]=device==='mobile'?[390,844]:[1440,900];
+   frame.style.width=w+'px';frame.style.height=h+'px';
+   const threshold=input.form.dataset.scope===''?235:410;
+   input.placeholder=input.clientWidth<threshold?input.dataset.short||placeholder:placeholder;
+   rail.scrollLeft=button.offsetLeft+(button.offsetWidth-rail.clientWidth)/2;
+   const scale=box.clientWidth/w;
+   frame.style.transform='scale('+scale+')';
+   box.style.height=Math.ceil(hero.getBoundingClientRect().height*scale)+'px';
+   const rect=media.getBoundingClientRect();
+   view.size={w:rect.width*scale,h:rect.height*scale};
+   paint();
+ }
+ const observer=new ResizeObserver(layout);
+ observer.observe(box);
+ function select(next){
+   device=next;
+   root.dataset.device=device;
+   layout();
+ }
+ async function load(){
+   const lang=language.value;
+   request?.abort();
+   const controller=request=new AbortController();
+   const {signal}=controller;
+   delete notice.dataset.failed;notice.textContent='Cargando vista previa…';
+   try{
+     const path=new URL(routes[lang],location.origin);
+     if(path.origin!==location.origin)throw Error();
+     const response=await fetch(path,{cache:'no-store',signal});
+     if(!response.ok)throw Error();
+     const template=document.createElement('template');
+     template.innerHTML=await response.text();
+     if(signal.aborted)return;
+     const source=template.content,hero=source.querySelector('section.experiences');
+     const slides=[...hero.querySelectorAll('.experience')],slide=slides.find(n=>n.dataset.slug===slug);
+     if(!slide||slide.dataset.src!==src)throw Error();
+     const controls=hero.querySelector('.experience-controls'),rail=controls.querySelector('.experience-list');
+     const button=rail.children[slides.indexOf(slide)],input=hero.querySelector('.finder input[name=q]');
+     slides.forEach((s,i)=>{s.hidden=s!==slide;rail.children[i].setAttribute('aria-pressed',String(s===slide))});
+     controls.hidden=slides.length<2;
+     hero.querySelectorAll('script,noscript,iframe,object,embed').forEach(n=>n.remove());
+     const media=slide.querySelector('.experience-media'),image=media.querySelector('img');
+     media.style.overflow='hidden';
+     const frame=document.createElement('iframe');
+     frame.setAttribute('sandbox','allow-same-origin');
+     frame.tabIndex=-1;frame.inert=true;frame.title='Vista previa de la portada';
+     const loaded=new Promise(resolve=>frame.onload=resolve);
+     frame.src='/admin/?heroPreview=1';
+     signal.addEventListener('abort',()=>frame.remove(),{once:true});
+     box.append(frame);
+     await loaded;
+     if(signal.aborted)return;
+     const doc=frame.contentDocument;
+     if(!doc?.body.hasAttribute('data-preview'))throw Error();
+     doc.documentElement.lang=lang;
+     if(page.url){doc.body.id='td-top';doc.body.dataset.landing=page.id}
+     const links=[...source.querySelectorAll('link[rel=stylesheet]')].map(link=>{
+       const href=new URL(link.getAttribute('href'),location.origin);
+       const required=href.origin===location.origin&&href.pathname.startsWith('/assets/');
+       if(!required&&href.origin!=='https://fonts.googleapis.com')return;
+       const css=doc.createElement('link');
+       css.rel='stylesheet';css.href=href.href;
+       return new Promise((resolve,reject)=>{
+         css.onload=resolve;css.onerror=required?reject:resolve;doc.head.append(css);
+       });
+     });
+     const glyphs=source.querySelector('svg defs')?.closest('svg');
+     if(glyphs)doc.body.append(glyphs);
+     const main=doc.createElement('main');main.id='main';main.append(hero);doc.body.append(main);
+     image.src=src;
+     await Promise.all([...links,image.decode()]);
+     if(signal.aborted)return;
+     view={frame,hero,media,image,rail,button,input,placeholder:input.placeholder};
+     layout();
+     frame.style.visibility='visible';
+     box.classList.add('composed');notice.textContent='';
+     observer.observe(hero);
+     doc.fonts.ready.then(()=>{if(!signal.aborted)layout()});
+   }catch{
+     if(signal.aborted)return;
+     controller.abort();
+     notice.dataset.failed='';notice.textContent='No se pudo cargar esta portada. Se muestra solo la foto. Puedes volver a intentarlo.';
+   }
+ }
+ function refresh(){
+   if(view)observer.unobserve(view.hero);
+   view=null;box.classList.remove('composed');box.style.height='';
+   paint();load();
+ }
+ language.onchange=refresh;
+ root.querySelector('.frame-retry').onclick=refresh;
+ modal.addEventListener('close',()=>{disposed=true;observer.disconnect();request?.abort()},{once:true});
+ load();
+ return {select,get current(){return view}};
+}
+
 async function editFrame(slug){
  const page={id:'home',name:'Portada',slides:db.sections.hero};
  const slide=page.slides.find(x=>x.id===slug);
@@ -1342,17 +1450,20 @@ async function editFrame(slug){
  const values=structuredClone(model.values);
  let device=matchMedia('(max-width:800px)').matches?'mobile':'desktop',drag;
  dialog('Ajustar encuadre',page.name+' · '+slide.label,`<div class="frame-editor">
-   <div class="frame-devices" role="group" aria-label="Vista previa">
+   <div class="frame-toolbar"><div class="frame-devices" role="group" aria-label="Vista previa">
     <button type="button" data-device="desktop">Ordenador</button><button type="button" data-device="mobile">Móvil</button>
    </div>
+   <select class="frame-language" aria-label="Idioma de la vista previa"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
    <div class="frame-stage"><div class="frame-window">
     <img src="${esc(model.src)}" alt="${esc(slide.label)}" draggable="false">
    </div></div>
-   <p class="frame-help">Arrastra la imagen para moverla. Aumenta el zoom para tener más margen.</p>
+   <div class="frame-settings">
+   <span class="frame-status" role="status"></span><button type="button" class="frame-retry">Reintentar</button>
+   <p class="frame-help">Arrastra la foto para encuadrarla. El buscador y los textos quedan fijos. El encuadre se comparte en los tres idiomas.</p>
    <div class="frame-controls">${[['zoom','Zoom'],['x','Horizontal'],['y','Vertical']].map(([key,title])=>
      `<label>${title}<input type="range" min="${key==='zoom'?100:0}" max="${key==='zoom'?250:100}" step="1" data-frame="${key}"><output></output></label>`
    ).join('')}</div>
-   <div class="frame-footer"><small></small><button type="button" data-reset-frame>${icon('RotateCcw')} Restablecer</button></div>
+   <div class="frame-footer"><small></small><button type="button" data-reset-frame>${icon('RotateCcw')} Restablecer</button></div></div>
  </div>`,async()=>{
    if(!dirty)throw Error('Mueve la foto o ajusta el zoom antes de guardar.');
    await api('update',{kind:'hero',id,version:model.version,changes:{src:model.src,...values}});
@@ -1362,16 +1473,20 @@ async function editFrame(slug){
  const sliders=root.querySelectorAll('[data-frame]');
  const submit=$('#form [type=submit]');
  const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.zoom===b.zoom;
+ const preview=heroPreview(root,page,slug,model.src,draw);
  const hasChanges=()=>Object.keys(values).some(key=>!same(values[key],model.values[key]));
  function space(){
-   const w=box.clientWidth,h=box.clientHeight;
+   const {w,h}=preview.current?.size||{w:box.clientWidth,h:box.clientHeight};
    const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*values[device].zoom/100;
    return {x:Math.max(0,img.naturalWidth*scale-w),y:Math.max(0,img.naturalHeight*scale-h)};
  }
  function draw(){
    const v=values[device],pos=v.x+'% '+v.y+'%';
-   img.style.objectPosition=img.style.transformOrigin=pos;
-   img.style.transform='scale('+v.zoom/100+')';
+   for(const photo of [img,preview.current?.image]){
+     if(!photo)continue;
+     photo.style.objectPosition=photo.style.transformOrigin=pos;
+     photo.style.transform='scale('+v.zoom/100+')';
+   }
    const room=img.naturalWidth?space():{x:0,y:0};
    for(const input of sliders){
      const key=input.dataset.frame;
@@ -1390,6 +1505,7 @@ async function editFrame(slug){
  }
  function select(key){
    drag=null;device=key;
+   preview.select(key);
    const [w,h]=model.sizes[key];
    box.style.aspectRatio=w+' / '+h;
    box.style.maxWidth=Math.min(680,270*w/h)+'px';
