@@ -1628,6 +1628,19 @@ function postBlock(lang, b) {
   if (b.t === "tours") { const list = b.paths.map(tourAt).filter(Boolean); return list.length ? cardGrid(lang, list) : ""; }
   return "";
 }
+// Preserve links to the old table of contents. Number only headings from the
+// imported article, independently of any product cards added by the catalogue.
+function articleBody(lang, blocks) {
+  let index = 0;
+  return blocks.map(block => {
+    const html = postBlock(lang, block);
+    if (block.t !== "html") return html;
+    return html.replace(/<h[2-6]\b[^>]*>/gi, tag => {
+      const id = "elementor-toc__heading-anchor-" + index++;
+      return /\sid\s*=/i.test(tag) ? tag : tag.slice(0, -1) + ' id="' + id + '">';
+    });
+  }).join("\n");
+}
 function postPage(lang, p) {
   const L = T[lang];
   const alt = { en: p.path.en, es: p.path.es }; const pth = p.path[lang] || prefix(lang) + p.path.en;
@@ -1645,7 +1658,7 @@ function postPage(lang, p) {
   const body = `<div class="wrap">${bc.html}</div>
 <article class="wrap prose-wrap"><header class="page-head"><p class="eyebrow">${L.blog}</p><h1>${esc(title)}</h1><p class="byline">${L.by} · ${L.published} <time datetime="${p.date}">${p.date}</time>${p.modified > p.date ? ` · ${L.updated} <time datetime="${p.modified}">${p.modified}</time>` : ""}</p></header>
 ${p.image ? `<img class="post-hero" src="${p.image.src}" alt="${esc(p.image.alt || title)}" width="${p.image.w}" height="${p.image.h}" fetchpriority="high">` : ""}
-<div class="prose">${p.blocks[lang].map((b) => postBlock(lang, b)).join("\n")}</div>
+<div class="prose">${articleBody(lang, p.blocks[lang])}</div>
 ${faqBlock(lang, faqs)}
 <aside class="cta-box"><h2>${lang === "es" ? "¿Te ayudamos a elegir?" : lang === "de" ? "Hilfe bei der Auswahl?" : "Need help choosing?"}</h2><p>${esc(L.whyLead)}</p><p><a class="btn" href="${url(lang, "tours")}">${L.allTours}</a> <a class="btn wa" href="https://wa.me/${site.whatsapp}" rel="noopener" target="_blank">${icon("wa")}WhatsApp</a></p></aside>
 </article>
@@ -2009,7 +2022,7 @@ function htaccess() {
   write('/data/seo-redirects.json',Buffer.from(JSON.stringify(Object.fromEntries(seo.aliases))));
   const broken = rows.filter(([, to]) => to.startsWith("/") && !existsIn(to));
   if (broken.length) { console.error("redirect targets missing:\n" + broken.map((r) => r.join(" -> ")).join("\n")); process.exit(1); }
-  write("/.htaccess", toHtaccess({ rows, BOOK, canonicalHost: SITE.replace(/^https?:\/\//, ""), buildId: BUILD_ID }));
+  write("/.htaccess", toHtaccess({ rows, BOOK, preview, canonicalHost: SITE.replace(/^https?:\/\//, ""), buildId: BUILD_ID }));
   if (unmatched.length) throw Error("Missing migration paths: " + unmatched.join(", "));
 }
 

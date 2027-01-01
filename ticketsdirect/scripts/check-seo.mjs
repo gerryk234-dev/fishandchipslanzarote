@@ -33,6 +33,24 @@ const check = (cond, msg) => { if (!cond) errors.add(msg); };
 for (const [from,to] of redirects) check((!exists(from) || from.toLowerCase() === to) && exists(to) && !redirects.has(to), from+" -> "+to);
 for (const p of yoast) check(exists(p) || redirects.has(p), "Missing WP " + p);
 const listed = new Set([...read("dist/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]));
+// Check the emitted server rules too. A valid in-memory map does not prove that
+// the correct Apache configuration or the correct deployment mode was built.
+const apache = read("dist/.htaccess");
+const emitted = [...apache.matchAll(/^  RewriteRule "(\^[^"]+)" "([^"]+)" \[R=301,L,NE\]$/gm)]
+  .map(([,pattern,to])=>[new RegExp(pattern),to]);
+check(emitted.length===rows.length && redirects.size===rows.length,"Duplicate or missing Apache redirects");
+for (const [from,to] of rows) {
+  const request = decodeURIComponent(from.slice(1));
+  const destination = (preview ? "" : origin) + to;
+  for (const variant of new Set([request,request.replace(/\/$/,"")])) {
+    const matches=emitted.filter(([pattern])=>pattern.test(variant));
+    check(matches.length===1 && matches[0][1]===destination,"Apache migration /"+variant+" -> "+destination);
+  }
+  check(!emitted.some(([pattern])=>pattern.test(decodeURIComponent(to.slice(1)))),"Apache redirect chain "+from);
+}
+const robots=read("dist/robots.txt");
+check(!/^Disallow:\s*\/\s*$/im.test(robots),"Blocked site");
+check(preview ? !/^Sitemap:/im.test(robots) : robots.split(/\r?\n/).includes("Sitemap: "+origin+"/sitemap.xml"),"Wrong robots.txt mode");
 const visited = new Map();
 for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".html"))) {
   const p = "/" + f.replaceAll("\\","/").replace(/index\.html$/,"");

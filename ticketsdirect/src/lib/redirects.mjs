@@ -96,7 +96,7 @@ export function buildRedirectRows({ oldPaths, catBy, exists, BOOK }) {
 }
 
 // Render a full Apache .htaccess: SEO hygiene + the 301 redirects.
-export function toHtaccess({ rows, BOOK, canonicalHost = "excursionsticketsdirect.com", buildId = "" }) {
+export function toHtaccess({ rows, BOOK, canonicalHost = "excursionsticketsdirect.com", buildId = "", preview = false }) {
   const esc = (s) => s.replace(/[.^$+?()[\]{}|\\]/g, "\\$&"); // escape regex metachars in source paths
   const wpHost = BOOK.replace(/^https?:\/\//, "");
   const lines = [];
@@ -109,24 +109,37 @@ export function toHtaccess({ rows, BOOK, canonicalHost = "excursionsticketsdirec
   lines.push("<IfModule mod_rewrite.c>");
   lines.push("RewriteEngine On");
   lines.push("");
-  lines.push("  # --- Canonical: force HTTPS, and www -> non-www on our own domain ---");
-  lines.push(`  RewriteCond %{HTTP_HOST} ^www\\.${esc(canonicalHost)}$ [NC]`);
-  lines.push(`  RewriteRule ^ https://${canonicalHost}%{REQUEST_URI} [R=301,L,NE]`);
-  lines.push("  RewriteCond %{HTTPS} !=on");
-  lines.push("  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]");
-  lines.push("");
-  // Old /wp-content/ uploads: only redirect if the booking origin is a DIFFERENT host
-  // (otherwise it would loop back to this same domain). Once WordPress is off, these 404,
-  // which is correct — the new site re-hosts its images under /assets.
-  if (wpHost && wpHost !== canonicalHost) {
-    lines.push("  # --- Old WordPress uploads → booking subdomain ---");
-    lines.push(`  RewriteRule ^(?:es/)?wp-content/(.*)$ ${BOOK}/wp-content/$1 [R=301,L]`);
-    lines.push("");
-  }
+  // Map known paths before protocol and hostname to avoid multi-hop redirects.
+  // Preview rules must never send a test visitor to the sales site.
+  const origin = preview ? "" : `https://${canonicalHost}`;
   lines.push(`  # --- ${rows.length} migration 301s (old URL -> new page) ---`);
   for (const [from, to] of rows) {
     const src = "^" + esc(decodeURIComponent(from.slice(1))) + (from.endsWith("/") ? "?" : "") + "$";
-    lines.push(`  RewriteRule "${src}" "${to}" [R=301,L,NE]`);
+    // A case-insensitive filesystem can normalise the source before per-directory
+    // rewriting. Inspect the literal request for historical mixed-case slugs.
+    if (!preview && from.endsWith("/") && from !== from.toLowerCase() && from.toLowerCase() === to) {
+      lines.push(`  RewriteCond %{THE_REQUEST} \\s${esc(from)}?(?:\\?|\\s)`);
+      lines.push(`  RewriteRule ^ ${origin}${to} [R=301,L,NE]`);
+    }
+    lines.push(`  RewriteRule "${src}" "${origin}${to}" [R=301,L,NE]`);
+  }
+
+  if (!preview) {
+    if (wpHost && wpHost !== canonicalHost) {
+      lines.push(`  RewriteRule ^(?:es/)?wp-content/(.*)$ ${BOOK}/wp-content/$1 [R=301,L]`);
+    }
+    // Only canonicalise existing static pages, never form submissions or the
+    // internal DirectoryIndex lookup. Apache retains the original query string.
+    lines.push("  RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$");
+    lines.push("  RewriteCond %{THE_REQUEST} \\s/[^?\\s]*index\\.html(?:\\?|\\s)");
+    lines.push("  RewriteCond %{REQUEST_FILENAME} -f");
+    lines.push(`  RewriteRule ^((?:[a-zA-Z0-9_-]+/)*)index\\.html$ ${origin}/$1 [R=301,L,NE]`);
+    lines.push("  RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$");
+    lines.push("  RewriteCond %{REQUEST_FILENAME}/index.html -f");
+    lines.push(`  RewriteRule ^([a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)$ ${origin}/$1/ [R=301,L,NE]`);
+    lines.push("  RewriteCond %{HTTPS} !=on [OR]");
+    lines.push(`  RewriteCond %{HTTP_HOST} !^${esc(canonicalHost)}$ [NC]`);
+    lines.push(`  RewriteRule ^ ${origin}%{REQUEST_URI} [R=301,L]`);
   }
   lines.push("</IfModule>");
   lines.push("");
@@ -139,8 +152,10 @@ export function toHtaccess({ rows, BOOK, canonicalHost = "excursionsticketsdirec
   lines.push("</FilesMatch>");
   lines.push("");
   lines.push("# --- Compression ---");
+  lines.push("<IfModule mod_filter.c>");
   lines.push("<IfModule mod_deflate.c>");
   lines.push("  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json image/svg+xml");
+  lines.push("</IfModule>");
   lines.push("</IfModule>");
   lines.push("");
   lines.push("# --- Caching (static assets long, HTML short) ---");

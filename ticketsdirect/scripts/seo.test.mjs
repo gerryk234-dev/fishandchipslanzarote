@@ -207,3 +207,29 @@ test('Solo una compra real pagada con consentimiento y sin datos del comprador',
  window.tdPurchase(paid);window.tdPurchase(paid);assert.equal(purchases().length,1);
  assert.ok(!JSON.stringify(purchases()).includes('private'));
 });
+
+import {toHtaccess} from '../src/lib/redirects.mjs';
+
+test('La migración consolida protocolo, dominio y ruta sin desviar el cPanel temporal',()=>{
+ const opts={BOOK:'https://excursionsticketsdirect.com',rows:[['/old-tour/','/trip/current/']]};
+ const release=toHtaccess(opts);
+ const preview=toHtaccess({...opts,preview:true});
+ const legacy='RewriteRule "^old-tour/?$" "https://excursionsticketsdirect.com/trip/current/" [R=301,L,NE]';
+ assert(release.includes(legacy));
+ assert(release.indexOf(legacy)<release.indexOf('RewriteCond %{HTTPS}'));
+ assert(release.includes('RewriteCond %{THE_REQUEST}'));
+ assert(release.includes('RewriteCond %{REQUEST_FILENAME}/index.html -f'));
+ assert(!release.includes('https://%{HTTP_HOST}'));
+ assert(preview.includes('RewriteRule "^old-tour/?$" "/trip/current/" [R=301,L,NE]'));
+ assert(!preview.includes('https://'));
+});
+
+test('La guía de buggies conserva los enlaces a sus apartados importados',()=>{
+ const id='/lanzarote-buggy-tour-the-ultimate-off-road-adventure/';
+ const page=auditSEO({}).pages.find(p=>p.id===id||p.path===id||p.path.endsWith(id));
+ assert(page);
+ const html=fs.readFileSync('dist'+page.path+'index.html','utf8');
+ const anchors=[...html.matchAll(/<h[2-6]\b[^>]*id="elementor-toc__heading-anchor-(\d+)"/g)].map(m=>Number(m[1]));
+ assert(anchors.length>=5);
+ assert.deepEqual(anchors,anchors.map((_,i)=>i));
+});
