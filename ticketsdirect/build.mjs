@@ -756,7 +756,7 @@ function officeLd(o) {
     parentOrganization: { "@id": ORG_ID },
   };
 }
-function tourLd(lang, t) {
+function tourLd(lang, t, heading) {
   const page = abs(url(lang, "tour", t.slug));
   const primary = (t.packages.find((p) => p.primary) || t.packages[0])?.categories || [];
   const offers = (primary.length ? primary : t.price ? [{ label: T[lang].adult, price: t.price }] : [])
@@ -766,7 +766,8 @@ function tourLd(lang, t) {
     "@context": "https://schema.org",
     "@type": offers.length ? ["Product", "TouristTrip"] : "TouristTrip",
     "@id": `${page}#trip`,
-    name: t.name[lang],
+    name: heading,
+    ...(heading !== t.name[lang] ? { alternateName: t.name[lang] } : {}),
     description: summary(lang, t),
     url: page,
     image: t.images.length ? t.images.map((i) => abs(i.src)) : [`${SITE}/assets/og-default.png`],
@@ -1278,16 +1279,19 @@ function depositText(lang, payment) {
 }
 
 const spanishTitles = {
-  "lanzarotes-highlights-tour": "Lo más destacado de Lanzarote en una excursión",
-  "sea-trekkin": "Sea Trekking en Lanzarote · Paseo bajo el agua",
-  "coast-2-coast": "Lanzarote de costa a costa",
-  "cesar-manrique-tour": "Ruta de César Manrique por Lanzarote",
-  "fuerteventura-tour": "Gran excursión a Fuerteventura desde Lanzarote",
-  "lobos-island-dolphins-cruise": "Crucero a la isla de Lobos con avistamiento de delfines",
-  "can-am-spyder-tours": "Rutas en Can-Am Spyder por Lanzarote",
-  "big-game-fishing": "Pesca de altura en Lanzarote",
-  "music-hall-tavern-drag-dinner-show": "Music Hall Tavern · Cena y espectáculo en Lanzarote",
-  "watersports-fun-pack": "Pack para dos con moto de agua, banana y donut",
+  "aquapark-costa-teguise": "Entradas a Aquapark Costa Teguise",
+  "big-game-fishing": "Pesca nocturna en alta mar desde Puerto Calero",
+  "can-am-spyder-tours": "Rutas en Can-Am Spyder por el suroeste de Lanzarote",
+  "cesar-manrique-tour": "Ruta de César Manrique y visita al Jardín de Cactus",
+  "coast-2-coast": "Coast 2 Coast por Lanzarote y La Graciosa",
+  "fuerteventura-tour": "Gran tour de Fuerteventura desde Lanzarote",
+  "lanzarotes-highlights-tour": "Timanfaya, Jameos del Agua y Cueva de los Verdes en un día",
+  "lobos-island-dolphins-cruise": "Crucero a la isla de Lobos en busca de delfines",
+  "music-hall-tavern-drag-dinner-show": "Cena y espectáculo drag en Music Hall Tavern",
+  "parascending": "Vuelo en parasailing en Lanzarote",
+  "rancho-texas-aqualava": "Entradas para Rancho Texas y Aqualava en dos días",
+  "sea-trekkin": "Paseo por el fondo marino con Sea Trek en Lanzarote",
+  "watersports-fun-pack": "Moto de agua, banana y donut para dos en Lanzarote"
 };
 // Use a complete description for search snippets, separate from the shortened card copy.
 function tourDescription(lang, t) {
@@ -1358,10 +1362,13 @@ function tourGallery(lang, tour, category) {
 function tourPage(lang, t) {
   const masterId = t.id;
   t = bookingForLanguage(t, lang);
+  // Keep the catalogue name for the booking system and respect custom translations.
+  const heading = lang === "es" && t.name.es === t.name.en && C.panel.trip?.[t.slug]?.["name.es"] == null
+    ? spanishTitles[t.slug] || t.name.es : t.name[lang];
   const L = T[lang];
   const c = catBy[t.cat];
   const alt = { en: t.path.en, es: t.hasEs ? t.path.es : null };
-  const bc = breadcrumbs(lang, [[catName(lang, c), url(lang, "cat", c.slug)], [t.name[lang], url(lang, "tour", t.slug)]]);
+  const bc = breadcrumbs(lang, [[catName(lang, c), url(lang, "cat", c.slug)], [heading, url(lang, "tour", t.slug)]]);
   const related = toursIn((x) => x.cat === t.cat && x.slug !== t.slug).slice(0, 3);
   const fill = related.length < 3 ? [...tours].sort(byPopularity).filter((x) => x.cat !== t.cat).slice(0, 3 - related.length) : [];
   const d = dur(lang, t);
@@ -1403,7 +1410,7 @@ function tourPage(lang, t) {
   <div class="tour-main">
     ${tourGallery(lang, t)}
     <p class="eyebrow"><a href="${url(lang, "cat", c.slug)}">${esc(catName(lang, c))}</a></p>
-    <h1>${esc(t.name[lang])}</h1>
+    <h1>${esc(heading)}</h1>
     <ul class="facts"><li>${icon("clock")}${esc(d)}</li>${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${t.languages.length ? `<li>${icon("globe")}${esc(t.languages.join(", "))}</li>` : ""}${t.minAge ? `<li>${icon("shield")}${esc(L.minAge(t.minAge))}</li>` : ""}</ul>
     <p class="tour-lead">${esc(summary(lang, t))}</p>
     ${videoSection(lang, t, tripVideos(t, C.panel, reels), esc, icon)}
@@ -1455,7 +1462,7 @@ ${onRequest ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></s
     title: C.panel.trip?.[t.slug]?.["title."+lang] || (lang === "de" && t.seo.de?.title === t.name.de ? t.name.de : null) || (lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`),
     description: tourDescription(lang, t),
     body,
-    ld: [tourLd(lang, t), bc.ld, faqLd([...advice.faq, ...faqs])],
+    ld: [tourLd(lang, t, heading), bc.ld, faqLd([...advice.faq, ...faqs])],
   });
 }
 
@@ -1913,7 +1920,12 @@ function legacyPages() {
       : /afili|affili/.test(p) ? (es ? "Ayuda para afiliados" : "Affiliate support")
       : /deseos|wishlist/.test(p) ? (es ? "Lista de deseos" : "Wish list")
       : (es ? "Ayuda con tu cuenta o reserva" : "Account and booking help");
-    const description = es ? "Esta página ha cambiado. Si necesitas recuperar información de la web anterior, contacta con nuestro equipo." : "This page has changed. If you need information from the previous website, please contact our team.";
+    const description = /gsim/.test(p)
+      ? (es ? "Si reservaste una excursión a través de GSIM Europa, contacta con el equipo de Tickets Direct para consultar tu reserva."
+        : "If you booked a trip through GSIM Europe, contact the Tickets Direct team for help with your booking.")
+      : p === "/es/lista-de-deseos/"
+      ? "Aquí ya no se muestra la lista de deseos de la web anterior. Puedes buscar la excursión en el catálogo o pedir ayuda a nuestro equipo."
+      : es ? "Esta página ha cambiado. Si necesitas recuperar información de la web anterior, contacta con nuestro equipo." : "This page has changed. If you need information from the previous website, please contact our team.";
     page({ lang, path: p, noindex: true, title, description, body: `<section class="wrap section page-head"><h1>${title}</h1><p class="lead">${description}</p><p><a class="btn" href="${url(lang, "contact")}">${T[lang].contact}</a> <a href="${url(lang, "tours")}">${T[lang].allTours}</a></p></section>` });
   }
   const alt = htmlMap;

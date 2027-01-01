@@ -10,9 +10,9 @@ export const guides = [
     slug: "best-excursions-in-lanzarote",
     pillar: true,
     en: {
-      title: "Best Excursions in Lanzarote 2026: 12 Tours Ranked by a Local Agency",
-      h1: "Best Excursions in Lanzarote 2026: 12 Tours Ranked by a Local Agency",
-      meta: "The 12 best excursions in Lanzarote for 2026, ranked by the local agency that has sold them since 2000: boat trips, Timanfaya, La Graciosa, buggies and more, with prices.",
+      title: "12 Lanzarote Excursions Recommended by Our Local Team",
+      h1: "12 Lanzarote Excursions Recommended by Our Local Team",
+      meta: "Compare our picks for boat trips, volcano tours, island visits and buggy rides in Lanzarote. Find out which trips suit your plans.",
       lead: "We have been selling excursions in Lanzarote since 2000, from offices in Costa Teguise, Puerto del Carmen and Playa Blanca. This is the list we give guests who walk in and ask “what should we do?”",
       body: `
 <h2>Our quick answer</h2>
@@ -45,9 +45,9 @@ export const guides = [
       ]
     },
     es: {
-      title: "Las mejores excursiones en Lanzarote 2026: 12 excursiones elegidas por una agencia local",
-      h1: "Las mejores excursiones en Lanzarote 2026: 12 excursiones elegidas por una agencia local",
-      meta: "Las 12 mejores excursiones en Lanzarote para 2026, elegidas por la agencia local que las vende desde 2000: barcos, Timanfaya, La Graciosa, buggies y más, con precios.",
+      title: "12 excursiones en Lanzarote que recomienda nuestro equipo local",
+      h1: "12 excursiones en Lanzarote que recomienda nuestro equipo local",
+      meta: "Compara nuestra selección de excursiones en barco, rutas por los volcanes, visitas a otras islas y salidas en buggy desde Lanzarote.",
       lead: "Vendemos excursiones en Lanzarote desde 2000, en oficinas de Costa Teguise, Puerto del Carmen y Playa Blanca. Esta es la lista que damos a quien entra y nos pregunta “¿qué hacemos?”",
       body: `
 <h2>Respuesta rápida</h2>
@@ -83,9 +83,9 @@ export const guides = [
   {
     slug: "lanzarote-excursion-prices",
     en: {
-      title: "Lanzarote Excursion Prices 2026: What Every Tour Costs",
-      h1: "Lanzarote Excursion Prices 2026: What Every Tour Costs",
-      meta: "Every Lanzarote excursion price for 2026 in one table: boat trips from €51, volcano tours from €59, buggies from €170, packs from €79.90. Book direct with a small deposit.",
+      title: "How Much Do Excursions in Lanzarote Cost?",
+      h1: "How Much Do Excursions in Lanzarote Cost?",
+      meta: "Compare prices for Lanzarote boat trips, volcano tours, buggy rides and excursion packages in one table. Check what each price covers.",
       lead: "One table with the current price of every excursion we sell, updated automatically from our booking catalogue. No hidden fees: you reserve online with a small deposit and pay the rest on the day.",
       body: `
 <h2>All prices at a glance</h2>
@@ -105,9 +105,9 @@ export const guides = [
       ]
     },
     es: {
-      title: "Precios de excursiones en Lanzarote 2026: cuánto cuesta cada una",
-      h1: "Precios de excursiones en Lanzarote 2026: cuánto cuesta cada una",
-      meta: "Todos los precios de excursiones en Lanzarote 2026 en una tabla: barcos desde 51 €, volcanes desde 59 €, buggies desde 170 €, packs desde 79,90 €.",
+      title: "¿Cuánto cuestan las excursiones en Lanzarote?",
+      h1: "¿Cuánto cuestan las excursiones en Lanzarote?",
+      meta: "Compara en una tabla los precios de las salidas en barco, las rutas por los volcanes, los buggies y los paquetes de excursiones en Lanzarote.",
       lead: "Una tabla con el precio actual de todas nuestras excursiones, actualizada automáticamente desde nuestro catálogo. Sin cargos ocultos: reservas online con un pequeño depósito y pagas el resto el día de la excursión.",
       body: `
 <h2>Todos los precios</h2>
@@ -130,8 +130,8 @@ export const guides = [
   {
     slug: "lanzarote-shore-excursions-cruise-port",
     en: {
-      title: "Lanzarote Shore Excursions from Arrecife Cruise Port (2026 Guide)",
-      h1: "Lanzarote Shore Excursions from Arrecife Cruise Port (2026 Guide)",
+      title: "Lanzarote Shore Excursions from Arrecife Cruise Port",
+      h1: "Lanzarote Shore Excursions from Arrecife Cruise Port",
       meta: "In Lanzarote on a cruise? Where ships dock in Arrecife, which excursions fit a port day, and how to book a shore excursion with a local agency instead of the ship.",
       lead: "Cruise ships call at Arrecife, Lanzarote's capital, usually for one day. Here is how to make the most of it, from a local agency that has been booking excursions on the island since 2000.",
       body: `
@@ -155,8 +155,8 @@ export const guides = [
       ]
     },
     es: {
-      title: "Excursiones en Lanzarote para cruceristas desde el puerto de Arrecife (2026)",
-      h1: "Excursiones en Lanzarote para cruceristas desde el puerto de Arrecife (2026)",
+      title: "Excursiones en Lanzarote para cruceristas desde el puerto de Arrecife",
+      h1: "Excursiones en Lanzarote para cruceristas desde el puerto de Arrecife",
       meta: "¿Llegas a Lanzarote en crucero? Dónde atracan los barcos en Arrecife, qué excursiones caben en una escala y cómo reservar con una agencia local.",
       lead: "Los cruceros hacen escala en Arrecife, la capital de Lanzarote, normalmente durante un día. Así puedes aprovecharlo, según una agencia local que organiza excursiones en la isla desde 2000.",
       body: `
@@ -242,8 +242,8 @@ export const guides = [
   {
     slug: "lanzarote-excursions-with-kids",
     en: {
-      title: "Lanzarote Excursions with Kids: 8 Family Favourites (2026)",
-      h1: "Lanzarote Excursions with Kids: 8 Family Favourites (2026)",
+      title: "8 Family Excursions in Lanzarote with Kids",
+      h1: "8 Family Excursions in Lanzarote with Kids",
       meta: "The best family excursions in Lanzarote: submarine safari, dolphin cruises, family buggies, La Graciosa and more. Tips on ages, timing and what to bring.",
       lead: "Families make up a big share of the guests in our offices. These are the excursions parents come back and thank us for.",
       body: `
@@ -266,8 +266,8 @@ export const guides = [
       ]
     },
     es: {
-      title: "Excursiones en Lanzarote con niños: 8 favoritas de las familias (2026)",
-      h1: "Excursiones en Lanzarote con niños: 8 favoritas de las familias (2026)",
+      title: "8 excursiones en Lanzarote para hacer con niños",
+      h1: "8 excursiones en Lanzarote para hacer con niños",
       meta: "Las mejores excursiones en familia en Lanzarote: submarino, cruceros con delfines, buggy familiar, La Graciosa y más. Consejos sobre edades y qué llevar.",
       lead: "Las familias son una gran parte de quienes pasan por nuestras oficinas. Estas son las excursiones por las que los padres vuelven a darnos las gracias.",
       body: `
@@ -477,9 +477,9 @@ export const guides = [
   {
     slug: "best-catamaran-trips-lanzarote",
     en: {
-      title: "Best Catamaran Trips in Lanzarote 2026: La Graciosa, Papagayo & Sunset Cruises",
-      h1: "Best Catamaran Trips in Lanzarote 2026",
-      meta: "The best catamaran trips in Lanzarote for 2026, chosen by a local agency: La Graciosa and Papagayo cruises, sunset and dolphin sailings — with prices, what's included and which to pick.",
+      title: "Lanzarote Catamaran Trips to La Graciosa and Papagayo",
+      h1: "Lanzarote Catamaran Trips to La Graciosa and Papagayo",
+      meta: "Compare catamaran trips to La Graciosa and Papagayo with sunset cruises. Find out what each sailing includes before choosing your trip.",
       lead: "A catamaran is the most comfortable way to see Lanzarote's coast: stable decks, shade, space to swim and usually food and drinks included. These are the ones we book most, and who each suits.",
       body: `
 <h2>Our quick answer</h2>
@@ -511,9 +511,9 @@ export const guides = [
       ]
     },
     es: {
-      title: "Mejores excursiones en catamarán en Lanzarote 2026: La Graciosa, Papagayo y atardecer",
-      h1: "Mejores excursiones en catamarán en Lanzarote 2026",
-      meta: "Las mejores excursiones en catamarán en Lanzarote para 2026, elegidas por una agencia local: La Graciosa y Papagayo, atardecer y delfines, con precios, qué incluyen y cuál elegir.",
+      title: "Excursiones en catamarán desde Lanzarote a La Graciosa y Papagayo",
+      h1: "Excursiones en catamarán desde Lanzarote a La Graciosa y Papagayo",
+      meta: "Compara las salidas en catamarán a La Graciosa y Papagayo con los paseos al atardecer. Consulta qué incluye cada travesía antes de elegir.",
       lead: "El catamarán es la forma más cómoda de ver la costa de Lanzarote: cubiertas estables, sombra, espacio para bañarse y normalmente comida y bebida incluidas. Estas son las que más reservamos y a quién le va cada una.",
       body: `
 <h2>Respuesta rápida</h2>

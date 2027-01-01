@@ -233,3 +233,43 @@ test('La guía de buggies conserva los enlaces a sus apartados importados',()=>{
  assert(anchors.length>=5);
  assert.deepEqual(anchors,anchors.map((_,i)=>i));
 });
+
+test('Los formularios heredados llegan a la reserva en su idioma y los servicios siguen fuera del índice',()=>{
+ const rules=fs.readFileSync('dist/.htaccess','utf8');
+ const sitemap=fs.readFileSync('dist/sitemap.xml','utf8');
+ const checkExcluded=path=>{
+   assert(!sitemap.includes('<loc>https://excursionsticketsdirect.com'+path+'</loc>'),path);
+   const html=fs.readFileSync('dist'+path+'index.html','utf8');
+   assert.match(html,/<meta name="robots" content="noindex/);
+   assert(!html.includes('<link rel="alternate" hreflang='),path);
+ };
+ for(const [from,to] of [
+   ['/formulario-e-ticket/','/book/'],
+   ['/es/formulario-e-ticket/','/es/reservar/'],
+   ['/selection-of-the-departure-date-of-the-second-tour/','/book/'],
+   ['/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/','/es/reservar/']
+ ]){
+   assert(!sitemap.includes('<loc>https://excursionsticketsdirect.com'+from+'</loc>'));
+   const rule=rules.split(/\r?\n/).find(line=>line.includes('RewriteRule "^'+from.slice(1)+'?$"'));
+   assert(rule?.endsWith(to+'" [R=301,L,NE]'),from);
+   checkExcluded(to);
+ }
+ for(const path of ['/es/lista-de-deseos/','/gsim-europe-clients/','/es/clientes-de-gsim-europa/'])checkExcluded(path);
+});
+
+test('El nombre público de cada excursión coincide con el encabezado sin modificar su identidad comercial',()=>{
+ const routes=JSON.parse(fs.readFileSync('dist/data/seo-routes.json','utf8'));
+ let checked=0;
+ for(const [,path,lang] of routes){
+   if(lang!=='es')continue;
+   const html=fs.readFileSync('dist'+path+'index.html','utf8');
+   const trip=[...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
+     .map(m=>JSON.parse(m[1])).find(node=>node['@id']?.endsWith('#trip'));
+   if(!trip?.alternateName)continue;
+   const h1=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]*>/g,'').trim();
+   assert.equal(h1,trip.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),path);
+   assert.notEqual(trip.name,trip.alternateName,path);
+   checked++;
+ }
+ assert(checked>0);
+});
