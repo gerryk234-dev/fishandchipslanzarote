@@ -72,6 +72,8 @@ test('Las preguntas importadas no muestran intervalos de minutos concatenados',(
    const html=fs.readFileSync('dist'+p.path+'index.html','utf8');
    assert.doesNotMatch(html,/\b(?:1520|3035) (?:minutes|minutos)\b/i,p.path);
    assert.doesNotMatch(html,/16:0017:00/,p.path);
+   assert.doesNotMatch(html,/potable water.{0,70}erupt again|agua potable.{0,90}erupción|safe from ear infections|a salvo de infecciones de oído/i,p.path);
+   if(p.id.includes('/sea-trekkin/'))assert.doesNotMatch(html,/\b45\s*(?:-|y |minutes|minutos|Minuten)/i,p.path);
    if(/\/(?:aquapark-costa-teguise|aqualava-playa-blanca)\//.test(p.id)){
      assert.doesNotMatch(html,/(?:from|desde) (?:Costa Teguise|Playa Blanca)[^<\n]{0,40}\b35(?:€|<)|around 4€ in a taxi|a unos 4€ en taxi/i,p.path);
      assert.match(html,/taxi company|compañía de taxis|Taxiunternehmen/,p.path);

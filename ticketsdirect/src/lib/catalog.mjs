@@ -36,6 +36,18 @@ export function loadCatalog(dataDir) {
     for(const lang of ['en','es']){
       for(const entry of trip.faqs?.[lang] || []){
         if(!Array.isArray(entry) || typeof entry[1]!=='string') continue;
+        // Imported standalone and bundled FAQs made an unsupported eruption prediction.
+        // MITECO, Guía de Timanfaya (Islote de Hilario) and Normas de visita.
+        if(entry[1].includes("potable") && /erupt|erupción/i.test(entry[1])){
+          const oldQuestion=lang==="es"?/^¿(?:Están los volcanes activos|Los volcanes están activos) y son peligrosos\?$/gm:/^Are the volcanoes active and dangerous\?$/gim;
+          const question=lang==="es"?"¿Qué precauciones debo tomar al visitar Timanfaya?":"What precautions should I take when visiting Timanfaya?";
+          const oldAnswer=lang==="es"?/^(?:Sí, )?Timanfaya es un volcán activo,? [^\r\n]*agua potable[^\r\n]*erupción[^\r\n]*$/gm:/^(?:Yes, )?Timanfaya is an active volcano,? [^\r\n]*potable water[^\r\n]*erupt again[^\r\n]*$/gm;
+          const answer=entry[1].replace(oldAnswer,lang==="es"?"En el Islote de Hilario, las demostraciones muestran el calor que hay bajo la superficie. Sigue los itinerarios autorizados y las indicaciones del personal del parque.":"At Islote de Hilario, demonstrations show how hot the ground is just below the surface. Stay on authorised routes and follow the instructions of park staff.");
+          if(answer!==entry[1]){
+            entry[0]=entry[0].replace(oldQuestion,question);
+            entry[1]=answer.replace(oldQuestion,question);
+          }
+        }
         // The same Rancho Texas visit in packages 5971 and 6039 retains both time separators.
         if([4729,4745,4747,5789].includes(trip.id) && entry[1].includes("16:0017:00")){
           entry[1]=entry[1].replace(/^.*16:0017:00.*$/gm,lang==="es"?"La visita empieza a las 10:00 y suele terminar entre las 16:00 y las 17:00. Si has reservado un traslado, consulta en tu billete la hora de regreso.":"The visit starts at 10:00 and usually ends between 16:00 and 17:00. If you have booked a transfer, check the return time on your ticket.");
@@ -86,15 +98,25 @@ export function loadCatalog(dataDir) {
     // Remove the imported duplicate and off-topic question before applying editor changes.
     if(trip.slug==='sea-trekkin'){
       for(const lang of ['en','es']){
+        // Imported times disagree. Keep the briefing, transfer and time underwater distinct.
+        if(Array.isArray(trip.includes?.[lang]))trip.includes[lang]=trip.includes[lang].map(item=>
+          item==="45 Minutes of Sea Trekking."?"Guided underwater helmet walk.":item==="45 minutos de caminata por el mar."?"Paseo submarino guiado con casco.":item);
+        for(const tab of trip.details?.[lang]?.customTabs||[]){
+          if(typeof tab.html==="string")tab.html=tab.html.replace("<li>Duration: Half-day 2 hours.</li><li>Dive Duration: 45 Minutes.</li>","").replace("<li>Duración: Media jornada de 2 horas.</li><li>Duración de la inmersión: 45 minutos.</li>","");
+        }
         if(!Array.isArray(trip.faqs?.[lang]))continue;
         trip.faqs[lang]=trip.faqs[lang].filter(([question])=>![
           'Can i go straight to the dive center.', '¿Puedo ir directamente al centro de buceo.',
           'Can pregnant women go on the submarine?', '¿Pueden subir al submarino las mujeres embarazadas?'
         ].includes(question)).map(([question,answer])=>{
           if(question==='Can i go straight to the dive center?')return ['Can I go straight to the dive centre?', 'Yes. Bring your booking confirmation and ticket to the dive centre.'];
+          if(question==='How long is the dive?' && answer==='The dive is approximately 45 - 50 minutes long.')return [question,"Check the time in the water with the dive centre before booking. Allow extra time for the briefing and equipment fitting."];
+          if(question==='¿Cuánto dura la inmersión?' && answer==='La inmersión dura aproximadamente entre 45 y 50 minutos.')return [question,'Confirma con el centro de buceo el tiempo bajo el agua antes de reservar. Añade tiempo para la explicación y la preparación del equipo.'];
+          if(question==='I get ear infections , is it recommended for me to go do Sea Trekking?' && answer.includes('safe from ear infections'))return ["Can I take part in Sea Trek if I have ear problems?","If you have ear problems, consult a doctor familiar with diving before booking. A helmet does not protect you from pressure changes."];
+          if(question==='Tengo otitis, ¿es recomendable que haga senderismo marino?' && answer.includes('a salvo de infecciones'))return ['¿Puedo hacer Sea Trek si tengo problemas de oído?', 'Consulta con un médico especializado en buceo antes de reservar. El casco no evita los cambios de presión.'];
           if(question==='How deep does do we go?')return ['How deep is the underwater walk?',answer];
-          if(question==='How long is the activity?' && answer.includes('around 2 hours'))return ['How much time should I allow for transfers?', 'The underwater walk takes about 45 minutes. Check the pick-up and return times for your resort before making other plans.'];
-          if(question==='¿Cuánto dura la actividad?' && answer.includes('unas 2 horas'))return ['¿Cuánto tiempo debo reservar para los traslados?', 'La caminata bajo el agua dura unos 45 minutos. Consulta la hora de recogida y regreso de tu zona antes de organizar otros planes.'];
+          if(question==='How long is the activity?' && answer.includes('around 2 hours'))return ['How much time should I allow for transfers?', 'Check the pick-up and return times for your resort before making other plans.'];
+          if(question==='¿Cuánto dura la actividad?' && answer.includes('unas 2 horas'))return ['¿Cuánto tiempo debo reservar para los traslados?', 'Consulta la hora de recogida y regreso de tu zona antes de organizar otros planes.'];
           return [question,answer];
         });
       }
@@ -284,6 +306,8 @@ export function formatPrice(lang, n) {
 }
 
 export function formatDuration(lang, t) {
+  if(t.slug==="sea-trekkin" && t.duration?.period===3 && t.duration.unit==="hours")
+    return ({en:"Confirm duration",es:"Duración por confirmar",de:"Dauer auf Anfrage"})[lang] || "Confirm duration";
   const d = t.duration;
   if(d?.period===0 && d.minutes>0) return formatDuration(lang,{duration:{period:d.minutes,unit:'minutes'}});
   if (!d || !d.period) return "Flexible";

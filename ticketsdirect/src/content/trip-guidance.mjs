@@ -5,8 +5,8 @@ export const tripGuidance = {
   ...visitorQuestions,
   ...bookingQuestions,
   'sea-trekkin': {
-    en: ['How does Sea Trek differ from a scuba dive?', 'After a briefing, you walk on the seabed wearing a Sea Trek helmet. The underwater walk lasts about 45 minutes. Allow extra time for the equipment fitting and transfers. With a try dive, you learn to use scuba equipment instead.', 'Try scuba diving', 'See the seabed from a submarine'],
-    es: ['¿En qué se diferencia Sea Trek de un bautismo de buceo?', 'Tras las explicaciones del instructor, caminas por el fondo con un casco Sea Trek. El paseo bajo el agua dura unos 45 minutos. Cuenta también con la preparación del equipo y los traslados. En el bautismo aprendes a usar el equipo de buceo con botella.', 'Bautismo de buceo', 'Ver el fondo desde un submarino'],
+    en: ['How does Sea Trek differ from a scuba dive?', 'After a briefing, you walk on the seabed wearing a Sea Trek helmet. Check the time in the water with the dive centre. Allow extra time for the equipment fitting and transfers. With a try dive, you learn to use scuba equipment instead.', 'Try scuba diving', 'See the seabed from a submarine'],
+    es: ['¿En qué se diferencia Sea Trek de un bautismo de buceo?', 'Tras las explicaciones del instructor, caminas por el fondo con un casco Sea Trek. Consulta con el centro de buceo cuánto tiempo pasarás bajo el agua. Cuenta también con la preparación del equipo y los traslados. En el bautismo aprendes a usar el equipo de buceo con botella.', 'Bautismo de buceo', 'Ver el fondo desde un submarino'],
     related: ['try-dive','submarine-safari']
   },
   'caves-express': {
