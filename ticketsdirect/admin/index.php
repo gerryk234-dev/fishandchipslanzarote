@@ -32,6 +32,10 @@ $account=$dir.'/cuenta.json';
 $live=$online&&defined('TD_ADMIN_LIVE')&&TD_ADMIN_LIVE;
 $local=is_file($base.'/LEEME-LOCAL.md');
 $origin=$online?'https://'.$_SERVER['HTTP_HOST']:'http://'.getenv('TD_HOST');
+if($path==='/admin/' && isset($_GET['secondTrip'])){
+    require_once $base.'/src/lib/legacy-archive.php';
+    \TD\Archive\customer($dir,$live,$origin);
+}
 $identity=is_file($account)?json_decode(file_get_contents($account),true):null;
 if(!is_array($identity)||($identity['role']??'')!=='superadmin'||empty($identity['username'])||empty($identity['hash'])){
     http_response_code(503);exit('El acceso de administración aún no está configurado.');
@@ -42,6 +46,12 @@ session_name('TDPanel'.$_SERVER['SERVER_PORT']);
 session_start(['cookie_secure'=>$online,'use_strict_mode'=>1,'cookie_httponly'=>1,'cookie_samesite'=>'Strict','cookie_path'=>'/admin/','gc_maxlifetime'=>28800]);
 $_SESSION['csrf']??=bin2hex(random_bytes(24));
 $active=isset($_SESSION['access']) && $_SESSION['access']>time()-28800 && hash_equals($identityKey,$_SESSION['identity']??'');
+if($path==='/admin/' && $active && isset($_GET['legacy'])){
+    $csrf=$_SESSION['csrf'];
+    session_write_close();
+    require_once $base.'/src/lib/legacy-office.php';
+    \TD\Archive\office($dir,$live,$origin,$csrf);
+}
 // Empty, script-free document for the isolated public hero inside the editor.
 if($path==='/admin/'&&isset($_GET['heroPreview'])){
     if(!$active)fail('Accede de nuevo al panel.',401);
@@ -238,7 +248,7 @@ $mode=$online?'Web Online':($local?'Web Local':'Web Nueva');
 <title>Tickets Direct · <?= $mode ?></title>
 <link rel="icon" href="/assets/brand/favicon-64.png"><link rel="stylesheet" href="/admin/admin.css?v=composition1">
 <link rel="stylesheet" href="/admin/reports.css?v=1">
-<script type="module" src="/admin/admin.js?v=composition1"></script></head>
+<script type="module" src="/admin/admin.js?v=archive1"></script></head>
 <body data-env="<?= $mode ?>" data-online="<?= (int)$online ?>" data-live="<?= (int)$live ?>" data-user="<?= $active?htmlspecialchars($identity['username'],ENT_QUOTES,'UTF-8'):'' ?>">
 <?php if(!$active): ?>
 <main class="login">

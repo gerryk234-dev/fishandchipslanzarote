@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { loadCatalog } from "../src/lib/catalog.mjs";
 import { buildRedirectRows } from "../src/lib/redirects.mjs";
 
+import {services} from "../src/lib/legacy-service.mjs";
+const privatePages = new Set(services.map(([path])=>path));
 const read = f => fs.readFileSync(f, "utf8");
 const { site, catBy, tours, enquiryTours } = loadCatalog("src/data");
 import {seoRoutes} from "../src/lib/seo.mjs";
@@ -72,7 +74,7 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
     check(buttons.length === images.length && buttons.every(([,full,thumb],i) =>
       full === images[i].src && thumb === images[i].thumb && exists(full) && exists(thumb)), "Gallery images " + p);
   }
-  check(h.includes('src="/assets/consent.js?') === (!preview && origin === site.url), "Consent " + p);
+  check(h.includes('src="/assets/consent.js?') === (!preview && origin === site.url && !privatePages.has(p)), "Consent " + p);
   if (articles.has(p)) {
     const blocks = articles.get(p).filter(b => b.t === "html" && b.html);
     const plain = html => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -84,7 +86,7 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
   seen.set(origin+p,links);
   graph.set(origin+p,new Set());
   const custom=overrides.get(p)||{};
-  const publicPage = !custom.noindex&&!custom.canonical&& !/^\/(es\/)?(my-account|mi-cuenta|affiliate-|acceso-de-afiliados|afiliarse|lost-password|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)/.test(p) && !/^\/(de\/|404\.html|book\/|es\/reservar\/)/.test(p);
+  const publicPage = !privatePages.has(p) && !custom.noindex&&!custom.canonical&& !/^\/(es\/)?(my-account|mi-cuenta|affiliate-|acceso-de-afiliados|afiliarse|lost-password|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)/.test(p) && !/^\/(de\/|404\.html|book\/|es\/reservar\/)/.test(p);
   check(listed.has(origin+p) === publicPage, "Sitemap " + p);
   check(h.includes('<meta name="robots" content="noindex') === (preview || (!publicPage&&!custom.canonical)), "Indexing " + p);
   check(h.includes('<link rel="canonical" href="'+origin+seo.resolve(custom.canonical||p)+'">') && h.includes('property="og:url" content="'+origin+p+'"'), "Canonical " + p);
@@ -102,6 +104,7 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
   }
   for(const m of h.matchAll(/<(?:a|img|script|source|video)\b[^>]*?\b(?:href|src)="([^"]+)"/g)){
     const u = new URL(m[1].replace(/&amp;/g,"&"), origin + p);
+    if(privatePages.has(p) && u.pathname==='/admin/' && u.search==='?legacy')continue;
     if(u.origin !== origin || u.pathname.startsWith("/api/")) continue;
     if(publicPage && m[0].startsWith("<a ")) graph.get(origin+p).add(origin+u.pathname);
     if(!visited.has(u.pathname))visited.set(u.pathname,exists(u.pathname));

@@ -950,7 +950,7 @@ function deliverySummary(t){
   `<p class="delivery-log"><strong>${({email:'Email',whatsapp:'WhatsApp',test_email:'Prueba de email',test_wa:'Prueba de WhatsApp'})[channel]}</strong> · ${esc(deliveryStates[x.state])} · ${recordDate(x.created)} · ${esc(x.actor)}</p>`).join('');
 }
 function ticketLibrary(){
- return heading('E-tickets','Descarga la versión vigente de cada billete sin volver a enviarlo.',button('E-ticket de oficina','officeNew','Tickets','primary'))+
+ return heading('E-tickets','Descarga la versión vigente de cada billete sin volver a enviarlo.','<a class="button" href="/admin/?legacy">Archivo y segunda fecha</a>'+button('E-ticket de oficina','officeNew','Tickets','primary'))+
  `<section class="card">${searchBar('Número, referencia, viajero o excursión',`<select id="filter" aria-label="Filtrar billetes">${choices([['','Todos los billetes'],['web','Web'],['office','Oficina'],['available','Disponibles'],['cancelled','Anulados']],filter)}</select>`)}<div id="list"></div></section>`;
 }
 function redrawTickets(){

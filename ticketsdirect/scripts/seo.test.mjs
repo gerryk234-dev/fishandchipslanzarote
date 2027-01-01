@@ -234,27 +234,24 @@ test('La guía de buggies conserva los enlaces a sus apartados importados',()=>{
  assert.deepEqual(anchors,anchors.map((_,i)=>i));
 });
 
-test('Los formularios heredados llegan a la reserva en su idioma y los servicios siguen fuera del índice',()=>{
+import {services} from '../src/lib/legacy-service.mjs';
+test('Los enlaces antiguos conservan su servicio sin exponer datos al índice ni al carrito',()=>{
  const rules=fs.readFileSync('dist/.htaccess','utf8');
  const sitemap=fs.readFileSync('dist/sitemap.xml','utf8');
- const checkExcluded=path=>{
+ const entries=[...services,['/book/'],['/es/reservar/'],['/es/lista-de-deseos/'],['/gsim-europe-clients/'],['/es/clientes-de-gsim-europa/']];
+ for(const [path,lang,kind] of entries){
    assert(!sitemap.includes('<loc>https://excursionsticketsdirect.com'+path+'</loc>'),path);
    const html=fs.readFileSync('dist'+path+'index.html','utf8');
    assert.match(html,/<meta name="robots" content="noindex/);
    assert(!html.includes('<link rel="alternate" hreflang='),path);
- };
- for(const [from,to] of [
-   ['/formulario-e-ticket/','/book/'],
-   ['/es/formulario-e-ticket/','/es/reservar/'],
-   ['/selection-of-the-departure-date-of-the-second-tour/','/book/'],
-   ['/es/seleccion-de-la-fecha-de-salida-del-segundo-viaje/','/es/reservar/']
- ]){
-   assert(!sitemap.includes('<loc>https://excursionsticketsdirect.com'+from+'</loc>'));
-   const rule=rules.split(/\r?\n/).find(line=>line.includes('RewriteRule "^'+from.slice(1)+'?$"'));
-   assert(rule?.endsWith(to+'" [R=301,L,NE]'),from);
-   checkExcluded(to);
+   if(!kind)continue;
+   assert(!rules.includes('RewriteRule "^'+path.slice(1)+'?$"'),path);
+   assert(html.includes('<html lang="'+lang+'">'));
+   assert(html.includes('name="referrer" content="no-referrer"'));
+   assert(!html.includes('consent.js')&&!html.includes('app.js'));
+   assert.equal(html.includes('/admin/?legacy'),kind==='tickets');
+   assert.equal(html.includes('/assets/second-trip.js'),kind==='dates');
  }
- for(const path of ['/es/lista-de-deseos/','/gsim-europe-clients/','/es/clientes-de-gsim-europa/'])checkExcluded(path);
 });
 
 test('El nombre público de cada excursión coincide con el encabezado sin modificar su identidad comercial',()=>{

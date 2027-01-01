@@ -1910,7 +1910,12 @@ self.addEventListener("fetch", (e) => {
 }
 
 // ---------- machine-readable outputs ----------
+import {services, servicePage} from "./src/lib/legacy-service.mjs";
 function legacyPages() {
+  for (const service of services) {
+    const [path, lang] = service;
+    write(path, servicePage(service, SITE, url(lang, "contact"), BUILD_ID));
+  }
   // Retain links for old customers without implying a login, payment or booking succeeded.
   for (const { path: p } of JSON.parse(fs.readFileSync(path.join(here, "src/data/migration/old-urls.json"), "utf8")).paths) {
     if (!/^\/(es\/)?(my-account(-2)?|mi-cuenta(-afiliados)?|affiliate-[a-z-]+|acceso-de-afiliados|afiliarse|lost-password(-affiliates)?|thank-you|enquiry-thank-you-page|lista-de-deseos|wishlist|gsim-europe-clients|clientes-de-gsim-europa)\/$/.test(p)) continue;
