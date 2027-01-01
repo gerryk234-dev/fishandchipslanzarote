@@ -11,6 +11,7 @@ import { popularCopy } from "./src/content/popular.mjs";
 import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
+import { aquaparkId, pending as aquaparkPending } from "./src/lib/aquapark.mjs";
 import { applyPages, applySchedule, galleryPhotos } from "./src/lib/management.mjs";
 import {frameStyles} from './src/lib/hero-framing.mjs';
 import {heroCatalogue} from './src/lib/hero-editor.mjs';
@@ -1366,6 +1367,9 @@ function tourPage(lang, t) {
   const d = dur(lang, t);
   const paymentText = depositText(lang, t.payment);
   const details = t.details[lang];
+  const pendingSeason = tourBy[t.slug]?.id === aquaparkId &&
+    !availabilityFor(t).packages.some(pkg => pkg.dates.length);
+  const onRequest = t.price == null || pendingSeason;
   const labels = lang === "es" ? { highlights: "Destacados", extras: "Servicios adicionales", map: "Mapa de la excursión", cutoff: "Antelación mínima" }
     : lang === "de" ? { highlights: "Highlights", extras: "Zusatzleistungen", map: "Karte zur Tour", cutoff: "Mindestvorlauf" }
       : { highlights: "Highlights", extras: "Extra services", map: "Tour map", cutoff: "Minimum notice" };
@@ -1419,10 +1423,10 @@ function tourPage(lang, t) {
     ${acc(L.faqTitle, faqBlock(lang, faqs, false))}
     </div>
   </div>
-  ${t.price == null ? `<aside class="book-box" aria-label="${L.book}">
+  ${onRequest ? `<aside class="book-box" aria-label="${L.book}">
     <p class="bb-price"><strong>${L.onRequest}</strong></p>
     <p class="bb-meta">${icon("clock")}${esc(d)}</p>
-    <p>${esc(L.onRequestLead)}</p>
+    <p>${esc(pendingSeason ? aquaparkPending[lang] : L.onRequestLead)}</p>
     <a class="btn wa block" id="book" href="${waTour(lang, t)}" rel="noopener" target="_blank">${icon("wa")}${L.ask}</a>
     <a class="btn ghost block" href="tel:${site.phoneHref}">${icon("phone")}${site.phone}</a>
     <ul class="bb-trust"><li>${icon("pin")}${lang !== "es" && lang !== "de" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" && lang !== "de" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
@@ -1444,7 +1448,7 @@ function tourPage(lang, t) {
     <ul class="bb-trust">${cancelText ? `<li>${icon("check")}${esc(cancelText)}</li>` : ""}${paymentText ? `<li>${icon("check")}${esc(paymentText)}</li>` : ""}<li>${icon("pin")}${lang !== "es" && lang !== "de" ? `${site.officeCount} offices across Lanzarote` : lang === "de" ? `${site.officeCount} Büros auf Lanzarote` : `${site.officeCount} oficinas en Lanzarote`}</li><li>${icon("shield")}${lang !== "es" && lang !== "de" ? `Local agency since ${site.foundingYear}` : lang === "de" ? `Lokale Agentur seit ${site.foundingYear}` : `Agencia local desde ${site.foundingYear}`}</li></ul>
   </aside>`}
 </article>
-${t.price == null ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></span><a class="btn" href="#book">${L.ask}</a></div>` : `<div class="mobile-book"><span><small>${L.from}</small> <strong>${price(lang, t.price)}</strong></span><a class="btn" href="#book">${L.book}</a></div>`}
+${onRequest ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></span><a class="btn" href="#book">${L.ask}</a></div>` : `<div class="mobile-book"><span><small>${L.from}</small> <strong>${price(lang, t.price)}</strong></span><a class="btn" href="#book">${L.book}</a></div>`}
 <section class="wrap section"><h2>${L.related}</h2>${cardGrid(lang, [...related, ...fill])}</section>`;
   page({
     lang, path: url(lang, "tour", t.slug), alt, ogType: "product", ogImage: t.images[0]?.src,

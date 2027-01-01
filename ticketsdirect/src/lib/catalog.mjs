@@ -3,6 +3,7 @@
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
 import {germanTripDetails} from "../content/trip-details-de.mjs";
+import {aquaparkId, describeAquapark} from "./aquapark.mjs";
 import {germanOverviews} from "../content/overview-de.mjs";
 import {germanTrips} from "../content/trips-de.mjs";
 import {prepareFares} from "./fares.mjs";
@@ -95,6 +96,7 @@ export function loadCatalog(dataDir) {
       trip.name.de ||= de[0];
       trip.seo.de = {title:trip.name.de,description:de[1],...trip.seo.de};
     }
+    if (trip.id === aquaparkId) describeAquapark(trip);
     // Remove the imported duplicate and off-topic question before applying editor changes.
     if(trip.slug==='sea-trekkin'){
       for(const lang of ['en','es']){

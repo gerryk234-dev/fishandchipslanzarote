@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {aquaparkId} from './aquapark.mjs';
 
 // Never overwrite an import. Only the fields explicitly changed in the panel win.
 export function readPanel(dir) {
@@ -161,6 +162,9 @@ export function applySchedule(C,departures,links){
     if(t.createCalendar)departures.trips[t.id]=[{id:t.price.packages[0].id,dates:[]}];
     if(p.newTrips?.[t.slug])departures.trips[t.id]=[{id:t.id,dates:[]}];
     for(const id of [t.id,t.bookingEs?.id]) for(const pkg of departures.trips[id]||[]){
+      // Aquapark has not published its 2027 season. Keep unverified WordPress
+      // slots out of the panel, finder and checkout. Staff can add verified dates below.
+      if (t.id === aquaparkId) pkg.dates = pkg.dates.filter(day => day.date >= "2028-01-01");
       if(pkg.schedulePackage)continue;
       const master=links.packages[pkg.id]||pkg.id;
       const source=t.price.packages.find(s=>s.id===master)||t.bookingEs?.price.packages.find(s=>s.id===master);
