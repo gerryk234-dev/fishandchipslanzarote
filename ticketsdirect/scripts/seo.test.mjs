@@ -270,3 +270,25 @@ test('El nombre público de cada excursión coincide con el encabezado sin modif
  }
  assert(checked>0);
 });
+
+test('La portada anticipa solo la imagen inicial y respeta la rotación', () => {
+  const source = fs.readFileSync('src/lib/hero-start.js','utf8');
+  function start(previous, blocked = false, featured = false, remember = true) {
+    const script = {dataset:{slides:JSON.stringify([['a','/a.webp'],['b','/b.webp']])},hasAttribute:()=>featured};
+    const hints = [], storage = {
+      getItem: key => key === 'td_rotation_allowed' ? (remember ? 'yes' : 'no') : previous,
+      setItem: (key,value) => { previous = value; }
+    };
+    const window = blocked ? {} : {localStorage:storage};
+    const document = {currentScript:script, createElement:()=>({}), head:{append:hint=>hints.push(hint)}};
+    vm.runInNewContext(source,{document,window,localStorage:window.localStorage,history:{state:{experience:0}}});
+    assert.equal(hints.length,1);
+    assert.deepEqual(hints[0],{rel:'preload',as:'image',fetchPriority:'high',href:script.selection.current?'/b.webp':'/a.webp'});
+    return hints[0].href;
+  }
+  assert.equal(start(null), '/a.webp');
+  assert.equal(start('removed'), '/a.webp');
+  assert.equal(start('a'), '/b.webp');
+  assert.equal(start('b'), '/a.webp');
+  assert.equal(start(null,true), '/b.webp');
+});

@@ -91,7 +91,16 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
   check(h.includes('<meta name="robots" content="noindex') === (preview || (!publicPage&&!custom.canonical)), "Indexing " + p);
   check(h.includes('<link rel="canonical" href="'+origin+seo.resolve(custom.canonical||p)+'">') && h.includes('property="og:url" content="'+origin+p+'"'), "Canonical " + p);
   check((h.match(/<h1\b/g)||[]).length === 1, "H1 "+p);
-  for(const m of h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]);
+  for (const m of h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) {
+    const schema = JSON.parse(m[1]);
+    if (![schema['@type']].flat().includes('TouristTrip')) continue;
+    const prices = [...h.matchAll(/<div class="bk-row[^"]*"[^>]*data-price="([^"]+)"/g)]
+      .map(row => Number(row[1])).filter(price => price > 0);
+    const offers = [schema.offers || []].flat();
+    check(Boolean(prices.length) === Boolean(offers.length), "Booking and offers disagree " + p);
+    check(offers.every(o => o.priceCurrency === 'EUR' && prices.includes(Number(o.price))), "Offer price " + p);
+    check([schema['@type']].flat().includes('Product') === Boolean(offers.length), "Product without offer " + p);
+  }
   if (publicPage) {
     check(!/<meta name="description" content="[^"]*…/.test(h), "Truncated description " + p);
     for(const [db,value] of [[titles,h.match(/<title>(.*?)<\/title>/s)?.[1]],[descriptions,h.match(/<meta name="description" content="([^"]*)"/)?.[1]]]){

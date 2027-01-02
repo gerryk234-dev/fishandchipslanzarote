@@ -5,19 +5,9 @@
   const controls = hero.querySelector(".experience-controls");
   const rail = controls.querySelector(".experience-list");
   const buttons = [...rail.children];
-  const key = "td_last_experience";
-  let current = 0;
-  let storage;
-  for (const name of ["localStorage", "sessionStorage"]) {
-    try {
-      const previous = window[name].getItem(key);
-      current = (slides.findIndex(s => s.dataset.slug === previous) + 1) % slides.length;
-      window[name].setItem(key, slides[current].dataset.slug);
-      storage = window[name];
-      break;
-    } catch { /* Private browsing may disable storage. */ }
-  }
-  if (!storage) current = ((history.state?.experience ?? -1) + 1) % slides.length;
+  const initial = document.getElementById("td-hero-start")?.selection;
+  let current = initial?.current ?? 0;
+  const { storage, key } = initial || {};
 
   function show(index) {
     current = (index + slides.length) % slides.length;
@@ -30,7 +20,7 @@
     });
     try {
       if (storage) storage.setItem(key, active.dataset.slug);
-      else history.replaceState({ ...history.state, experience: current }, "");
+      else if (initial) history.replaceState({ ...history.state, experience: current }, "");
     } catch {}
     centreButton();
   }

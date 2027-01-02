@@ -11,7 +11,7 @@ import { popularCopy } from "./src/content/popular.mjs";
 import { areaCopy, areaTrips, otherAreas, resortPins } from "./src/content/pickup-areas.mjs";
 import { featuredReels, reelLabels } from "./src/content/featured-reels.mjs";
 import { tripVideos, videoSection } from "./src/lib/trip-videos.mjs";
-import { aquaparkId, pending as aquaparkPending } from "./src/lib/aquapark.mjs";
+import { aquaparkId, pending as aquaparkPending, pendingParkCopy } from "./src/lib/aquapark.mjs";
 import { applyPages, applySchedule, galleryPhotos } from "./src/lib/management.mjs";
 import {frameStyles} from './src/lib/hero-framing.mjs';
 import {heroCatalogue} from './src/lib/hero-editor.mjs';
@@ -756,10 +756,10 @@ function officeLd(o) {
     parentOrganization: { "@id": ORG_ID },
   };
 }
-function tourLd(lang, t, heading) {
+function tourLd(lang, t, heading, onRequest) {
   const page = abs(url(lang, "tour", t.slug));
   const primary = (t.packages.find((p) => p.primary) || t.packages[0])?.categories || [];
-  const offers = (primary.length ? primary : t.price ? [{ label: T[lang].adult, price: t.price }] : [])
+  const offers = onRequest ? [] : (primary.length ? primary : t.price ? [{ label: T[lang].adult, price: t.price }] : [])
     .filter((c) => c.price > 0)
     .map((c) => ({ "@type": "Offer", name: c.label, price: c.price.toFixed(2), priceCurrency: "EUR", url: page, seller: { "@id": ORG_ID } }));
   return {
@@ -928,7 +928,7 @@ for(const [kind,items] of [['trip',allTrips],['categories',categories],['resorts
 }
 const altMap = []; // [{en, es?}] for the sitemap
 
-function page({ lang, path: p, alt, title, description, body, ld = [], ogType = "website", ogImage, noindex = false }) {
+function page({ slides = null, lang, path: p, alt, title, description, body, ld = [], ogType = "website", ogImage, noindex = false }) {
   const L = T[lang];
   // German still falls back to English content. Keep it accessible outside the index.
   const meta = seo.register(p,lang,!noindex);
@@ -955,6 +955,7 @@ ${body.includes("data-near-src") ? "<noscript><style>img[data-near-src]{display:
 ${!preview && SITE === site.url ? `<script src="/assets/consent.js?v=${BUILD_ID}" defer></script>` : ""}
 ${!preview && SITE === site.url && p === "/" ? verification.map(value => `<meta name="google-site-verification" content="${esc(value)}">`).join("\n") : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${slides?.length ? `<script id="td-hero-start" data-slides="${esc(JSON.stringify(slides.map(({slug, src}) => [slug, src])))}">${heroStart}</script>` : ""}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${canonical}">
@@ -1031,6 +1032,7 @@ function finder(lang, listing = false) {
 
 
 const heroSlides = heroCatalogue(C,experiences).slides;
+const heroStart = fs.readFileSync(path.join(here, "src/lib/hero-start.js"), "utf8");
 const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
 
 function homeHero(lang) {
@@ -1246,7 +1248,7 @@ ${reviewsBlock(lang)}
 <section class="wrap section app-promo"><div><h2>${esc(L.app.title)}</h2><p>${esc(L.app.lead)}</p></div><p><a class="btn" href="${url(lang, "app")}">${icon("download")}${L.app.nav}</a></p></section>
 <div class="wrap section">${faqBlock(lang, homeFaqs)}</div>`;
   page({
-    lang, path: alt[lang], alt, ogImage: hero?.src,
+    lang, path: alt[lang], alt, ogImage: hero?.src, slides: heroSlides,
     title: lang === "es" ? "Excursiones en Lanzarote y tours guiados | Tickets Direct" : lang === "de" ? "Lanzarote-Ausflüge & Touren | Direkt buchen bei Tickets Direct" : "Lanzarote Excursions, Tours & Day Trips | Tickets Direct",
     description: lang !== "es"
       ? `Book ${tours.length} Lanzarote excursions direct with the local agency: boat trips, Timanfaya, La Graciosa, buggies and more from ${price("en", minPrice)}. ${site.officeCount} offices, free cancellation up to 24h.`
@@ -1373,10 +1375,11 @@ function tourPage(lang, t) {
   const fill = related.length < 3 ? [...tours].sort(byPopularity).filter((x) => x.cat !== t.cat).slice(0, 3 - related.length) : [];
   const d = dur(lang, t);
   const paymentText = depositText(lang, t.payment);
-  const details = t.details[lang];
   const pendingSeason = tourBy[t.slug]?.id === aquaparkId &&
     !availabilityFor(t).packages.some(pkg => pkg.dates.length);
   const onRequest = t.price == null || pendingSeason;
+  if (pendingSeason) t = pendingParkCopy(t, lang);
+  const details = t.details[lang];
   const labels = lang === "es" ? { highlights: "Destacados", extras: "Servicios adicionales", map: "Mapa de la excursión", cutoff: "Antelación mínima" }
     : lang === "de" ? { highlights: "Highlights", extras: "Zusatzleistungen", map: "Karte zur Tour", cutoff: "Mindestvorlauf" }
       : { highlights: "Highlights", extras: "Extra services", map: "Tour map", cutoff: "Minimum notice" };
@@ -1387,7 +1390,7 @@ function tourPage(lang, t) {
   const ownFaqs = t.faqs[lang];
   const cancellation = t.info[lang].find(([label]) => /cancel|storn/i.test(label));
   const cancelText = cancellation ? cancellation.join(": ") : "";
-  const genericFaqs = t.price == null ? [] : lang === "de"
+  const genericFaqs = onRequest ? [] : lang === "de"
     ? [[`Wie viel kostet dieser Ausflug?`, `Ab ${price("de", t.price)}${unitLabel("de", t) ? ` ${unitLabel("de", t)}` : " pro Erwachsenem"}${t.child ? `, Kinder (${t.child.ages}) ${price("de", t.child.price)}` : ""}. ${paymentText}`.trim()]]
     : lang !== "es"
     ? [[`How much does the ${t.name.en} cost?`, `From ${price("en", t.price)}${unitLabel("en", t) ? ` ${unitLabel("en", t)}` : " per adult"}${t.child ? `, children (${t.child.ages}) ${price("en", t.child.price)}` : ""}. ${paymentText}`.trim()]]
@@ -1462,7 +1465,7 @@ ${onRequest ? `<div class="mobile-book"><span><strong>${L.onRequest}</strong></s
     title: C.panel.trip?.[t.slug]?.["title."+lang] || (lang === "de" && t.seo.de?.title === t.name.de ? t.name.de : null) || (lang === "es" && t.name.en === t.name.es ? (spanishTitles[t.slug] || t.name.es + " en Lanzarote") + " | Tickets Direct" : lang !== "de" && t.seo[lang]?.title && !t.seo[lang].title.endsWith("| Excursions Tickets Direct") ? t.seo[lang].title : `${t.name[lang]} | Tickets Direct`),
     description: tourDescription(lang, t),
     body,
-    ld: [tourLd(lang, t, heading), bc.ld, faqLd([...advice.faq, ...faqs])],
+    ld: [tourLd(lang, t, heading, onRequest), bc.ld, faqLd([...advice.faq, ...faqs])],
   });
 }
 

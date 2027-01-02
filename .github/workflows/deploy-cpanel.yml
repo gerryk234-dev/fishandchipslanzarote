@@ -20,6 +20,7 @@ jobs:
     env:
       AQUAPARK_STATUS: ${{ startsWith(github.event.head_commit.message, '[aquapark-status]') }}
       SEO_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo]') }}
+      PAGES_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [pages]') }}
       SERVICE_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [services]') }}
       PANEL_ONLY: ${{ startsWith(github.event.head_commit.message, '[panel]') }}
       SSH_HOST: s2872.fra1.stableserver.net
@@ -210,6 +211,25 @@ jobs:
           # Opt-in preview for the four historical URLs. Leave unrelated media, pages
           # and server-owned configuration in place. Upload rules only after the pages.
           public_tree=dist
+          # For content-only releases, limit the preview to the named pages and the standard checks.
+          # Treat the optional commit trailers as paths, never as shell commands.
+          if [[ "$PAGES_PREVIEW" == "true" ]]; then
+            test "$SEO_PREVIEW" = true && test -z "$cleanup" || exit 1
+            public_tree="$RUNNER_TEMP/seo-pages"
+            mkdir -p "$public_tree"
+            git log -1 --format=%B | sed -n 's/^SEO-Page: //p' > "$RUNNER_TEMP/seo-paths"
+            test -s "$RUNNER_TEMP/seo-paths" || exit 1
+            (
+              cd dist
+              cp --parents index.html sitemap.xml data/seo-routes.json "$public_tree/"
+              while IFS= read -r route; do
+                [[ "$route" =~ ^/([a-z0-9-]+/)+$ ]] || exit 1
+                file="${route#/}index.html"
+                grep -q 'name="robots" content="noindex' "$file" || exit 1
+                cp --parents -- "$file" "$public_tree/"
+              done < "$RUNNER_TEMP/seo-paths"
+            )
+          fi
           if [[ "$SERVICE_PREVIEW" == "true" ]]; then
             test "$SEO_PREVIEW" = true && test -z "$cleanup" || exit 1
             public_tree="$RUNNER_TEMP/service-preview"
@@ -246,6 +266,12 @@ jobs:
             cmp "$src" "$RUNNER_TEMP/seo-check"
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/trip/buggy-tour-costa-teguise/")" = 301
+          if [[ "$PAGES_PREVIEW" == "true" ]]; then
+            while IFS= read -r route; do
+              curl --fail --silent --show-error --retry 3 --max-time 25 -H 'Cache-Control: no-cache' "$SITE_URL$route?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/seo-page"
+              cmp "dist${route}index.html" "$RUNNER_TEMP/seo-page"
+            done < "$RUNNER_TEMP/seo-paths"
+          fi
           if [[ "$SERVICE_PREVIEW" == "true" ]]; then
             for entry in formulario-e-ticket es/formulario-e-ticket selection-of-the-departure-date-of-the-second-tour es/seleccion-de-la-fecha-de-salida-del-segundo-viaje; do
               curl --fail --silent --show-error --retry 3 --max-time 25 "$SITE_URL/$entry/?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/td-service"
