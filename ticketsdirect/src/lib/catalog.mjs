@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {reviewImportedQuestions} from "./review-questions.mjs";
 import {reviewTourCopy} from "./tour-copy.mjs";
 import {germanTripDetails} from "../content/trip-details-de.mjs";
 import {aquaparkId, describeAquapark} from "./aquapark.mjs";
@@ -88,6 +89,7 @@ export function loadCatalog(dataDir) {
         if(first?.text?.includes('Puerto Calero'))first.text=lang==='es'?'Confirma el horario y el punto de recogida para el traslado al catamarán. Consulta el puerto de salida en tu billete.':'Confirm the time and meeting point for the transfer to your catamaran. Check the departure harbour on your ticket.';
       }
     }
+    reviewImportedQuestions(trip);
     reviewTourCopy(trip);
     const de=germanTrips[trip.id];
     if(de){
@@ -220,7 +222,7 @@ export function loadCatalog(dataDir) {
         includes: both(t.includes),
         excludes: both(t.excludes),
         itinerary: both(t.itinerary),
-        faqs: both(germanTripDetails(t.faqs,'faqs')),
+        faqs: both(germanTripDetails(t.faqs,'faqs',t.id)),
         info: both(germanTripDetails(t.info,'info')),
         cat: primary.slug,
         cats: [...new Set(cats.map((c) => c.slug))],

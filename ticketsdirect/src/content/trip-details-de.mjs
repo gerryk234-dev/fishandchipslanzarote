@@ -1,3 +1,4 @@
+import {reviewedGermanFAQ} from "./faq-de-reviewed.mjs";
 // Translate a question only when the complete answer still matches.
 // Existing editor translations take precedence over catalogue fallbacks.
 const info = new Map([
@@ -33,6 +34,8 @@ const info = new Map([
   ["Park shuttle included · Country Night transfer costs extra in selected areas", "Shuttle zum Park inbegriffen · Transfer zum Country-Abend aus bestimmten Orten gegen Aufpreis"]
 ]);
 const responses = [
+  ["Which resorts have pick-up points?","We pick up in Playa Blanca, Puerto del Carmen, Costa Teguise, Arrecife, Playa Honda and Yaiza.","In welchen Orten gibt es Abholpunkte?","Wir holen Gäste in Playa Blanca, Puerto del Carmen, Costa Teguise, Arrecife, Playa Honda und Yaiza ab."],
+  ["When and where will I be picked up?","Pick-up starts at 08:30. Tell us where you are staying and we will send you the exact time and directions to the meeting point at or near your hotel.","Wann und wo werde ich abgeholt?","Die Abholung beginnt ab 08:30 Uhr. Nennen Sie uns Ihre Unterkunft. Wir senden Ihnen die genaue Uhrzeit und den Weg zum Treffpunkt am Hotel oder in der Nähe."],
   ["What precautions should I take when visiting Timanfaya?","At Islote de Hilario, demonstrations show how hot the ground is just below the surface. Stay on authorised routes and follow the instructions of park staff.","Was sollte ich beim Besuch von Timanfaya beachten?","Am Islote de Hilario zeigen Vorführungen, wie heiß der Boden knapp unter der Oberfläche ist. Bleiben Sie auf den zugelassenen Wegen und folgen Sie den Anweisungen des Parkpersonals."],
   ["How long is the dive?","Check the time in the water with the dive centre before booking. Allow extra time for the briefing and equipment fitting.","Wie lange dauert der Unterwasserspaziergang?","Erfragen Sie die Zeit unter Wasser vor der Buchung beim Tauchzentrum. Planen Sie zusätzlich Zeit für die Einweisung und die Ausrüstung ein."],
   ["How much time should I allow for transfers?","Check the pick-up and return times for your resort before making other plans.","Wie viel Zeit sollte ich für die Transfers einplanen?","Prüfen Sie die Abhol- und Rückfahrzeiten für Ihren Urlaubsort, bevor Sie weitere Pläne machen."],
@@ -278,12 +281,17 @@ const responses = [
 ];
 const key = (question,answer) => JSON.stringify([question,answer].map(s=>s.replace(/\s+/g,' ').trim()));
 const faq = new Map(responses.map(([q,a,question,answer]) => [key(q,a),[question,answer]]));
-export function germanTripDetails(field, kind) {
+const byTour = new Map(Array.from(reviewedGermanFAQ, ([id,rows])=>[id,
+  new Map(rows.map(([q,a,question,answer])=>[key(q,a),[question,answer]]))
+]));
+export function germanTripDetails(field, kind, tripId) {
   if (field.de?.length || !Array.isArray(field.en)) return field;
   const de = field.en.map(row => {
     if (!Array.isArray(row) || row.length !== 2 || row.some(value=>typeof value!=='string')) return row;
     if (kind==='info') return row.map(value=>info.get(value) ?? value);
-    return faq.get(key(...row)) ?? row;
+    const source=key(...row);
+    const translated=byTour.get(tripId)?.get(source) ?? faq.get(source);
+    return translated ? [...translated] : row;
   });
   return {...field,de};
 }

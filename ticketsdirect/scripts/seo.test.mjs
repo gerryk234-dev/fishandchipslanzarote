@@ -357,3 +357,52 @@ test('El catálogo no promete un porcentaje de avistamiento en salidas o packs',
     }
   }
 });
+
+test('El catálogo de referencia tiene todas las FAQ de excursiones en alemán',()=>{
+  if(fs.existsSync('src/data/management.json'))return;
+  const catalog=loadCatalog('src/data');
+  const trips=[...catalog.tours,...catalog.enquiryTours];
+  let total=0;
+  for(const trip of trips){
+    assert.equal(trip.faqs.de.length,trip.faqs.en.length,trip.slug);
+    const seen=new Set();
+    for(const [i,[q,a]] of trip.faqs.de.entries()){
+      assert(q.trim()&&a.trim(),trip.slug);
+      assert.notEqual(q,trip.faqs.en[i][0],trip.slug+' '+q);
+      assert.notEqual(a,trip.faqs.en[i][1],trip.slug+' '+q);
+      assert(!seen.has(q),trip.slug+' '+q);
+      seen.add(q);
+      total++;
+    }
+  }
+  assert(total>=1057);
+});
+
+test('El texto alemán depende de la actividad y respeta los cambios del editor',()=>{
+  const question=['How long is the trekking?','The hike lasts for approximately 2 hours, and we cover 8 km at a moderate pace.'];
+  const source={en:[question]};
+  assert.match(germanTripDetails(source,'faqs',4688).de[0][1],/acht Kilometer/);
+  assert.deepEqual(germanTripDetails(source,'faqs',4694).de,source.en);
+  const updated={en:[[question[0],'The operator has changed the route.']]};
+  assert.deepEqual(germanTripDetails(updated,'faqs',4688).de,updated.en);
+  const custom={...source,de:[['Wie lange?','Neue Strecke.']]};
+  assert.equal(germanTripDetails(custom,'faqs',4688),custom);
+});
+
+test('Las preguntas de temporada, acceso y duración coinciden con la ficha y no inventan tarifas',()=>{
+  if(fs.existsSync('src/data/management.json'))return;
+  const catalog=loadCatalog('src/data');
+  const byId=new Map([...catalog.tours,...catalog.enquiryTours].map(t=>[t.id,t]));
+  for(const lang of ['en','es','de']){
+    const faq=id=>JSON.stringify(byId.get(id).faqs[lang]);
+    assert.doesNotMatch(faq(4756),/7\s*(?:€|euros)|€7/);
+    assert.doesNotMatch(faq(4671),/35 50|perfectly safe|perfectamente seguro/);
+    assert.doesNotMatch(faq(9171),/13:30|easy access ramp to hop/);
+    assert.doesNotMatch(faq(4677),/kick with your legs|patadas con las piernas/);
+    assert.doesNotMatch(faq(4694),/\b8 km\b/);
+    assert.doesNotMatch(JSON.stringify(byId.get(4651).details[lang].customTabs),/2030 [Mm]in|4045 [Mm]in/);
+    assert.doesNotMatch(JSON.stringify(byId.get(4671).details[lang].customTabs),/Minimum age 8|Edad mínima: 8/);
+  }
+  assert.match(JSON.stringify(byId.get(4694).faqs.de),/neun Kilometer/);
+  assert.match(JSON.stringify(byId.get(4671).faqs.de),/zweijährigen Kind/);
+});
