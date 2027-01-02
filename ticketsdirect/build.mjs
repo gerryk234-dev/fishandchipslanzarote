@@ -1014,20 +1014,20 @@ function write(p, content) {
 }
 
 // ---------- pages ----------
-function finder(lang, listing = false) {
+function finder(lang, listing = false, expand = false) {
   const L = T[lang];
   const [hint, short, search, filters, reset] = {
     es: ["Prueba «delfines desde Playa Blanca por menos de 60 €»", "Buscar excursiones", "Buscar", "Filtros", "Limpiar todo"],
     en: ["Try “dolphins from Playa Blanca under €60”", "Search excursions", "Search", "Filters", "Clear all"],
     de: ["Z. B. „Delfine ab Playa Blanca unter 60 €“", "Ausflüge suchen", "Suchen", "Filter", "Zurücksetzen"],
   }[lang];
-  return `<form class="finder" role="search" aria-label="${L.finderTitle}" action="${url(lang, "tours")}" method="get" data-index="/data/finder.json?v=${BUILD_ID}">
+  return `<form class="finder${expand ? " finder-open" : ""}" role="search" aria-label="${L.finderTitle}" action="${url(lang, "tours")}" method="get" data-index="/data/finder.json?v=${BUILD_ID}">
     <div class="finder-line">
       <div class="finder-input">${icon("search")}<input type="search" name="q" maxlength="160" placeholder="${esc(hint)}" data-short="${short}" aria-label="${short}" autocomplete="off" enterkeyhint="search"${listing ? "" : ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="finder-list"'}></div>
-      <button type="button" class="finder-toggle" aria-label="${filters}" aria-expanded="false" aria-controls="finder-options">${icon("sliders")}<span>${filters}</span><b hidden></b></button>
+      <button type="button" class="finder-toggle" aria-label="${filters}" aria-expanded="${expand ? "true" : "false"}" aria-controls="finder-options">${icon("sliders")}<span>${filters}</span><b hidden></b></button>
       <button class="btn finder-go" type="submit" aria-label="${search}">${icon("search")}<span>${search}</span></button>
     </div>
-    <div id="finder-options" hidden>
+    <div id="finder-options"${expand ? "" : " hidden"}>
       ${searchTree.fields(lang,esc)}
       <label><span>${{es:"Zona de recogida",en:"Pick-up area",de:"Abholgebiet"}[lang]}</span><select name="resort" data-filter="resort"><option value="">${L.resortAny}</option>${zones.map(r => `<option value="${r.slug}">${esc(C.locTerm[r.wp].name[lang])}</option>`).join("")}</select></label>
       <label><span>${L.nav.activities}</span><select name="cat" data-filter="cat"><option value="">${L.catAny}</option>${mainCats.map(c => `<option value="${c.slug}">${esc(catName(lang, c))}</option>`).join("")}</select></label>
@@ -1043,6 +1043,9 @@ const heroSlides = heroCatalogue(C,experiences).slides;
 const heroStart = fs.readFileSync(path.join(here, "src/lib/hero-start.js"), "utf8");
 const heroScript = fs.readFileSync(path.join(here, "src/lib/hero.js"), "utf8");
 
+// Homepage top: the photo "experience" banners, with the search engine shown as
+// a type-to-search bar with the city/area/destination/pick-up/activity
+// drop-downs open underneath it (combining the old dropdown and new live search).
 function homeHero(lang) {
   const L = T[lang];
   const [heading, prev, next, adult] = {
@@ -1084,11 +1087,12 @@ function homeHero(lang) {
   }).join("\n");
   const quick = ["Timanfaya", "La Graciosa", { es:"Delfines", en:"Dolphins", de:"Delfine" }[lang]];
   return `${frameStyles(C.panel,'home',heroSlides)}<section class="experiences" aria-label="${esc(L.nav.excursions)}">
+
   <div class="experience-stage" aria-live="polite">${cards}</div>
   <div class="home-finder wrap">
     <div class="island-search">
       <h1>${heading} <em>Lanzarote</em></h1>
-      ${finder(lang)}
+      ${finder(lang, false, true)}
       <div class="quick-trips">${quick.map(q => `<a href="${url(lang,"tours")}?q=${encodeURIComponent(q)}">${q}</a>`).join("")}</div>
     </div>
   </div>

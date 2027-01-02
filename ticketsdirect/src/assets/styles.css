@@ -169,16 +169,11 @@ p { margin: 0 0 1em; }
 /* hero */
 .hero { padding: 40px 0 24px; background: radial-gradient(1200px 500px at 85% -10%, #f3d9b5 0%, transparent 60%), var(--sand); }
 .hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; }
-/* Larger, calmer typography for the 40–60+ audience: bigger headline, roomier
-   intro, clear spacing between the search box and the quick links. */
-.hero h1 { max-width: 16ch; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.08; letter-spacing: -.02em; }
-.hero .lead { font-size: 1.22rem; line-height: 1.6; max-width: 46ch; margin-bottom: 22px; }
-.hero .finder { margin: 4px 0 20px; }
-.hero-chips { margin-top: 4px; }
+.hero h1 { max-width: 16ch; }
 .finder label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 600; color: var(--muted); }
 select { appearance: none; width: 100%; padding: 11px 36px 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2356625e' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; font: 500 1rem var(--ff-body); color: var(--ink); }
 .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.hero-chips a, .pills a { padding: 9px 16px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 1rem; }
+.hero-chips a, .pills a { padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: .9rem; }
 .hero-chips a:hover, .pills a:hover { border-color: var(--sea-2); color: var(--sea); }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .hero-card { position: relative; aspect-ratio: 4 / 5; }
@@ -983,7 +978,7 @@ a:hover { color: var(--navy); }
   .co-grid2 { grid-template-columns: 1fr; }
 }
 /* Excursion search and live suggestions */
-.home-finder .finder, .filters .finder, .hero .finder {
+.home-finder .finder, .filters .finder {
   display: block; position: relative; z-index: 2; padding: 8px; border: 1px solid #dfe3f2;
   background: white; border-radius: 22px; box-shadow: 0 8px 26px rgb(19 15 68 / 16%);
 }
