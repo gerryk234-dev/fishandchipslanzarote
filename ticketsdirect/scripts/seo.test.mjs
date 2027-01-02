@@ -329,3 +329,19 @@ test('El repaso del catálogo conserva respuestas y duraciones personalizadas',a
   reviewTourCopy(trip);
   assert.deepEqual(trip,copy);
 });
+
+test('Los packs y la ruta de motos de agua no mezclan las condiciones de conductor y pasajero',()=>{
+  const catalog=loadCatalog('src/data');
+  const trips=new Map([...catalog.tours,...catalog.enquiryTours].map(t=>[t.id,t]));
+  for(const id of [4605,5769,5933]){
+    const t=trips.get(id);
+    const copy=JSON.stringify([t.faqs,t.excludes,t.details.en.customTabs,t.details.es.customTabs]);
+    assert.doesNotMatch(copy,/70 mph|under the parent|supervisión de los padres|Drivers must (?:have|be) at least 16|conductores deben tener al menos 16|let go to break|soltar para romper|tener al menos 7 años|Passengers must be at least 7/i);
+    assert.match(copy,/jet ski driver is 18/);
+    assert.match(copy,/La plaza de pasajero no autoriza a conducir/);
+    assert.match(copy,/passenger booking does not authorise/);
+  }
+  assert.equal(trips.get(4605).minAge,null);
+  assert.equal(trips.get(4605).faqs.de.filter(([q],i)=>q===trips.get(4605).faqs.en[i][0]).length,0);
+  for(const id of [4567,4677,5933])assert.doesNotMatch(JSON.stringify(trips.get(id).faqs),/no (?:hay )?tiburones|no sharks|never been any shark|dont have sharks/i);
+});

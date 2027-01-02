@@ -45,6 +45,7 @@ const shorterFerry = {
 const same = (row, pair) => Array.isArray(row) && row[0]===pair[0] && row[1]===pair[1];
 
 export function reviewTourCopy(trip) {
+  reviewWaterSports(trip);
   const relevant=corrections.filter(rule=>rule.ids.includes(trip.id));
   for (const lang of ['en','es']) {
     const rows=trip.faqs?.[lang];
@@ -96,5 +97,93 @@ export function reviewTourCopy(trip) {
     if (Array.isArray(highlights)) trip.details[lang].highlights=highlights.map(item=>typeof item==='string'?clock(item):item);
     for (const row of trip.faqs?.[lang]||[]) if (Array.isArray(row) && typeof row[1]==='string') row[1]=clock(row[1]);
     if (Array.isArray(trip.includes?.[lang])) trip.includes[lang]=trip.includes[lang].map(item=>typeof item==='string'?clock(item):item);
+  }
+}
+
+const waterSports = [
+  {ids:[4605],
+    en:[[["Do we pick up at private BnB’s?","Yes, send us your address at the time of booking and we shall pick you up outside the holiday home."]],["Can you pick me up from a holiday rental?","Send us your address when booking so that we can confirm your pick-up point."]],
+    es:[[["¿Recogemos en BnB privados?","Sí, envíenos su dirección en el momento de la reserva y le recogeremos fuera de la casa de vacaciones."]],["¿Podéis recogerme en una vivienda vacacional?","Envíanos la dirección al reservar para que podamos confirmar el punto de recogida."]]},
+  {ids:[4605],
+    en:[[["Can I go straight to the port?","Yes, you certainly can, we will send you the GPS location of our office in the port,  customers have to be at starting point at least 30 minutes prior to the scheduled time."]],["Can I go directly to the port?","Yes. We will send you the location of our office at the port. Arrive at the meeting point at least 30 minutes before departure."]],
+    es:[[["¿Puedo ir directamente al puerto?","Sí, por supuesto que puede, le enviaremos la ubicación GPS de nuestra oficina en el puerto, los clientes tienen que estar en el punto de partida al menos 30 minutos antes de la hora programada."]],["¿Puedo ir directamente al puerto?","Sí. Te enviaremos la ubicación de nuestra oficina en el puerto. Llega al punto de encuentro al menos 30 minutos antes de la salida."]]},
+  {ids:[4605],
+    en:[[["Am i allowed to bring food ?","Yes, of course take some snacks and drinks if you wish although we have beverages and snacks included with pur 2 hours Jet ski Safaris."]],["May I bring food on the 40-minute jet ski tour?","Yes, you can bring your own snacks and drinks."]],
+    es:[[["¿Puedo llevar comida?","Sí, por supuesto, tome algunos aperitivos y bebidas si lo desea, aunque tenemos bebidas y aperitivos incluidos con pur 2 horas Jet ski Safaris."]],["¿Puedo llevar comida a la excursión de 40 minutos en moto de agua?","Sí, puedes llevar tus propios aperitivos y bebidas."]]},
+  {ids:[4605],
+    en:[[["Do I drive the Jet ski and am I free to go where I want?","Yes, you drive the Jet ski but Lanzarote is a Natural Reserve that’s protected therefore we are not allowed to go everywhere,  you’d have to follow our support speed boat that will lead you in front and control the traffic so you can enjoy the experience without no worry and safely."]],["Can I choose my route on the 40-minute jet ski tour?","You drive the jet ski and follow the support boat along the guided route."]],
+    es:[[["¿Conduzco yo la moto acuática y soy libre de ir donde quiera?","Sí, usted conduce la moto acuática pero Lanzarote es una Reserva Natural que está protegida por lo tanto no se nos permite ir por todas partes, usted tendría que seguir nuestra lancha rápida de apoyo que le llevará delante y controlará el tráfico para que usted pueda disfrutar de la experiencia sin ninguna preocupación y con seguridad."]],["¿Puedo elegir la ruta en la excursión de 40 minutos en moto de agua?","Conduces la moto de agua siguiendo la ruta que marca la embarcación de apoyo."]]},
+  {ids:[4605,5769,5933],
+    en:[[["Are the Jet skis easy to drive?","Yes, its very simple to ride a Jet ski, there’s a turn On and Off button and rev and go. You just have to let go to break or press the reverse."],["Are the Jet skis easy to drive?","Yes, its very simple to ride a Jet ski, there’s a turn On and Off button and rev and go.\nYou just have to let go to break or press the reverse."]],["What if I have never driven a jet ski?","Tell the operator before booking and ask about the briefing and any experience required for this activity."]],
+    es:[[["¿Son fáciles de conducir las motos acuáticas?","Sí, es muy sencillo conducir una moto acuática, hay un botón de encendido y apagado y revoluciones y listo. Sólo tienes que soltar para romper o pulsar la marcha atrás."],["¿Son fáciles de conducir las motos acuáticas?","Sí, es muy sencillo conducir una moto acuática, hay un botón de encendido y apagado y revoluciones y listo.\nSólo tienes que soltar para romper o pulsar la marcha atrás."]],["¿Qué hago si nunca he conducido una moto de agua?","Antes de reservar, consulta con el operador cómo se realiza la explicación inicial y si necesitas experiencia previa."]]},
+  {ids:[4605,5769,5933],
+    en:[[["Is it allowed to swap drivers ?","Yes, it is allowed to swap drivers."]],["Can we swap jet ski drivers?","Check with the operator before booking. Each person who wants to drive must meet the driver requirements."]],
+    es:[[["¿Está permitido intercambiar controladores?","Sí, está permitido intercambiar controladores."]],["¿Podemos turnarnos para conducir la moto de agua?","Consúltalo con el operador antes de reservar. Cada persona que quiera conducir debe cumplir los requisitos para conductores."]]},
+  {ids:[4605,5769,5933],
+    en:[[["Can kids drive a Jet ski?","Kids that are with the parent on the Jet ski may have a turn to ride under the parent’s supervision."]],["Can children take part as passengers?","Before booking, check the minimum passenger age and accompaniment requirements with the operator. A passenger booking does not authorise anyone to drive."]],
+    es:[[["¿Pueden conducir los niños una moto acuática?","Los niños que acompañen a los padres en la moto acuática podrán tener un turno para montar bajo la supervisión de los padres."]],["¿Pueden participar los menores como pasajeros?","Antes de reservar, confirma con el operador la edad mínima del pasajero y los requisitos de acompañamiento. La plaza de pasajero no autoriza a conducir."]]},
+  {ids:[4605,5769,5933],
+    en:[[["How fast can I go on the Jet skis?","Our Jet skis can go pretty fast, usually 40 mph to 70 mph , depending on how calm the water is, the amount of wind resistance, and the weight of the passengers."],["How fast can I go on the Jet skis?","Our Jet skis can go pretty fast, usually 40 mph to 70 mph, depending on how calm the water is, the amount of wind resistance, and the weight of the passengers."],["How fast can I go on the Jet skis?","Our Jet skis can go pretty fast, usually 40  mph to 70 mph, depending on how calm the water is, the amount of wind resistance, and the weight of the passengers."]],["Is there a fixed speed for the jet ski ride?","The operator sets the pace for the activity. Ask about the route and conditions for your departure."]],
+    es:[[["¿A qué velocidad puedo ir con las motos acuáticas?","Nuestras motos acuáticas pueden ir bastante rápido, por lo general 40 mph a 70 mph dependiendo de la calma del agua, la resistencia del viento y el peso de los pasajeros."],["¿A qué velocidad puedo ir con las motos acuáticas?","Nuestras motos acuáticas pueden ir bastante rápido, por lo general de 40 mph a 70 mph, dependiendo de lo tranquila que esté el agua, la cantidad de resistencia al viento, y el peso de los pasajeros."],["¿A qué velocidad puedo ir con las motos acuáticas?","Nuestras motos acuáticas pueden ir bastante rápido, por lo general 40 mph a 70 mph, dependiendo de la calma del agua, la resistencia del viento y el peso de los pasajeros."]],["¿Hay una velocidad fija para el recorrido en moto de agua?","El operador marca el ritmo de la actividad. Consulta el recorrido y las condiciones de tu salida."]]},
+  {ids:[5769],
+    en:[[["Can I join even if i don’t swim?","Yes, certainly we give out mandatory life jackets before the start of the activities."]],["Can I take part if I cannot swim?","Ask the operator about swimming requirements for each activity in the pack before booking."]],
+    es:[[["¿Puedo apuntarme aunque no sepa nadar?","Sí, por supuesto que entregamos chalecos salvavidas obligatorios antes del inicio de las actividades."]],["¿Puedo participar si no sé nadar?","Consulta con el operador los requisitos de natación de cada actividad del pack antes de reservar."]]},
+  {ids:[5933],
+    en:[[["Can I dive even if I get panick attacks?","We have had people with panic attacks that have done diving with us, and as we teach you step by step you will be confident enough to complete the try dive."]],["What if I have concerns about panic attacks while diving?","Contact a doctor familiar with diving before booking and discuss your concerns with the dive centre. The booking does not assess medical fitness to dive."]],
+    es:[[["¿Puedo bucear aunque tenga ataques de pánico?","Hemos tenido personas con ataques de pánico que han hecho inmersiones con nosotros, y como te enseñamos paso a paso tendrás la confianza suficiente para completar la inmersión de prueba."]],["¿Qué hago si me preocupan los ataques de pánico durante la inmersión?","Antes de reservar, consulta con un médico especializado en buceo y comenta tus dudas con el centro. La reserva no evalúa tu aptitud médica para bucear."]]},
+  {ids:[4567,4677,5933],
+    en:[[["Are there any sharks?","No, there are no sharks in Lanzarote."],["Are there any sharks?","No, there are no sharks where we dive, and there have never been any shark attacks in the history of all the Canary Islands."],["Are there any sharks?","No, absolutely not , sharks don’t swim at shallow coasts therefore we dont have sharks in Lanzarote."]],["Can you guarantee which marine animals I will encounter?","No. Wildlife varies from day to day. Ask the local team about the area and the conditions for your activity."]],
+    es:[[["¿Hay tiburones?","No, no hay tiburones en Lanzarote."],["¿Hay tiburones?","No, no hay tiburones donde buceamos, y nunca ha habido ataques de tiburones en la historia de todas las Islas Canarias."],["¿Hay tiburones?","No, absolutamente no, los tiburones no nadan en costas poco profundas por lo tanto no tenemos tiburones en Lanzarote."]],["¿Se puede garantizar qué animales marinos encontraré?","No. Los avistamientos varían de un día a otro. Consulta al equipo local sobre la zona y las condiciones de la actividad."]]},
+];
+
+// Some packs import several questions as one multiline answer. Preserve unrelated
+// lines and match the original question and answer together before updating them.
+function reviewWaterSports(trip) {
+  const rules=waterSports.filter(rule=>rule.ids.includes(trip.id));
+  if(!rules.length) return;
+  for(const lang of ['en','es']){
+    for(const row of trip.faqs?.[lang]||[]){
+      if(!Array.isArray(row)||typeof row[1]!=='string') continue;
+      for(const rule of rules){
+        const [originals,replacement]=rule[lang];
+        for(const original of originals){
+          if(same(row,original)) {
+            row.splice(0,2,...replacement);
+            break;
+          }
+          if(!['FAQ','PREGUNTAS FRECUENTES'].includes(row[0])) continue;
+          const lines=row[1].split(/\r?\n/);
+          const index=lines.indexOf(original[0]);
+          if(index<0) continue;
+          const answer=original[1].split(/\r?\n/);
+          if(answer.every((line,i)=>line===lines[index+1+i])){
+            lines.splice(index,answer.length+1,...replacement);
+            row[1]=lines.join('\n');
+            break;
+          }
+        }
+      }
+    }
+  }
+  // Imported requirements specify 18 for drivers, but secondary text also said
+  // 16. Never infer permission to drive from a passenger's minimum age.
+  if(![4605,5769,5933].includes(trip.id)) return;
+  const tabs=trip.details?.en?.customTabs||[];
+  if(!tabs.some(t=>t.html?.includes('The minimum age for a jet ski driver is 18.'))) return;
+  const obsolete=new Set(['Drivers must have at least 16 years old.','Drivers must be at least 16 years of age.','Los conductores deben tener al menos 16 años.']);
+  const mixed=trip.id===4605 && trip.minAge===7 && tabs.some(t=>t.html?.includes('Minimum age 8 (when accompanied)'));
+  if(mixed){
+    trip.minAge=null;
+    obsolete.add('Passengers must be at least 7 years old.');
+    obsolete.add('Los pasajeros deben tener al menos 7 años.');
+  }
+  for(const lang of ['en','es']){
+    if(Array.isArray(trip.excludes?.[lang])) trip.excludes[lang]=trip.excludes[lang].filter(s=>!obsolete.has(s));
+    for(const tab of trip.details?.[lang]?.customTabs||[]){
+      if(typeof tab.html!=='string') continue;
+      for(const text of obsolete) tab.html=tab.html.replace('<li>'+text+'</li>','');
+      tab.html=tab.html.replace('Minimum age 8 (when accompanied), and from the age of 16 you may travel unaccompanied.','Check passenger age and accompaniment requirements with the operator before booking.')
+        .replace('Edad mínima: 8 años (si va acompañado); a partir de los 16 años puede ir sin acompañante.','Confirma con el operador la edad mínima del pasajero y los requisitos de acompañamiento antes de reservar.');
+    }
   }
 }
