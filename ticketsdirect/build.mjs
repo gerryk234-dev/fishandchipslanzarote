@@ -117,7 +117,15 @@ const guideHero = (slug, lang) => {
   const img = t?.images?.[0];
   return img ? { src: img.src, alt: img.alt || t.name[lang] } : null;
 };
-const minPrice = Math.min(...tours.map((t) => t.price));
+const masterSlots = new Map(tours.flatMap(t => (departures.trips[t.id] || []).map(p => [p.id, p.dates])));
+// Keep the underlying rates and availability feeds intact for calendar updates.
+// An unconfirmed park season cannot set the starting price for a group of tours.
+const seasonPending = t => tourBy[t.slug]?.id === aquaparkId &&
+  !availabilityFor(t).packages.some(pkg => pkg.dates.length);
+const priced = t => t.price != null && !seasonPending(t);
+const listedTrip = t => seasonPending(t) ? { ...t, price: null, child: null } : t;
+const startingPrice = list => Math.min(...list.filter(priced).map(t => t.price));
+const minPrice = startingPrice(tours);
 const BESTSELLERS = new Set([...tours].sort((a, b) => b.popularity - a.popularity).slice(0, 10).map((t) => t.slug));
 // Average of the walk-in offices' Google ratings (shown as such; review counts aren't public here, so no schema).
 const ratedOffices = offices.filter((o) => Number(o.gbp?.rating));
@@ -429,7 +437,7 @@ const icon = (name, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-
 
 // ---------- components ----------
 function tourCard(lang, t) {
-  t = bookingForLanguage(t, lang);
+  t = listedTrip(bookingForLanguage(t, lang));
   const c = catBy[t.cat];
   const L = T[lang];
   const img = t.images[0];
@@ -714,7 +722,7 @@ function expandShortcodes(lang, html) {
 function priceTable(lang) {
   const [h1, h2, h3, h4] = T[lang].priceTable;
   const rows = mainCats.flatMap((c) =>
-    bookableIn(lang).filter((t) => t.cat === c.slug).sort((a, b) => a.price - b.price).map((t) => `<tr><td><a href="${url(lang, "tour", t.slug)}">${esc(t.name[lang])}</a></td><td>${esc(catName(lang, c))}</td><td>${esc(dur(lang, t))}</td><td><strong>${price(lang, t.price)}</strong>${unitLabel(lang, t) ? ` <small>${esc(unitLabel(lang, t))}</small>` : ""}${t.child ? `<br><small>${T[lang].child} ${price(lang, t.child.price)}</small>` : ""}</td></tr>`),
+    bookableIn(lang).filter(priced).filter((t) => t.cat === c.slug).sort((a, b) => a.price - b.price).map((t) => `<tr><td><a href="${url(lang, "tour", t.slug)}">${esc(t.name[lang])}</a></td><td>${esc(catName(lang, c))}</td><td>${esc(dur(lang, t))}</td><td><strong>${price(lang, t.price)}</strong>${unitLabel(lang, t) ? ` <small>${esc(unitLabel(lang, t))}</small>` : ""}${t.child ? `<br><small>${T[lang].child} ${price(lang, t.child.price)}</small>` : ""}</td></tr>`),
   );
   return `<div class="table-wrap"><table class="prices"><thead><tr><th>${h1}</th><th>${h2}</th><th>${h3}</th><th>${h4}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
@@ -1204,7 +1212,7 @@ function homeAreas(lang) {
 function homePage(lang) {
   const L = T[lang];
   const alt = altOf("home");
-  const popular = bookableIn(lang).sort(byPopularity).slice(0, 8);
+  const popular = bookableIn(lang).filter(priced).sort(byPopularity).slice(0, 8);
   const topDest = destinations.filter((d) => d.curated).concat(destinations.filter((d) => !d.curated).sort((a, b) => b.count - a.count)).slice(0, 8);
   const hero = popular.find(t => t.images.length)?.images[0];
   const homeFaqs = lang === "de"
@@ -1239,7 +1247,7 @@ ${homeHero(lang)}
 ${popularSection(lang, popular)}
 ${reels.length ? homeReels(lang) : ""}
 ${homeAreas(lang)}
-<section class="wrap section"><h2>${L.nav.activities}</h2><div class="grid cats">${mainCats.map((c) => `<a class="cat cat-${c.color} rv" href="${url(lang, "cat", c.slug)}">${icon(c.icon, "cat-icon")}<strong>${esc(catName(lang, c))}</strong><span>${tours.filter((t) => t.cats.includes(c.slug)).length} · ${L.from} ${price(lang, Math.min(...tours.filter((t) => t.cats.includes(c.slug)).map((t) => t.price)))}</span></a>`).join("")}</div></section>
+<section class="wrap section"><h2>${L.nav.activities}</h2><div class="grid cats">${mainCats.map((c) => `<a class="cat cat-${c.color} rv" href="${url(lang, "cat", c.slug)}">${icon(c.icon, "cat-icon")}<strong>${esc(catName(lang, c))}</strong><span>${tours.filter((t) => t.cats.includes(c.slug)).length} · ${L.from} ${price(lang, startingPrice(tours.filter(t => t.cats.includes(c.slug))))}</span></a>`).join("")}</div></section>
 <section class="band dark"><div class="wrap section why"><div><h2>${L.whyTitle}</h2><p class="lead">${esc(L.whyLead)}</p><h3>${L.heritageTitle}</h3><p>${esc(L.heritage)}</p><p><a class="btn light" href="${url(lang, "about")}">${L.nav.about}</a> <a class="btn ghost light" href="${url(lang, "offices")}">${L.nav.offices}</a></p></div>
 <ul class="why-list">${site.promises[lang].map(([h, p]) => `<li>${icon("check")}<div><strong>${esc(h)}</strong><span>${esc(p)}</span></div></li>`).join("")}</ul></div></section>
 <section class="wrap section"><div class="sec-head"><h2>${L.islandsTitle}</h2><a href="${url(lang, "destinations")}">${L.seeAll} →</a></div><div class="grid places">${topDest.map((d) => destTile(lang, d)).join("")}</div></section>
@@ -1375,8 +1383,7 @@ function tourPage(lang, t) {
   const fill = related.length < 3 ? [...tours].sort(byPopularity).filter((x) => x.cat !== t.cat).slice(0, 3 - related.length) : [];
   const d = dur(lang, t);
   const paymentText = depositText(lang, t.payment);
-  const pendingSeason = tourBy[t.slug]?.id === aquaparkId &&
-    !availabilityFor(t).packages.some(pkg => pkg.dates.length);
+  const pendingSeason = seasonPending(t);
   const onRequest = t.price == null || pendingSeason;
   if (pendingSeason) t = pendingParkCopy(t, lang);
   const details = t.details[lang];
@@ -1478,7 +1485,7 @@ function categoryPage(lang, c) {
   const h1 = c.h1?.[lang] || `${catName(lang, c)} ${lang === "es" ? "en Lanzarote" : lang === "de" ? "auf Lanzarote" : "in Lanzarote"}`;
   const intro = c.intro?.[lang];
   const wpText = c.term?.description?.[lang];
-  const meta = c.meta?.[lang] || clip(`${catName(lang, c)}: ${list.length} ${T[lang].results} ${lang === "es" ? "en Lanzarote desde" : lang === "de" ? "auf Lanzarote ab" : "in Lanzarote from"} ${price(lang, Math.min(...list.map((t) => t.price).filter(Boolean)))}. ${T[lang].freeCancel}.`, 160);
+  const meta = c.meta?.[lang] || clip(`${catName(lang, c)}: ${list.length} ${T[lang].results} ${lang === "es" ? "en Lanzarote desde" : lang === "de" ? "auf Lanzarote ab" : "in Lanzarote from"} ${price(lang, startingPrice(list))}. ${T[lang].freeCancel}.`, 160);
   const body = `<div class="wrap">${bc.html}</div>
 <section class="wrap section page-head"><p class="eyebrow">${icon(c.icon)}${esc(catName(lang, c))}</p><h1>${esc(h1)}</h1>${intro ? `<p class="lead">${esc(intro)}</p>` : ""}</section>
 ${combos.some((x) => x.c === c) ? `<section class="wrap"><p class="pills"><strong>${T[lang].fromResort}:</strong> ${combos.filter((x) => x.c === c).map((x) => `<a href="${comboUrl(lang, x.r, c)}">${esc(x.r.name)} (${x.list.length})</a>`).join("")}</p></section>` : ""}
@@ -1498,7 +1505,7 @@ function resortPage(lang, r) {
   const fromHere = allTrips.filter(t => t.resorts.includes(r.slug) && !picks.includes(t)).sort(byPopularity);
   const local = offices.filter((o) => o.resort === r.slug);
   const allHere = [...picks, ...fromHere];
-  const minHere = allHere.length ? Math.min(...allHere.map((t) => t.price).filter(Boolean)) : minPrice;
+  const minHere = allHere.some(priced) ? startingPrice(allHere) : minPrice;
   // de/it/fr have no translated h1/meta yet: build a localised one from the resort name.
   const h1 = r.h1[lang] || (lang === "de" ? `Ausflüge ab ${r.name} – mit Hotelabholung` : lang === "it" ? `Escursioni da ${r.name} – con transfer` : lang === "fr" ? `Excursions depuis ${r.name} – avec prise en charge` : `Excursions from ${r.name}`);
   const metaDesc = r.meta[lang] || (lang === "de" ? `Ausflüge ab ${r.name}, Lanzarote: ${allHere.length} Touren mit Abholung, ab ${price(lang, minHere)}. Kostenlose Stornierung bis 24 Std., direkt bei der lokalen Agentur.` : lang === "it" ? `Escursioni da ${r.name}, Lanzarote: ${allHere.length} tour con transfer, da ${price(lang, minHere)}. Cancellazione gratuita fino a 24 h.` : lang === "fr" ? `Excursions depuis ${r.name}, Lanzarote : ${allHere.length} activités avec prise en charge, dès ${price(lang, minHere)}. Annulation gratuite jusqu'à 24 h.` : `Excursions from ${r.name}, Lanzarote: ${allHere.length} tours with pickup, from ${price(lang, minHere)}.`);
@@ -1535,7 +1542,7 @@ function comboPage(lang, { r, c, list }) {
   const bc = breadcrumbs(lang, [[r.name, url(lang, "resort", r.slug)], [cn, p]]);
   const hrs = list.map((t) => t.hours).filter(Boolean);
   const durs = hrs.length ? `${dur(lang, list.find((t) => t.hours === Math.min(...hrs)))} – ${dur(lang, list.find((t) => t.hours === Math.max(...hrs)))}` : "";
-  const cheapest = [...list].sort((a, b) => a.price - b.price)[0];
+  const cheapest = list.filter(priced).sort((a, b) => a.price - b.price)[0];
   const fam = list.filter((t) => t.tags.includes("family"));
   const local = offices.filter((o) => o.resort === r.slug);
   const faqs = lang === "de"
@@ -1581,7 +1588,7 @@ function destinationPage(lang, d) {
 ${cur.facts ? `<section class="wrap split"><div><p class="lead">${esc(cur.intro[lang])}</p></div><aside class="side"><h2>${L.quickFacts}</h2><table class="dist"><tbody>${cur.facts[lang].map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</tbody></table></aside></section>` : cur.intro[lang] ? `<div class="wrap"><p class="lead">${esc(cur.intro[lang])}</p></div>` : ""}
 <section class="wrap section"><h2>${esc(L.toursTo(d.name[lang]))}</h2>${cardGrid(lang, list)}</section>
 ${desc && (copy!=null || plain(desc).length > 120) ? `<section class="wrap section"><h2>${esc(L.aboutPlace(d.name[lang]))}</h2><div class="prose prose-wrap">${desc}</div></section>` : ""}`;
-  const from = list.some(t=>t.price) ? price(lang, Math.min(...list.map(t => t.price).filter(Boolean))) : "";
+  const from = list.some(priced) ? price(lang, startingPrice(list)) : "";
   const metaDesc = cur?.meta[lang] || (!list.some(t=>t.price) ? h1 : lang === "es"
     ? `Visita ${place}. Consulta las excursiones desde ${from}, los itinerarios, los puntos de recogida y las fechas de salida.`
     : lang === "de" ? `Ausflüge nach ${place} ab ${from}. Informationen zu Routen, Abholung und Terminen.`
@@ -1990,7 +1997,7 @@ function llms() {
 ${facts}
 
 ## Excursions
-${mainCats.map((c) => { const list = toursIn((t) => t.cat === c.slug); return list.length ? `### ${catName("en", c)}\n${list.map(line).join("\n")}` : ""; }).filter(Boolean).join("\n\n")}
+${mainCats.map((c) => { const list = toursIn((t) => t.cat === c.slug && priced(t)); return list.length ? `### ${catName("en", c)}\n${list.map(line).join("\n")}` : ""; }).filter(Boolean).join("\n\n")}
 
 ## Guides
 ${guides.map((g) => `- [${g.en.title}](${abs(url("en", "guide", g.slug))}): ${g.en.meta}`).join("\n")}
@@ -2006,18 +2013,18 @@ ${destinations.map((d) => `- [${d.name.en}](${abs(destUrl("en", d))})`).join("\n
 `);
   const full = [
     `# ${site.name}: full reference\n\n${facts}\n`,
-    ...[...tours].sort(byPopularity).map((t) => `## ${t.name.en}\nURL: ${abs(url("en", "tour", t.slug))}\nCategory: ${catName("en", catBy[t.cat])}\nPrice: from ${price("en", t.price)}${unitLabel("en", t) ? ` ${unitLabel("en", t)}` : ""}${t.child ? `; child (${t.child.ages}) ${price("en", t.child.price)}` : ""}\nDuration: ${dur("en", t)}\nPickup from: ${t.pickups.map((id) => C.locTerm[id]?.name.en).filter(Boolean).join(", ") || "on request"}\n\n${plain(t.overview.en)}\n${t.includes.en.length ? `\nIncluded:\n${t.includes.en.map((x) => `- ${x}`).join("\n")}\n` : ""}${t.faqs.en.length ? `\nFAQ:\n${t.faqs.en.map(([q, a]) => `Q: ${q}\nA: ${a}`).join("\n")}\n` : ""}`),
+    ...tours.filter(priced).sort(byPopularity).map((t) => `## ${t.name.en}\nURL: ${abs(url("en", "tour", t.slug))}\nCategory: ${catName("en", catBy[t.cat])}\nPrice: from ${price("en", t.price)}${unitLabel("en", t) ? ` ${unitLabel("en", t)}` : ""}${t.child ? `; child (${t.child.ages}) ${price("en", t.child.price)}` : ""}\nDuration: ${dur("en", t)}\nPickup from: ${t.pickups.map((id) => C.locTerm[id]?.name.en).filter(Boolean).join(", ") || "on request"}\n\n${plain(t.overview.en)}\n${t.includes.en.length ? `\nIncluded:\n${t.includes.en.map((x) => `- ${x}`).join("\n")}\n` : ""}${t.faqs.en.length ? `\nFAQ:\n${t.faqs.en.map(([q, a]) => `Q: ${q}\nA: ${a}`).join("\n")}\n` : ""}`),
     ...guides.map((g) => `## FAQ: ${g.en.title}\n${g.en.faqs.map(([q, a]) => `Q: ${q}\nA: ${a}`).join("\n\n")}\n`),
   ].join("\n");
   write("/llms-full.txt", full);
 }
 
 function dataFiles() {
-  write("/data/finder.json", JSON.stringify(searchIndex({ trips: [...tours].sort(byPopularity).concat(enquiryTours), catalogue: C, url, summary, availabilityFor, searchTree })));
+  write("/data/finder.json", JSON.stringify(searchIndex({ trips: [...tours].sort(byPopularity).concat(enquiryTours).map(listedTrip), catalogue: C, url, summary, availabilityFor, searchTree })));
   for (const lang of LANGS) {
     const data = {
       lang,
-      tours: bookableIn(lang).sort(byPopularity).map((t) => ({ slug: t.slug, url: url(lang, "tour", t.slug), name: t.name[lang], cat: t.cat, cats: t.cats, catName: catName(lang, catBy[t.cat]), price: t.price, priceLabel: price(lang, t.price), unit: unitLabel(lang, t) || null, child: t.child, hours: t.hours, duration: dur(lang, t), tags: t.tags, resorts: t.resorts, destinations: t.destinations, summary: summary(lang, t), image: t.images[0]?.thumb || null })),
+      tours: bookableIn(lang).filter(priced).sort(byPopularity).map((t) => ({ slug: t.slug, url: url(lang, "tour", t.slug), name: t.name[lang], cat: t.cat, cats: t.cats, catName: catName(lang, catBy[t.cat]), price: t.price, priceLabel: price(lang, t.price), unit: unitLabel(lang, t) || null, child: t.child, hours: t.hours, duration: dur(lang, t), tags: t.tags, resorts: t.resorts, destinations: t.destinations, summary: summary(lang, t), image: t.images[0]?.thumb || null })),
       resorts: resorts.map((r) => ({ slug: r.slug, name: r.name, url: url(lang, "resort", r.slug), picks: r.picks })),
       guides: guides.map((g) => ({ slug: g.slug, title: g[lang].title, url: url(lang, "guide", g.slug) })),
     };
@@ -2031,7 +2038,6 @@ function availabilityFiles() {
     write(`/data/availability/${t.id}.json`, JSON.stringify(availabilityFor(t)));
   }
 }
-const masterSlots = new Map(tours.flatMap(t => (departures.trips[t.id] || []).map(p => [p.id, p.dates])));
 
 // Apache .htaccess: 301 migration redirects (so we keep Google rankings) + SEO hygiene.
 // Generated last, once every page exists, so redirect targets are verified against the build.

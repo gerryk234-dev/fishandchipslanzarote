@@ -37,6 +37,8 @@ for (const p of yoast) check(exists(p) || redirects.has(p), "Missing WP " + p);
 const listed = new Set([...read("dist/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]));
 // Check the emitted server rules too. A valid in-memory map does not prove that
 // the correct Apache configuration or the correct deployment mode was built.
+const finderTrips = JSON.parse(read("dist/data/finder.json")).trips;
+const pendingCards = new Set(finderTrips.filter(t => t.price == null).map(t => t.slug));
 const apache = read("dist/.htaccess");
 const emitted = [...apache.matchAll(/^  RewriteRule "(\^[^"]+)" "([^"]+)" \[R=301,L,NE\]$/gm)]
   .map(([,pattern,to])=>[new RegExp(pattern),to]);
@@ -100,6 +102,10 @@ for (const f of fs.readdirSync("dist",{recursive:true}).filter(x=>x.endsWith(".h
     check(Boolean(prices.length) === Boolean(offers.length), "Booking and offers disagree " + p);
     check(offers.every(o => o.priceCurrency === 'EUR' && prices.includes(Number(o.price))), "Offer price " + p);
     check([schema['@type']].flat().includes('Product') === Boolean(offers.length), "Product without offer " + p);
+  }
+  for (const [card] of h.matchAll(/<article class="card rv"[^>]*>/g)) {
+    const slug = card.match(/data-slug="([^"]+)"/)?.[1];
+    if (pendingCards.has(slug)) check(card.includes('data-price=""'), "Price for an enquiry " + p + " " + slug);
   }
   if (publicPage) {
     check(!/<meta name="description" content="[^"]*…/.test(h), "Truncated description " + p);

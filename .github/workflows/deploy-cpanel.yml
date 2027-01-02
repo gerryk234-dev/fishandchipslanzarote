@@ -20,6 +20,7 @@ jobs:
     env:
       AQUAPARK_STATUS: ${{ startsWith(github.event.head_commit.message, '[aquapark-status]') }}
       SEO_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo]') }}
+      CATALOG_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [catalog]') }}
       PAGES_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [pages]') }}
       SERVICE_PREVIEW: ${{ startsWith(github.event.head_commit.message, '[seo] [services]') }}
       PANEL_ONLY: ${{ startsWith(github.event.head_commit.message, '[panel]') }}
@@ -211,6 +212,28 @@ jobs:
           # Opt-in preview for the four historical URLs. Leave unrelated media, pages
           # and server-owned configuration in place. Upload rules only after the pages.
           public_tree=dist
+          # The agency price range is embedded in every catalogue page.
+          # Publish only generated SEO pages and public search feeds. No media or booking files.
+          if [[ "$CATALOG_PREVIEW" == "true" ]]; then
+            test "$SEO_PREVIEW" = true && test -z "$cleanup" || exit 1
+            public_tree="$RUNNER_TEMP/seo-catalog"
+            mkdir -p "$public_tree"
+            (
+              cd dist
+              cp --parents sitemap.xml data/seo-routes.json data/finder.json data/tours-{en,es,de}.json llms{,-full}.txt "$public_tree/"
+              node -e '
+                const fs = require("node:fs"), path = require("node:path");
+                for (const [,route] of require("./data/seo-routes.json")) {
+                  if (!/^\/([a-z0-9_-]+\/)*$/.test(route)) throw Error(route);
+                  const file = route.slice(1) + "index.html";
+                  const to = path.join(process.argv[1], file);
+                  if (!fs.readFileSync(file, "utf8").includes("name=\"robots\" content=\"noindex")) throw Error(file);
+                  fs.mkdirSync(path.dirname(to), { recursive: true });
+                  fs.copyFileSync(file, to);
+                }
+              ' "$public_tree"
+            )
+          fi
           # For content-only releases, limit the preview to the named pages and the standard checks.
           # Treat the optional commit trailers as paths, never as shell commands.
           if [[ "$PAGES_PREVIEW" == "true" ]]; then
@@ -266,6 +289,12 @@ jobs:
             cmp "$src" "$RUNNER_TEMP/seo-check"
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE_URL/trip/buggy-tour-costa-teguise/")" = 301
+          if [[ "$CATALOG_PREVIEW" == "true" ]]; then
+            for file in data/finder.json data/tours-{en,es,de}.json llms{,-full}.txt; do
+              curl --fail --silent --show-error --retry 3 --max-time 25 -H 'Cache-Control: no-cache' "$SITE_URL/$file?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/seo-feed"
+              cmp "dist/$file" "$RUNNER_TEMP/seo-feed"
+            done
+          fi
           if [[ "$PAGES_PREVIEW" == "true" ]]; then
             while IFS= read -r route; do
               curl --fail --silent --show-error --retry 3 --max-time 25 -H 'Cache-Control: no-cache' "$SITE_URL$route?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/seo-page"
