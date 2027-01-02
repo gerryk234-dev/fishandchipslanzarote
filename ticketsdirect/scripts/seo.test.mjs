@@ -292,3 +292,40 @@ test('La portada anticipa solo la imagen inicial y respeta la rotación', () => 
   assert.equal(start('b'), '/a.webp');
   assert.equal(start(null,true), '/b.webp');
 });
+
+test('Los horarios y las preguntas de cada salida concuerdan en los tres idiomas',()=>{
+  const catalog=loadCatalog('src/data');
+  const trips=new Map([...catalog.tours,...catalog.enquiryTours].map(t=>[t.id,t]));
+  assert.equal(trips.get(4466).hours,7);
+  for(const trip of trips.values()) for(const lang of ['en','es']){
+    assert.doesNotMatch(JSON.stringify([trip.includes[lang],trip.faqs[lang],trip.details?.[lang]?.highlights,trip.details?.[lang]?.customTabs]),/\b(?:1[3-9]|2[0-3]):[0-5]\d PM\b/);
+  }
+  for(const lang of ['en','es','de']){
+    for(const id of [4385,4469]){
+      const trip=trips.get(id);
+      assert.equal(trip.hours,5);
+      assert.doesNotMatch(JSON.stringify(trip.faqs[lang]),/17:00/);
+    }
+    for(const id of [4472,4484]){
+      const trip=trips.get(id);
+      const ferry=trip.faqs[lang].filter(([,a])=>/35 (?:minut|Minut)/i.test(a));
+      assert.equal(ferry.length,1);
+      assert.doesNotMatch(JSON.stringify(trip.faqs[lang]),/35-40|30-35|Covid/i);
+    }
+    for(const id of [4513,4527]){
+      const trip=trips.get(id);
+      assert.equal(trip.hours,2.5);
+      assert.match(formatDuration(lang,trip),/30/);
+      assert.doesNotMatch(JSON.stringify([trip.includes[lang],trip.faqs[lang]]),/80%|16:00|picnic|si desea nadar|desire to swim/i);
+    }
+  }
+  for(const id of [6096,4729,4745,4747])assert.equal(trips.get(id).faqs.de.filter(([q],i)=>q===trips.get(id).faqs.en[i][0]).length,0);
+});
+
+test('El repaso del catálogo conserva respuestas y duraciones personalizadas',async()=>{
+  const {reviewTourCopy}=await import('../src/lib/tour-copy.mjs');
+  const trip={id:4472,hours:3,faqs:{en:[['How long is the ferry to La Graciosa?','Updated by the operator.'],['How long is the ferry to La Graciosa?','The ferry takes around 30-35 minutes to reach La Graciosa and back.']]}};
+  const copy=structuredClone(trip);
+  reviewTourCopy(trip);
+  assert.deepEqual(trip,copy);
+});

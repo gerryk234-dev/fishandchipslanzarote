@@ -38,7 +38,7 @@ export const germanTrips = {
   4505: ["Bootstour zur Isla de Lobos mit Delfinsuche","Halten Sie auf der Fahrt von Lanzarote zur Isla de Lobos nach Delfinen Ausschau. Prüfen Sie die Abholzeiten und wie viel Zeit an Land bleibt."],
   4513: ["Delfine und Wale mit der Biosfera Express","Gehen Sie zum Sonnenuntergang an Bord der Biosfera Express und halten Sie vor Lanzarote nach Walen und Delfinen Ausschau. Sichtungen sind nicht garantiert."],
   4529: ["I Love Sunset · Katamaran zum Sonnenuntergang","Genießen Sie einen Mojito an Bord und beobachten Sie den Sonnenuntergang vor Lanzarote. Die Fahrt dauert zwei Stunden. Mit etwas Glück sehen Sie Delfine."],
-  4527: ["Abendfahrt auf Lanzarote auf der Suche nach Delfinen","Erleben Sie den Sonnenuntergang bei einer zweistündigen Bootsfahrt vor Lanzarote. Die Abholung ist enthalten. Mit etwas Glück tauchen Delfine auf."],
+  4527: ["Abendfahrt auf Lanzarote auf der Suche nach Delfinen","Erleben Sie den Sonnenuntergang bei einer Bootsfahrt vor Lanzarote. Die Abholung ist enthalten. Mit etwas Glück tauchen Delfine auf."],
   4535: ["Katfish · Bootstour mit Angeln und Wassersport","Probieren Sie die Angelruten an Bord aus, nehmen Sie an Wassersportaktivitäten teil und genießen Sie Tapas auf einer Bootstour mit Katfish vor Lanzarote."],
   4542: ["Parasailing in Puerto del Carmen oder Playa Blanca","Betrachten Sie Lanzarotes Küste beim Parasailing von oben. Informieren Sie sich über den Startort, das Begleitboot und die Ausrüstung."],
   4549: ["Bootsausflug mit Wassersport auf Lanzarote","Beim Bootsausflug können Sie Kajak fahren, schnorcheln oder Stand-up-Paddling ausprobieren. An Bord gibt es lokale Tapas und Getränke."],

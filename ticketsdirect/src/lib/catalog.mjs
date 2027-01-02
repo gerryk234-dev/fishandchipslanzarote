@@ -2,6 +2,7 @@
 // Raw tour data comes from src/data/catalog.json (written by scripts/import-wp.mjs);
 // editorial data (category intros, curated places, resorts, offices) lives beside it.
 import fs from "node:fs";
+import {reviewTourCopy} from "./tour-copy.mjs";
 import {germanTripDetails} from "../content/trip-details-de.mjs";
 import {aquaparkId, describeAquapark} from "./aquapark.mjs";
 import {germanOverviews} from "../content/overview-de.mjs";
@@ -87,6 +88,7 @@ export function loadCatalog(dataDir) {
         if(first?.text?.includes('Puerto Calero'))first.text=lang==='es'?'Confirma el horario y el punto de recogida para el traslado al catamarán. Consulta el puerto de salida en tu billete.':'Confirm the time and meeting point for the transfer to your catamaran. Check the departure harbour on your ticket.';
       }
     }
+    reviewTourCopy(trip);
     const de=germanTrips[trip.id];
     if(de){
       const overview=germanOverviews[trip.id];
