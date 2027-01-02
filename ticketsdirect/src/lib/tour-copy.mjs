@@ -25,9 +25,6 @@ const corrections = [
   {ids:[4513,4527],
     en:[[["How long is the excursion?","The tour lasts around 4 hours from the time of pickup to the time of dropoff, bringing you back around 16:00."]],["How much time should I allow for the sunset cruise with transfers?","The boat trip takes about two and a half hours. Allow extra time for transfers and check the pick-up and return times for your resort."]],
     es:[[["¿Cuánto dura la excursión?","La excursión dura unas 4 horas, desde la hora de recogida hasta la hora de regreso, y le llevará de vuelta sobre las 16:00."]],["¿Cuánto dura el crucero al atardecer con los traslados?","La navegación dura unas dos horas y media. Añade el tiempo de traslado y consulta los horarios de recogida y regreso de tu zona."]]},
-  {ids:[4513,4527],
-    en:[[["Are we guaranteed to see dolphins or whales?","We have very high chances as we have a team of very experienced sailors always looking out with their binoculars to spot any movement in the sea, and we guarantee an 80% chance to see dolphins and whales."]],["Are dolphin or whale sightings guaranteed?","No. The crew looks out for dolphins and whales, but sightings of wild animals cannot be guaranteed."]],
-    es:[[["¿Está garantizado que veremos delfines o ballenas?","Tenemos muchas posibilidades, ya que contamos con un equipo de marineros muy experimentados que siempre están atentos con sus prismáticos para detectar cualquier movimiento en el mar, y garantizamos un 80% de posibilidades de ver delfines y ballenas."]],["¿Está garantizado ver delfines o ballenas?","No. La tripulación busca delfines y ballenas durante la travesía, pero son animales en libertad y no se puede garantizar el avistamiento."]]},
   {ids:[6096],
     en:[[["Can someone with reduced mobility do this tour ?","Yes, absolutely, we have special equipment for disabled and staff members that will push the wheelchair as we Sea Trek."]],["Can I take part in Sea Trek if I have limited mobility?","The team has adapted equipment. Contact the dive centre before booking to check what assistance is available for your needs."]],
     es:[[["¿Puede alguien con movilidad reducida hacer este recorrido?","Sí, por supuesto, tenemos equipos especiales para discapacitados y miembros del personal que empujarán la silla de ruedas mientras hacemos Sea Trek."]],["¿Puedo hacer Sea Trek si tengo movilidad reducida?","El equipo dispone de material adaptado. Antes de reservar, consulta con el centro de buceo qué asistencia puede ofrecerte según tus necesidades."]]},
@@ -82,10 +79,14 @@ export function reviewTourCopy(trip) {
       trip.hours=2.5;
       trip.duration={period:2,unit:'hours',minutes:30};
     }
+  }
+  if ([4505,4513,4527,4587,5766,5780,5793].includes(trip.id)) {
     for (const lang of ['en','es']) {
-      const old=lang==='es'?'80% de garantía para encontrar Delfines y Ballenas.':'80% guarantee to find Dolphins & Whales.';
-      const index=trip.includes?.[lang]?.indexOf(old);
-      if (index>=0) trip.includes[lang][index]=lang==='es'?'Búsqueda de delfines y ballenas sin garantía de avistamiento.':'Dolphin and whale watching. Sightings are not guaranteed.';
+      const items=trip.includes?.[lang];
+      if(!Array.isArray(items)) continue;
+      const claim=lang==='es' ? /^(?:- )?80% de garantía para encontrar delfines y ballenas\.?$/i : /^(?:- )?80% guarantee to find Dolphins & Whales\.?$/i;
+      const copy=lang==='es'?'Búsqueda de delfines y ballenas sin garantía de avistamiento.':'Dolphin and whale watching. Sightings are not guaranteed.';
+      trip.includes[lang]=items.map(item=>typeof item==='string'?item.replace(claim,copy):item);
     }
   }
 
@@ -101,6 +102,9 @@ export function reviewTourCopy(trip) {
 }
 
 const waterSports = [
+  {ids:[4505,4513,4527,5766,5780,5793],
+    en:[[["Are we guaranteed to see dolphins or whales?","We have very high chances as we have a team of very experienced sailors always looking out with their binoculars to spot any movement in the sea, and we guarantee an 80% chance to see dolphins and whales."],["Are we guaranteed to see dolphins or whales?","We have a very experienced sailors always looking out with their binoculars to spot any movement in the sea and we guarantee 80% of chance to see dolphins and whales."],["Are we guaranteed to see dolphins or whales?","We have very high chances as we have a team of  very experienced sailors always looking out with their binoculars to spot any movement in the sea and we guarantee 80% of chance to see dolphins and whales."]],["Are dolphin or whale sightings guaranteed?","No. The crew looks out for dolphins and whales, but sightings of wild animals cannot be guaranteed."]],
+    es:[[["¿Está garantizado que veremos delfines o ballenas?","Tenemos muchas posibilidades, ya que contamos con un equipo de marineros muy experimentados que siempre están atentos con sus prismáticos para detectar cualquier movimiento en el mar, y garantizamos un 80% de posibilidades de ver delfines y ballenas."],["¿Está garantizado que veremos delfines o ballenas?","Contamos con marineros muy experimentados siempre atentos con sus prismáticos para detectar cualquier movimiento en el mar y garantizamos un 80% de posibilidades de ver delfines y ballenas."],["¿Está garantizado que veremos delfines o ballenas?","Tenemos muchas posibilidades ya que contamos con un equipo de marineros muy experimentados que siempre están atentos con sus prismáticos para detectar cualquier movimiento en el mar y garantizamos un 80% de posibilidades de ver delfines y ballenas."]],["¿Está garantizado ver delfines o ballenas?","No. La tripulación busca delfines y ballenas durante la travesía, pero son animales en libertad y no se puede garantizar el avistamiento."]]},
   {ids:[4605],
     en:[[["Do we pick up at private BnB’s?","Yes, send us your address at the time of booking and we shall pick you up outside the holiday home."]],["Can you pick me up from a holiday rental?","Send us your address when booking so that we can confirm your pick-up point."]],
     es:[[["¿Recogemos en BnB privados?","Sí, envíenos su dirección en el momento de la reserva y le recogeremos fuera de la casa de vacaciones."]],["¿Podéis recogerme en una vivienda vacacional?","Envíanos la dirección al reservar para que podamos confirmar el punto de recogida."]]},
@@ -151,7 +155,7 @@ function reviewWaterSports(trip) {
             row.splice(0,2,...replacement);
             break;
           }
-          if(!['FAQ','PREGUNTAS FRECUENTES'].includes(row[0])) continue;
+          if(!/\bFAQ\b|^PREGUNTAS FRECUENTES$/i.test(row[0])) continue;
           const lines=row[1].split(/\r?\n/);
           const index=lines.indexOf(original[0]);
           if(index<0) continue;

@@ -345,3 +345,15 @@ test('Los packs y la ruta de motos de agua no mezclan las condiciones de conduct
   assert.equal(trips.get(4605).faqs.de.filter(([q],i)=>q===trips.get(4605).faqs.en[i][0]).length,0);
   for(const id of [4567,4677,5933])assert.doesNotMatch(JSON.stringify(trips.get(id).faqs),/no (?:hay )?tiburones|no sharks|never been any shark|dont have sharks/i);
 });
+
+test('El catálogo no promete un porcentaje de avistamiento en salidas o packs',()=>{
+  const catalog=loadCatalog('src/data');
+  for(const trip of [...catalog.tours,...catalog.enquiryTours]){
+    const copy=JSON.stringify([trip.includes,trip.faqs]);
+    assert.doesNotMatch(copy,/80\s*%[^.]{0,80}(?:dolphin|delfines|ballenas|whales)/i);
+    if([4505,4513,4527,5766,5780,5793].includes(trip.id)){
+      assert.match(copy,/sightings of wild animals cannot be guaranteed/);
+      assert.match(copy,/no se puede garantizar el avistamiento/);
+    }
+  }
+});
